@@ -48,7 +48,7 @@ database: "not connected"
 // Home: pairs with liquidity above $10,000
 app.get("/api/pairs", async (req, res) => {
 try {
-const result = await pool.query(SELECT * FROM pairs WHERE liquidity_usd > 10000 ORDER BY liquidity_usd DESC LIMIT 200);
+const result = await pool.query(SELECT * FROM pairs ORDER BY first_seen DESC LIMIT 500);
 
 res.json({ pairs: result.rows });
 } catch (error) {
