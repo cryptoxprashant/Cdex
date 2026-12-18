@@ -1,5 +1,6 @@
 import express from "express";
 import { pool, initializeDatabase } from "./db.js";
+import { startScanner } from "./scanner.js";
 
 const app = express();
 const PORT = process.env.PORT || 10000;
@@ -36,7 +37,10 @@ app.listen(PORT, "0.0.0.0", async () => {
   try {
     await initializeDatabase();
     console.log("CDEX database is ready");
+
+    startScanner();
+    console.log("CDEX blockchain scanner started");
   } catch (error) {
-    console.error("Database startup error:", error.message);
+    console.error("Startup error:", error.message);
   }
 });
