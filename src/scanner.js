@@ -188,9 +188,11 @@ async function refreshMarketData() {
       const addresses = batch.map(r => r.pair_address).join(",");
 
       try {
-        const response = await fetch(
-          `https://api.dexscreener.com/latest/dex/pairs/${chain}/${addresses}`
-        );
+  await new Promise(resolve => setTimeout(resolve, 2000));
+
+  const response = await fetch(
+    `https://api.dexscreener.com/latest/dex/pairs/${chain}/${addresses}`
+  );
 
         if (!response.ok) {
           console.error("Market API error:", chain, response.status);
