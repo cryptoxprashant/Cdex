@@ -167,14 +167,13 @@ async function updatePairMarketData(chain, pair, row) {
 
 
 
+
 async function refreshMarketData() {
-  // Track when each pair was checked by DexScreener.
   await pool.query(`
     ALTER TABLE pairs
     ADD COLUMN IF NOT EXISTS market_checked_at TIMESTAMPTZ
   `);
 
-  // Select only 30 oldest unchecked pairs per chain.
   const result = await pool.query(`
     SELECT chain, pair_address, token0_address, token1_address
     FROM (
@@ -197,11 +196,14 @@ async function refreshMarketData() {
     rowsByChain[row.chain].push(row);
   }
 
+  console.log("Market refresh selected:", result.rows.length, "pairs");
+
   for (const [chain, rows] of Object.entries(rowsByChain)) {
+    console.log("Refreshing", chain, rows.length, "pairs");
+
     const addresses = rows.map(r => r.pair_address).join(",");
 
     try {
-      // Keep a delay between Ethereum and BSC requests.
       await new Promise(resolve => setTimeout(resolve, 5000));
 
       const response = await fetch(
@@ -211,22 +213,20 @@ async function refreshMarketData() {
       if (!response.ok) {
         console.error("Market API error:", chain, response.status);
 
-        // Move past this batch so it does not block the queue.
-        if (response.status === 429) {
-          await pool.query(
-            `UPDATE pairs
-             SET market_checked_at = NOW()
-             WHERE chain = $1 AND pair_address = ANY($2::text[])`,
-            [chain, rows.map(r => r.pair_address)]
-          );
-        }
+        await pool.query(
+          `UPDATE pairs
+           SET market_checked_at = NOW()
+           WHERE chain = $1 AND pair_address = ANY($2::text[])`,
+          [chain, rows.map(r => r.pair_address)]
+        );
 
+        console.log("Marked failed batch as checked:", chain, rows.length);
         continue;
       }
 
       const data = await response.json();
+      const returnedPairs = data.pairs || [];
 
-      // Record that these pairs have been checked.
       await pool.query(
         `UPDATE pairs
          SET market_checked_at = NOW()
@@ -234,7 +234,9 @@ async function refreshMarketData() {
         [chain, rows.map(r => r.pair_address)]
       );
 
-      for (const pair of data.pairs || []) {
+      let matched = 0;
+
+      for (const pair of returnedPairs) {
         const row = rows.find(
           r => r.pair_address.toLowerCase() ===
             pair.pairAddress?.toLowerCase()
@@ -242,11 +244,33 @@ async function refreshMarketData() {
 
         if (row) {
           await updatePairMarketData(chain, pair, row);
+          matched++;
         }
       }
 
+      console.log(
+        "Market refresh result:",
+        chain,
+        "selected:", rows.length,
+        "returned:", returnedPairs.length,
+        "matched:", matched
+      );
+
     } catch (error) {
       console.error("Market refresh failed:", chain, error.message);
+
+      try {
+        await pool.query(
+          `UPDATE pairs
+           SET market_checked_at = NOW()
+           WHERE chain = $1 AND pair_address = ANY($2::text[])`,
+          [chain, rows.map(r => r.pair_address)]
+        );
+
+        console.log("Marked failed batch as checked:", chain);
+      } catch (dbError) {
+        console.error("Could not update check timestamps:", dbError.message);
+      }
     }
   }
 
