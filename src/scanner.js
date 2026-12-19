@@ -2,6 +2,7 @@
 import { ethers } from "ethers";
 import { pool } from "./db.js";
 
+// Currently enabled blockchain pair scanners.
 const CHAINS = [
   {
     name: "ethereum",
@@ -15,6 +16,11 @@ const CHAINS = [
   }
 ];
 
+const NETWORK_MAP = {
+  ethereum: "eth",
+  bsc: "bsc"
+};
+
 const eventInterface = new ethers.Interface([
   "event PairCreated(address indexed token0, address indexed token1, address pair, uint256)"
 ]);
@@ -23,6 +29,7 @@ const eventTopic = ethers.id(
   "PairCreated(address,address,address,uint256)"
 );
 
+// Read a token's symbol from its contract.
 async function readTokenSymbol(provider, address) {
   try {
     const contract = new ethers.Contract(
@@ -32,6 +39,7 @@ async function readTokenSymbol(provider, address) {
     );
 
     const symbol = await contract.symbol();
+
     if (typeof symbol === "string" && symbol.trim()) {
       return symbol.trim();
     }
@@ -57,6 +65,7 @@ async function readTokenSymbol(provider, address) {
   }
 }
 
+// Save a newly discovered trading pair.
 async function savePair(chain, provider, log) {
   const parsed = eventInterface.parseLog(log);
 
@@ -71,31 +80,59 @@ async function savePair(chain, provider, log) {
 
   await pool.query(
     `INSERT INTO pairs
-      (chain, pair_address, token0_address, token1_address,
-       token0_symbol, token1_symbol, liquidity_status)
+      (
+        chain,
+        pair_address,
+        token0_address,
+        token1_address,
+        token0_symbol,
+        token1_symbol,
+        liquidity_status
+      )
      VALUES ($1, $2, $3, $4, $5, $6, 'unknown')
      ON CONFLICT (chain, pair_address) DO UPDATE SET
-       token0_symbol = COALESCE(pairs.token0_symbol, EXCLUDED.token0_symbol),
-       token1_symbol = COALESCE(pairs.token1_symbol, EXCLUDED.token1_symbol)`,
-    [chain, pairAddress, token0, token1, symbol0, symbol1]
+       token0_symbol = COALESCE(
+         pairs.token0_symbol,
+         EXCLUDED.token0_symbol
+       ),
+       token1_symbol = COALESCE(
+         pairs.token1_symbol,
+         EXCLUDED.token1_symbol
+       )`,
+    [
+      chain,
+      pairAddress,
+      token0,
+      token1,
+      symbol0,
+      symbol1
+    ]
   );
 }
 
+// Update a pair using GeckoTerminal market data.
+async function updatePairMarketData(
+  chain,
+  poolData,
+  row,
+  included = []
+) {
+  const attributes = poolData.attributes || {};
+  const relationships = poolData.relationships || {};
 
+  const baseId = relationships.base_token?.data?.id;
+  const quoteId = relationships.quote_token?.data?.id;
+  const dexId = relationships.dex?.data?.id;
 
-async function updatePairMarketData(chain, poolData, row, included = []) {
-  const a = poolData.attributes || {};
+  const baseToken = included.find(item => item.id === baseId);
+  const quoteToken = included.find(item => item.id === quoteId);
+  const dex = included.find(item => item.id === dexId);
 
-  const baseId = poolData.relationships?.base_token?.data?.id;
-  const quoteId = poolData.relationships?.quote_token?.data?.id;
-  const dexId = poolData.relationships?.dex?.data?.id;
+  const baseAddress =
+    baseToken?.attributes?.address?.toLowerCase();
 
-  const baseToken = included.find(x => x.id === baseId);
-  const quoteToken = included.find(x => x.id === quoteId);
-  const dex = included.find(x => x.id === dexId);
-
-  const baseAddress = baseToken?.attributes?.address?.toLowerCase();
-  const quoteAddress = quoteToken?.attributes?.address?.toLowerCase();
+  const quoteAddress =
+    quoteToken?.attributes?.address?.toLowerCase();
 
   const token0 = row.token0_address?.toLowerCase();
   const token1 = row.token1_address?.toLowerCase();
@@ -104,28 +141,35 @@ async function updatePairMarketData(chain, poolData, row, included = []) {
   let symbol1 = null;
   let priceUsd = null;
 
+  // Store the USD price of token0.
   if (baseAddress === token0) {
     symbol0 = baseToken?.attributes?.symbol || null;
-    priceUsd = Number(a.base_token_price_usd) || null;
+    priceUsd = Number(attributes.base_token_price_usd) || null;
   } else if (baseAddress === token1) {
     symbol1 = baseToken?.attributes?.symbol || null;
   }
 
   if (quoteAddress === token0) {
     symbol0 = quoteToken?.attributes?.symbol || null;
-    priceUsd = Number(a.quote_token_price_usd) || null;
+    priceUsd = Number(attributes.quote_token_price_usd) || null;
   } else if (quoteAddress === token1) {
     symbol1 = quoteToken?.attributes?.symbol || null;
   }
 
-  const liquidity = Number(a.reserve_in_usd) || null;
-  const volume = Number(a.volume_usd?.h24) || null;
+  const liquidity =
+    Number(attributes.reserve_in_usd) || null;
 
-  const changes = a.price_change_percentage || {};
-  const transactions = a.transactions || {};
+  const volume =
+    Number(attributes.volume_usd?.h24) || null;
 
-  const createdAt = a.pool_created_at
-    ? new Date(a.pool_created_at)
+  const changes =
+    attributes.price_change_percentage || {};
+
+  const transactions =
+    attributes.transactions || {};
+
+  const createdAt = attributes.pool_created_at
+    ? new Date(attributes.pool_created_at)
     : null;
 
   await pool.query(
@@ -163,9 +207,11 @@ async function updatePairMarketData(chain, poolData, row, included = []) {
       changes.h24 ?? null,
       transactions.h24?.buys ?? null,
       transactions.h24?.sells ?? null,
-      a.fdv_usd ?? null,
-      a.market_cap_usd ?? null,
-      createdAt && !isNaN(createdAt.getTime()) ? createdAt : null,
+      attributes.fdv_usd ?? null,
+      attributes.market_cap_usd ?? null,
+      createdAt && !isNaN(createdAt.getTime())
+        ? createdAt
+        : null,
       dex?.attributes?.name || dexId || null,
       chain,
       row.pair_address
@@ -173,21 +219,20 @@ async function updatePairMarketData(chain, poolData, row, included = []) {
   );
 }
 
-
-
-
-
+// Refresh market information from GeckoTerminal.
 async function refreshMarketData() {
   await pool.query(`
     ALTER TABLE pairs
     ADD COLUMN IF NOT EXISTS market_checked_at TIMESTAMPTZ
   `);
+
   await pool.query(`
     ALTER TABLE pairs
     ADD COLUMN IF NOT EXISTS price_change_5m NUMERIC,
     ADD COLUMN IF NOT EXISTS price_change_1h NUMERIC,
     ADD COLUMN IF NOT EXISTS price_change_6h NUMERIC
   `);
+
   const result = await pool.query(`
     SELECT chain, pair_address, token0_address, token1_address
     FROM (
@@ -207,97 +252,115 @@ async function refreshMarketData() {
     if (!rowsByChain[row.chain]) {
       rowsByChain[row.chain] = [];
     }
+
     rowsByChain[row.chain].push(row);
   }
 
-  console.log("Market refresh selected:", result.rows.length, "pairs");
+  console.log(
+    "Market refresh selected:",
+    result.rows.length,
+    "pairs"
+  );
 
   for (const [chain, rows] of Object.entries(rowsByChain)) {
     console.log("Refreshing", chain, rows.length, "pairs");
-  
-console.log(
-  "Selected addresses for",
-  chain,
-  rows.map(r => r.pair_address)
-);
-    const addresses = rows.map(r => r.pair_address).join(",");
+
+    const network = NETWORK_MAP[chain];
+
+    if (!network) {
+      console.log("Unsupported market-data network:", chain);
+      continue;
+    }
+
+    const addresses = rows
+      .map(row => row.pair_address)
+      .join(",");
 
     try {
       await new Promise(resolve => setTimeout(resolve, 5000));
 
-      
-const networkMap = {
-  ethereum: "eth",
-  bsc: "bsc"
-};
-
-const network = networkMap[chain];
-
-if (!network) {
-  console.log("Unsupported network:", chain);
-  continue;
-}
-
-const response = await fetch(
-    `https://api.coingecko.com/api/v3/onchain/networks/${network}/pools/multi/${addresses}?include=base_token,quote_token,dex`,
-  {
-    headers: {
-      "x-cg-demo-api-key": process.env.COINGECKO_API_KEY,
-      "accept": "application/json"
-    }
-  }
-);
-
+      const response = await fetch(
+        `https://api.coingecko.com/api/v3/onchain/networks/${network}/pools/multi/${addresses}?include=base_token,quote_token,dex`,
+        {
+          headers: {
+            "x-cg-demo-api-key": process.env.COINGECKO_API_KEY,
+            "accept": "application/json"
+          }
+        }
       );
 
-if (!response.ok) {
-  console.error("GeckoTerminal market API error:", chain, response.status);
-  continue;
-}
+      if (!response.ok) {
+        const errorText = await response.text();
 
-const data = await response.json();
-const returnedPools = data.data || [];
-const included = data.included || [];
+        console.error(
+          "GeckoTerminal market API error:",
+          chain,
+          response.status,
+          errorText
+        );
 
-let matched = 0;
+        continue;
+      }
 
-for (const poolData of returnedPools) {
-  const poolAddress = poolData.attributes?.address?.toLowerCase();
+      const data = await response.json();
 
-  const row = rows.find(
-    r => r.pair_address.toLowerCase() === poolAddress
-  );
+      const returnedPools = data.data || [];
+      const included = data.included || [];
 
-  if (row) {
-    await updatePairMarketData(chain, poolData, row, included);
-    matched++;
+      let matched = 0;
+
+      for (const poolData of returnedPools) {
+        const poolAddress =
+          poolData.attributes?.address?.toLowerCase();
+
+        const row = rows.find(
+          item =>
+            item.pair_address.toLowerCase() === poolAddress
+        );
+
+        if (row) {
+          await updatePairMarketData(
+            chain,
+            poolData,
+            row,
+            included
+          );
+
+          matched++;
+        }
+      }
+
+      // Mark this batch checked only after a successful API response.
+      await pool.query(
+        `UPDATE pairs
+         SET market_checked_at = NOW()
+         WHERE chain = $1
+         AND pair_address = ANY($2::text[])`,
+        [
+          chain,
+          rows.map(row => row.pair_address)
+        ]
+      );
+
+      console.log(
+        "GeckoTerminal refresh result:",
+        chain,
+        "selected:", rows.length,
+        "returned:", returnedPools.length,
+        "matched:", matched
+      );
+
+    } catch (error) {
+      console.error(
+        "Market refresh error:",
+        chain,
+        error.message
+      );
+    }
   }
 }
 
-await pool.query(
-  `UPDATE pairs
-   SET market_checked_at = NOW()
-   WHERE chain = $1 AND pair_address = ANY($2::text[])`,
-  [chain, rows.map(r => r.pair_address)]
-);
-
-console.log(
-  "Market refresh result:",
-  chain,
-  "selected:", rows.length,
-  "returned:", returnedPools.length,
-  "matched:", matched
-);
-
-console.log(
-  "GeckoTerminal refresh result:",
-  chain,
-  "selected:", rows.length,
-  "returned:", returnedPools.length,
-  "matched:", matched
-);
-
-
+// Scan a blockchain for newly created pairs.
 async function scanChain(config) {
   if (!config.rpc) {
     console.log(config.name + " RPC URL missing");
@@ -328,12 +391,15 @@ async function scanChain(config) {
     lastBlock = Math.max(0, latest - 100);
 
     await pool.query(
-      "INSERT INTO scanner_cursors (chain, last_block) VALUES ($1, $2)",
+      `INSERT INTO scanner_cursors (chain, last_block)
+       VALUES ($1, $2)`,
       [config.name, lastBlock]
     );
   }
 
-  if (latest <= lastBlock) return;
+  if (latest <= lastBlock) {
+    return;
+  }
 
   const endBlock = Math.min(latest, lastBlock + 1000);
 
@@ -349,7 +415,9 @@ async function scanChain(config) {
   }
 
   await pool.query(
-    "UPDATE scanner_cursors SET last_block = $1 WHERE chain = $2",
+    `UPDATE scanner_cursors
+     SET last_block = $1
+     WHERE chain = $2`,
     [endBlock, config.name]
   );
 
@@ -361,9 +429,12 @@ async function scanChain(config) {
 let scanning = false;
 let lastMarketRefresh = 0;
 
+// Start the CDEX scanner.
 export function startScanner() {
   async function run() {
-    if (scanning) return;
+    if (scanning) {
+      return;
+    }
 
     scanning = true;
 
@@ -372,7 +443,10 @@ export function startScanner() {
         try {
           await scanChain(chain);
         } catch (error) {
-          console.error(chain.name + " scanner error:", error.message);
+          console.error(
+            chain.name + " scanner error:",
+            error.message
+          );
         }
       }
 
@@ -380,6 +454,10 @@ export function startScanner() {
         await refreshMarketData();
         lastMarketRefresh = Date.now();
       }
+
+    } catch (error) {
+      console.error("Scanner run error:", error.message);
+
     } finally {
       scanning = false;
     }
