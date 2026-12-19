@@ -239,7 +239,7 @@ if (!network) {
 }
 
 const response = await fetch(
-  `https://api.coingecko.com/api/v3/onchain/networks/${network}/pools/multi/${addresses}?include=base_token,quote_token,dex`,
+    `https://api.coingecko.com/api/v3/onchain/networks/${network}/pools/multi/${addresses}?include=base_token,quote_token,dex`,
   {
     headers: {
       "x-cg-demo-api-key": process.env.COINGECKO_API_KEY,
@@ -279,6 +279,14 @@ await pool.query(
    SET market_checked_at = NOW()
    WHERE chain = $1 AND pair_address = ANY($2::text[])`,
   [chain, rows.map(r => r.pair_address)]
+);
+
+console.log(
+  "Market refresh result:",
+  chain,
+  "selected:", rows.length,
+  "returned:", returnedPools.length,
+  "matched:", matched
 );
 
 console.log(
