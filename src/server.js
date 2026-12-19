@@ -33,7 +33,7 @@ app.get("/health", async (req, res) => {
 app.get("/api/pairs/all", async (req, res) => {
   try {
     const result = await pool.query(
-      "SELECT * FROM pairs ORDER BY first_seen DESC LIMIT 500"
+      "SELECT * FROM pairs ORDER BY first_seen DESC LIMIT 5000"
     );
     res.json(result.rows);
   } catch (error) {
