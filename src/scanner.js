@@ -257,9 +257,10 @@ console.log(
   "matched:", matched
 );
 
-} catch (error) {
-  console.error("Market refresh failed:", chain, error.message);
-}
+    } catch (error) {
+      console.error("Market refresh failed:", chain, error.message);
+    }
+  }
 
   console.log("CDEX market data refresh completed");
 }
