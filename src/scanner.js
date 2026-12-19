@@ -167,11 +167,12 @@ async function updatePairMarketData(chain, pair, row) {
 
 async function refreshMarketData() {
   const result = await pool.query(
-    `SELECT chain, pair_address, token0_address, token1_address
-     FROM pairs
-     ORDER BY last_updated ASC
-     LIMIT 500`
-  );
+  const result = await pool.query(
+  `SELECT chain, pair_address, token0_address, token1_address
+   FROM pairs
+   ORDER BY last_updated ASC
+   LIMIT 2000`
+);
 
   const rowsByChain = {};
 
