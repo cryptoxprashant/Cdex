@@ -81,6 +81,7 @@ async function savePair(chain, provider, log) {
   );
 }
 
+
 async function updatePairMarketData(chain, pair, row) {
   const token0 = row.token0_address?.toLowerCase();
   const token1 = row.token1_address?.toLowerCase();
@@ -114,10 +115,12 @@ async function updatePairMarketData(chain, pair, row) {
 
   const liquidity = pair.liquidity?.usd ?? null;
   const volume = pair.volume?.h24 ?? null;
+
   const change5m = pair.priceChange?.m5 ?? null;
-const change1h = pair.priceChange?.h1 ?? null;
-const change6h = pair.priceChange?.h6 ?? null;
-const change24h = pair.priceChange?.h24 ?? null;
+  const change1h = pair.priceChange?.h1 ?? null;
+  const change6h = pair.priceChange?.h6 ?? null;
+  const change24h = pair.priceChange?.h24 ?? null;
+
   const buys = pair.txns?.h24?.buys ?? null;
   const sells = pair.txns?.h24?.sells ?? null;
   const fdv = pair.fdv ?? null;
@@ -138,23 +141,29 @@ const change24h = pair.priceChange?.h24 ?? null;
       END,
       price_usd = COALESCE($4, price_usd),
       volume_24h_usd = COALESCE($5, volume_24h_usd),
-      price_change_24h = COALESCE($6, price_change_24h),
-      buys_24h = COALESCE($7, buys_24h),
-      sells_24h = COALESCE($8, sells_24h),
-      fdv_usd = COALESCE($9, fdv_usd),
-      market_cap_usd = COALESCE($10, market_cap_usd),
-      pair_created_at = COALESCE($11, pair_created_at),
-      dex_id = COALESCE($12, dex_id),
-      pair_url = COALESCE($13, pair_url),
+      price_change_5m = COALESCE($6, price_change_5m),
+      price_change_1h = COALESCE($7, price_change_1h),
+      price_change_6h = COALESCE($8, price_change_6h),
+      price_change_24h = COALESCE($9, price_change_24h),
+      buys_24h = COALESCE($10, buys_24h),
+      sells_24h = COALESCE($11, sells_24h),
+      fdv_usd = COALESCE($12, fdv_usd),
+      market_cap_usd = COALESCE($13, market_cap_usd),
+      pair_created_at = COALESCE($14, pair_created_at),
+      dex_id = COALESCE($15, dex_id),
+      pair_url = COALESCE($16, pair_url),
       last_updated = NOW()
-     WHERE chain = $14 AND pair_address = $15`,
+     WHERE chain = $17 AND pair_address = $18`,
     [
       symbol0,
       symbol1,
       liquidity,
       priceUsd,
       volume,
-      change,
+      change5m,
+      change1h,
+      change6h,
+      change24h,
       buys,
       sells,
       fdv,
@@ -171,12 +180,18 @@ const change24h = pair.priceChange?.h24 ?? null;
 
 
 
+
 async function refreshMarketData() {
   await pool.query(`
     ALTER TABLE pairs
     ADD COLUMN IF NOT EXISTS market_checked_at TIMESTAMPTZ
   `);
-
+  await pool.query(`
+    ALTER TABLE pairs
+    ADD COLUMN IF NOT EXISTS price_change_5m NUMERIC,
+    ADD COLUMN IF NOT EXISTS price_change_1h NUMERIC,
+    ADD COLUMN IF NOT EXISTS price_change_6h NUMERIC
+  `);
   const result = await pool.query(`
     SELECT chain, pair_address, token0_address, token1_address
     FROM (
