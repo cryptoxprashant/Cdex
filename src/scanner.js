@@ -114,7 +114,10 @@ async function updatePairMarketData(chain, pair, row) {
 
   const liquidity = pair.liquidity?.usd ?? null;
   const volume = pair.volume?.h24 ?? null;
-  const change = pair.priceChange?.h24 ?? null;
+  const change5m = pair.priceChange?.m5 ?? null;
+const change1h = pair.priceChange?.h1 ?? null;
+const change6h = pair.priceChange?.h6 ?? null;
+const change24h = pair.priceChange?.h24 ?? null;
   const buys = pair.txns?.h24?.buys ?? null;
   const sells = pair.txns?.h24?.sells ?? null;
   const fdv = pair.fdv ?? null;
