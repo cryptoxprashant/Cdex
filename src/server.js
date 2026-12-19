@@ -66,7 +66,7 @@ app.get("/api/test/coingecko", async (req, res) => {
     res.json({
       success: true,
       provider: "GeckoTerminal On-chain API",
-      network: "Ethereum",
+      network: "BNB Chain",
       pools_returned: pools.length,
       sample_pool: pools[0]?.attributes?.name || null,
       message: "CDEX successfully connected!"
