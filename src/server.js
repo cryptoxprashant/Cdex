@@ -42,7 +42,7 @@ app.get("/api/test/coingecko", async (req, res) => {
 
   try {
     const response = await fetch(
-      "https://api.coingecko.com/api/v3/onchain/networks/bsc/pools?include=base_token,quote_token,dex",
+      "https://api.coingecko.com/api/v3/onchain/networks/solana/pools?include=base_token,quote_token,dex",
       {
         headers: {
           "x-cg-demo-api-key": process.env.COINGECKO_API_KEY,
