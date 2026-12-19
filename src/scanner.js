@@ -166,13 +166,27 @@ async function updatePairMarketData(chain, pair, row) {
 }
 
 
+
 async function refreshMarketData() {
-  const result = await pool.query(
-    `SELECT chain, pair_address, token0_address, token1_address
-     FROM pairs
-     ORDER BY last_updated ASC
-     LIMIT 2000`
-  );
+  // Track when each pair was checked by DexScreener.
+  await pool.query(`
+    ALTER TABLE pairs
+    ADD COLUMN IF NOT EXISTS market_checked_at TIMESTAMPTZ
+  `);
+
+  // Select only 30 oldest unchecked pairs per chain.
+  const result = await pool.query(`
+    SELECT chain, pair_address, token0_address, token1_address
+    FROM (
+      SELECT *,
+        ROW_NUMBER() OVER (
+          PARTITION BY chain
+          ORDER BY market_checked_at ASC NULLS FIRST, first_seen ASC
+        ) AS rn
+      FROM pairs
+    ) p
+    WHERE rn <= 30
+  `);
 
   const rowsByChain = {};
 
@@ -180,42 +194,59 @@ async function refreshMarketData() {
     if (!rowsByChain[row.chain]) {
       rowsByChain[row.chain] = [];
     }
-
     rowsByChain[row.chain].push(row);
   }
 
   for (const [chain, rows] of Object.entries(rowsByChain)) {
-    for (let i = 0; i < rows.length; i += 30) {
-      const batch = rows.slice(i, i + 30);
-      const addresses = batch.map(r => r.pair_address).join(",");
+    const addresses = rows.map(r => r.pair_address).join(",");
 
-      try {
-        await new Promise(resolve => setTimeout(resolve, 5000));
+    try {
+      // Keep a delay between Ethereum and BSC requests.
+      await new Promise(resolve => setTimeout(resolve, 5000));
 
-        const response = await fetch(
-          `https://api.dexscreener.com/latest/dex/pairs/${chain}/${addresses}`
+      const response = await fetch(
+        `https://api.dexscreener.com/latest/dex/pairs/${chain}/${addresses}`
+      );
+
+      if (!response.ok) {
+        console.error("Market API error:", chain, response.status);
+
+        // Move past this batch so it does not block the queue.
+        if (response.status === 429) {
+          await pool.query(
+            `UPDATE pairs
+             SET market_checked_at = NOW()
+             WHERE chain = $1 AND pair_address = ANY($2::text[])`,
+            [chain, rows.map(r => r.pair_address)]
+          );
+        }
+
+        continue;
+      }
+
+      const data = await response.json();
+
+      // Record that these pairs have been checked.
+      await pool.query(
+        `UPDATE pairs
+         SET market_checked_at = NOW()
+         WHERE chain = $1 AND pair_address = ANY($2::text[])`,
+        [chain, rows.map(r => r.pair_address)]
+      );
+
+      for (const pair of data.pairs || []) {
+        const row = rows.find(
+          r => r.pair_address.toLowerCase() ===
+            pair.pairAddress?.toLowerCase()
         );
 
-        if (!response.ok) {
-          console.error("Market API error:", chain, response.status);
-          continue;
+        if (row) {
+          await updatePairMarketData(chain, pair, row);
         }
-
-        const data = await response.json();
-
-        for (const pair of data.pairs || []) {
-          const row = batch.find(
-            r => r.pair_address.toLowerCase() ===
-              pair.pairAddress?.toLowerCase()
-          );
-
-          if (row) {
-            await updatePairMarketData(chain, pair, row);
-          }
-        }
-      } catch (error) {
-        console.error("Market refresh failed:", error.message);
       }
+
+    } catch (error) {
+      console.error("Market refresh failed:", chain, error.message);
     }
   }
 
