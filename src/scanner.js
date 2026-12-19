@@ -200,6 +200,7 @@ async function refreshMarketData() {
 
   for (const [chain, rows] of Object.entries(rowsByChain)) {
     console.log("Refreshing", chain, rows.length, "pairs");
+  
 console.log(
   "Selected BSC addresses:",
   chain === "bsc" ? rows.map(r => r.pair_address) : "not BSC"
