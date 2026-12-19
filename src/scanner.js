@@ -214,69 +214,52 @@ console.log(
         `https://api.dexscreener.com/latest/dex/pairs/${chain}/${addresses}`
       );
 
-      if (!response.ok) {
-        console.error("Market API error:", chain, response.status);
+    if (!response.ok) {
+  console.error("Market API error:", chain, response.status);
 
-        await pool.query(
-          `UPDATE pairs
-           SET market_checked_at = NOW()
-           WHERE chain = $1 AND pair_address = ANY($2::text[])`,
-          [chain, rows.map(r => r.pair_address)]
-        );
-
-        console.log("Marked failed batch as checked:", chain, rows.length);
-        continue;
-      }
-
-      const data = await response.json();
-      const returnedPairs = data.pairs || [];
-
-      await pool.query(
-        `UPDATE pairs
-         SET market_checked_at = NOW()
-         WHERE chain = $1 AND pair_address = ANY($2::text[])`,
-        [chain, rows.map(r => r.pair_address)]
-      );
-
-      let matched = 0;
-
-      for (const pair of returnedPairs) {
-        const row = rows.find(
-          r => r.pair_address.toLowerCase() ===
-            pair.pairAddress?.toLowerCase()
-        );
-
-        if (row) {
-          await updatePairMarketData(chain, pair, row);
-          matched++;
-        }
-      }
-
-      console.log(
-        "Market refresh result:",
-        chain,
-        "selected:", rows.length,
-        "returned:", returnedPairs.length,
-        "matched:", matched
-      );
-
-    } catch (error) {
-      console.error("Market refresh failed:", chain, error.message);
-
-      try {
-        await pool.query(
-          `UPDATE pairs
-           SET market_checked_at = NOW()
-           WHERE chain = $1 AND pair_address = ANY($2::text[])`,
-          [chain, rows.map(r => r.pair_address)]
-        );
-
-        console.log("Marked failed batch as checked:", chain);
-      } catch (dbError) {
-        console.error("Could not update check timestamps:", dbError.message);
-      }
-    }
+  if (response.status === 429) {
+    console.log("Rate limited. Batch will be retried later:", chain);
   }
+
+  continue;
+}
+
+const data = await response.json();
+const returnedPairs = data.pairs || [];
+
+let matched = 0;
+
+for (const pair of returnedPairs) {
+  const row = rows.find(
+    r => r.pair_address.toLowerCase() ===
+      pair.pairAddress?.toLowerCase()
+  );
+
+  if (row) {
+    await updatePairMarketData(chain, pair, row);
+    matched++;
+  }
+}
+
+// Mark pairs checked only after successful processing.
+await pool.query(
+  `UPDATE pairs
+   SET market_checked_at = NOW()
+   WHERE chain = $1 AND pair_address = ANY($2::text[])`,
+  [chain, rows.map(r => r.pair_address)]
+);
+
+console.log(
+  "Market refresh result:",
+  chain,
+  "selected:", rows.length,
+  "returned:", returnedPairs.length,
+  "matched:", matched
+);
+
+} catch (error) {
+  console.error("Market refresh failed:", chain, error.message);
+}
 
   console.log("CDEX market data refresh completed");
 }
