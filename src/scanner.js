@@ -82,52 +82,50 @@ async function savePair(chain, provider, log) {
 }
 
 
-async function updatePairMarketData(chain, pair, row) {
+
+async function updatePairMarketData(chain, poolData, row, included = []) {
+  const a = poolData.attributes || {};
+
+  const baseId = poolData.relationships?.base_token?.data?.id;
+  const quoteId = poolData.relationships?.quote_token?.data?.id;
+  const dexId = poolData.relationships?.dex?.data?.id;
+
+  const baseToken = included.find(x => x.id === baseId);
+  const quoteToken = included.find(x => x.id === quoteId);
+  const dex = included.find(x => x.id === dexId);
+
+  const baseAddress = baseToken?.attributes?.address?.toLowerCase();
+  const quoteAddress = quoteToken?.attributes?.address?.toLowerCase();
+
   const token0 = row.token0_address?.toLowerCase();
   const token1 = row.token1_address?.toLowerCase();
-
-  const baseAddress = pair.baseToken?.address?.toLowerCase();
-  const quoteAddress = pair.quoteToken?.address?.toLowerCase();
 
   let symbol0 = null;
   let symbol1 = null;
   let priceUsd = null;
 
-  const basePrice = Number(pair.priceUsd);
-  const nativePrice = Number(pair.priceNative);
-
   if (baseAddress === token0) {
-    symbol0 = pair.baseToken?.symbol || null;
-    priceUsd = Number.isFinite(basePrice) && basePrice > 0
-      ? basePrice : null;
+    symbol0 = baseToken?.attributes?.symbol || null;
+    priceUsd = Number(a.base_token_price_usd) || null;
   } else if (baseAddress === token1) {
-    symbol1 = pair.baseToken?.symbol || null;
+    symbol1 = baseToken?.attributes?.symbol || null;
   }
 
   if (quoteAddress === token0) {
-    symbol0 = pair.quoteToken?.symbol || null;
-    if (basePrice > 0 && nativePrice > 0) {
-      priceUsd = basePrice / nativePrice;
-    }
+    symbol0 = quoteToken?.attributes?.symbol || null;
+    priceUsd = Number(a.quote_token_price_usd) || null;
   } else if (quoteAddress === token1) {
-    symbol1 = pair.quoteToken?.symbol || null;
+    symbol1 = quoteToken?.attributes?.symbol || null;
   }
 
-  const liquidity = pair.liquidity?.usd ?? null;
-  const volume = pair.volume?.h24 ?? null;
+  const liquidity = Number(a.reserve_in_usd) || null;
+  const volume = Number(a.volume_usd?.h24) || null;
 
-  const change5m = pair.priceChange?.m5 ?? null;
-  const change1h = pair.priceChange?.h1 ?? null;
-  const change6h = pair.priceChange?.h6 ?? null;
-  const change24h = pair.priceChange?.h24 ?? null;
+  const changes = a.price_change_percentage || {};
+  const transactions = a.transactions || {};
 
-  const buys = pair.txns?.h24?.buys ?? null;
-  const sells = pair.txns?.h24?.sells ?? null;
-  const fdv = pair.fdv ?? null;
-  const marketCap = pair.marketCap ?? null;
-
-  const createdAt = pair.pairCreatedAt
-    ? new Date(Number(pair.pairCreatedAt))
+  const createdAt = a.pool_created_at
+    ? new Date(a.pool_created_at)
     : null;
 
   await pool.query(
@@ -151,26 +149,24 @@ async function updatePairMarketData(chain, pair, row) {
       market_cap_usd = COALESCE($13, market_cap_usd),
       pair_created_at = COALESCE($14, pair_created_at),
       dex_id = COALESCE($15, dex_id),
-      pair_url = COALESCE($16, pair_url),
       last_updated = NOW()
-     WHERE chain = $17 AND pair_address = $18`,
+     WHERE chain = $16 AND pair_address = $17`,
     [
       symbol0,
       symbol1,
       liquidity,
       priceUsd,
       volume,
-      change5m,
-      change1h,
-      change6h,
-      change24h,
-      buys,
-      sells,
-      fdv,
-      marketCap,
+      changes.m5 ?? null,
+      changes.h1 ?? null,
+      changes.h6 ?? null,
+      changes.h24 ?? null,
+      transactions.h24?.buys ?? null,
+      transactions.h24?.sells ?? null,
+      a.fdv_usd ?? null,
+      a.market_cap_usd ?? null,
       createdAt && !isNaN(createdAt.getTime()) ? createdAt : null,
-      pair.dexId || null,
-      pair.url || null,
+      dex?.attributes?.name || dexId || null,
       chain,
       row.pair_address
     ]
@@ -229,38 +225,55 @@ console.log(
     try {
       await new Promise(resolve => setTimeout(resolve, 5000));
 
-      const response = await fetch(
-        `https://api.dexscreener.com/latest/dex/pairs/${chain}/${addresses}`
+      
+const networkMap = {
+  ethereum: "eth",
+  bsc: "bsc"
+};
+
+const network = networkMap[chain];
+
+if (!network) {
+  console.log("Unsupported network:", chain);
+  continue;
+}
+
+const response = await fetch(
+  `https://api.coingecko.com/api/v3/onchain/networks/${network}/pools/multi/${addresses}?include=base_token,quote_token,dex`,
+  {
+    headers: {
+      "x-cg-demo-api-key": process.env.COINGECKO_API_KEY,
+      "accept": "application/json"
+    }
+  }
+);
+
       );
 
-    if (!response.ok) {
-  console.error("Market API error:", chain, response.status);
-
-  if (response.status === 429) {
-    console.log("Rate limited. Batch will be retried later:", chain);
-  }
-
+if (!response.ok) {
+  console.error("GeckoTerminal market API error:", chain, response.status);
   continue;
 }
 
 const data = await response.json();
-const returnedPairs = data.pairs || [];
+const returnedPools = data.data || [];
+const included = data.included || [];
 
 let matched = 0;
 
-for (const pair of returnedPairs) {
+for (const poolData of returnedPools) {
+  const poolAddress = poolData.attributes?.address?.toLowerCase();
+
   const row = rows.find(
-    r => r.pair_address.toLowerCase() ===
-      pair.pairAddress?.toLowerCase()
+    r => r.pair_address.toLowerCase() === poolAddress
   );
 
   if (row) {
-    await updatePairMarketData(chain, pair, row);
+    await updatePairMarketData(chain, poolData, row, included);
     matched++;
   }
 }
 
-// Mark pairs checked only after successful processing.
 await pool.query(
   `UPDATE pairs
    SET market_checked_at = NOW()
@@ -269,21 +282,12 @@ await pool.query(
 );
 
 console.log(
-  "Market refresh result:",
+  "GeckoTerminal refresh result:",
   chain,
   "selected:", rows.length,
-  "returned:", returnedPairs.length,
+  "returned:", returnedPools.length,
   "matched:", matched
 );
-
-    } catch (error) {
-      console.error("Market refresh failed:", chain, error.message);
-    }
-  }
-
-  console.log("CDEX market data refresh completed");
-}
-
 
 
 async function scanChain(config) {
