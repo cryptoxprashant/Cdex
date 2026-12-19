@@ -1,3 +1,4 @@
+
 import { ethers } from "ethers";
 import { pool } from "./db.js";
 
@@ -22,7 +23,45 @@ const eventTopic = ethers.id(
   "PairCreated(address,address,address,uint256)"
 );
 
-async function updateLiquidity(chain, pairAddress) {
+async function readTokenSymbol(provider, address) {
+  try {
+    const contract = new ethers.Contract(
+      address,
+      ["function symbol() view returns (string)"],
+      provider
+    );
+
+    const symbol = await contract.symbol();
+    if (typeof symbol === "string" && symbol.trim()) {
+      return symbol.trim();
+    }
+  } catch (error) {
+    // Some older tokens use bytes32 for symbol().
+  }
+
+  try {
+    const iface = new ethers.Interface([
+      "function symbol() view returns (bytes32)"
+    ]);
+
+    const result = await provider.call({
+      to: address,
+      data: iface.encodeFunctionData("symbol")
+    });
+
+    const decoded = iface.decodeFunctionResult("symbol", result)[0];
+    return ethers.decodeBytes32String(decoded).trim() || null;
+  } catch (error) {
+    return null;
+  }
+}
+
+async function updateLiquidity(
+  chain,
+  pairAddress,
+  token0Address,
+  token1Address
+) {
   try {
     const response = await fetch(
       `https://api.dexscreener.com/latest/dex/pairs/${chain}/${pairAddress}`
@@ -35,17 +74,35 @@ async function updateLiquidity(chain, pairAddress) {
 
     if (!pair) return;
 
+    const baseAddress = pair.baseToken?.address?.toLowerCase();
+    const quoteAddress = pair.quoteToken?.address?.toLowerCase();
+
+    let symbol0 = null;
+    let symbol1 = null;
+
+    if (baseAddress === token0Address) {
+      symbol0 = pair.baseToken?.symbol || null;
+    } else if (baseAddress === token1Address) {
+      symbol1 = pair.baseToken?.symbol || null;
+    }
+
+    if (quoteAddress === token0Address) {
+      symbol0 = pair.quoteToken?.symbol || null;
+    } else if (quoteAddress === token1Address) {
+      symbol1 = pair.quoteToken?.symbol || null;
+    }
+
     await pool.query(
       `UPDATE pairs SET
-        token0_symbol = $1,
-        token1_symbol = $2,
+        token0_symbol = COALESCE(token0_symbol, $1),
+        token1_symbol = COALESCE(token1_symbol, $2),
         liquidity_usd = $3,
         liquidity_status = $4,
         last_updated = NOW()
        WHERE chain = $5 AND pair_address = $6`,
       [
-        pair.baseToken?.symbol || null,
-        pair.quoteToken?.symbol || null,
+        symbol0,
+        symbol1,
         pair.liquidity?.usd ?? null,
         pair.liquidity?.usd == null ? "unknown" : "available",
         chain,
@@ -57,27 +114,37 @@ async function updateLiquidity(chain, pairAddress) {
   }
 }
 
-async function savePair(chain, log) {
+async function savePair(chain, provider, log) {
   const parsed = eventInterface.parseLog(log);
 
-  const token0 = parsed.args.token0;
-  const token1 = parsed.args.token1;
-  const pairAddress = parsed.args.pair;
+  const token0 = parsed.args.token0.toLowerCase();
+  const token1 = parsed.args.token1.toLowerCase();
+  const pairAddress = parsed.args.pair.toLowerCase();
+
+  const [symbol0, symbol1] = await Promise.all([
+    readTokenSymbol(provider, token0),
+    readTokenSymbol(provider, token1)
+  ]);
 
   await pool.query(
     `INSERT INTO pairs
-      (chain, pair_address, token0_address, token1_address, liquidity_status)
-     VALUES ($1, $2, $3, $4, 'unknown')
-     ON CONFLICT (chain, pair_address) DO NOTHING`,
+      (chain, pair_address, token0_address, token1_address,
+       token0_symbol, token1_symbol, liquidity_status)
+     VALUES ($1, $2, $3, $4, $5, $6, 'unknown')
+     ON CONFLICT (chain, pair_address) DO UPDATE SET
+       token0_symbol = COALESCE(pairs.token0_symbol, EXCLUDED.token0_symbol),
+       token1_symbol = COALESCE(pairs.token1_symbol, EXCLUDED.token1_symbol)`,
     [
       chain,
-      pairAddress.toLowerCase(),
-      token0.toLowerCase(),
-      token1.toLowerCase()
+      pairAddress,
+      token0,
+      token1,
+      symbol0,
+      symbol1
     ]
   );
 
-  await updateLiquidity(chain, pairAddress);
+  await updateLiquidity(chain, pairAddress, token0, token1);
 }
 
 async function scanChain(config) {
@@ -127,7 +194,7 @@ async function scanChain(config) {
   });
 
   for (const log of logs) {
-    await savePair(config.name, log);
+    await savePair(config.name, provider, log);
   }
 
   await pool.query(
@@ -143,11 +210,6 @@ async function scanChain(config) {
 let scanning = false;
 
 export function startScanner() {
-  if (!pool) {
-    console.error("Scanner cannot start: database unavailable");
-    return;
-  }
-
   async function run() {
     if (scanning) return;
 
