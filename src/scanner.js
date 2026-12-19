@@ -36,7 +36,7 @@ async function readTokenSymbol(provider, address) {
       return symbol.trim();
     }
   } catch (error) {
-    // Some older tokens use bytes32 for symbol().
+    // Try bytes32 format below.
   }
 
   try {
@@ -49,68 +49,11 @@ async function readTokenSymbol(provider, address) {
       data: iface.encodeFunctionData("symbol")
     });
 
-    const decoded = iface.decodeFunctionResult("symbol", result)[0];
-    return ethers.decodeBytes32String(decoded).trim() || null;
+    return ethers.decodeBytes32String(
+      iface.decodeFunctionResult("symbol", result)[0]
+    ).trim() || null;
   } catch (error) {
     return null;
-  }
-}
-
-async function updateLiquidity(
-  chain,
-  pairAddress,
-  token0Address,
-  token1Address
-) {
-  try {
-    const response = await fetch(
-      `https://api.dexscreener.com/latest/dex/pairs/${chain}/${pairAddress}`
-    );
-
-    if (!response.ok) return;
-
-    const data = await response.json();
-    const pair = data.pairs?.[0];
-
-    if (!pair) return;
-
-    const baseAddress = pair.baseToken?.address?.toLowerCase();
-    const quoteAddress = pair.quoteToken?.address?.toLowerCase();
-
-    let symbol0 = null;
-    let symbol1 = null;
-
-    if (baseAddress === token0Address) {
-      symbol0 = pair.baseToken?.symbol || null;
-    } else if (baseAddress === token1Address) {
-      symbol1 = pair.baseToken?.symbol || null;
-    }
-
-    if (quoteAddress === token0Address) {
-      symbol0 = pair.quoteToken?.symbol || null;
-    } else if (quoteAddress === token1Address) {
-      symbol1 = pair.quoteToken?.symbol || null;
-    }
-
-    await pool.query(
-      `UPDATE pairs SET
-        token0_symbol = COALESCE(token0_symbol, $1),
-        token1_symbol = COALESCE(token1_symbol, $2),
-        liquidity_usd = $3,
-        liquidity_status = $4,
-        last_updated = NOW()
-       WHERE chain = $5 AND pair_address = $6`,
-      [
-        symbol0,
-        symbol1,
-        pair.liquidity?.usd ?? null,
-        pair.liquidity?.usd == null ? "unknown" : "available",
-        chain,
-        pairAddress.toLowerCase()
-      ]
-    );
-  } catch (error) {
-    console.error("Liquidity update failed:", error.message);
   }
 }
 
@@ -134,17 +77,143 @@ async function savePair(chain, provider, log) {
      ON CONFLICT (chain, pair_address) DO UPDATE SET
        token0_symbol = COALESCE(pairs.token0_symbol, EXCLUDED.token0_symbol),
        token1_symbol = COALESCE(pairs.token1_symbol, EXCLUDED.token1_symbol)`,
+    [chain, pairAddress, token0, token1, symbol0, symbol1]
+  );
+}
+
+async function updatePairMarketData(chain, pair, row) {
+  const token0 = row.token0_address?.toLowerCase();
+  const token1 = row.token1_address?.toLowerCase();
+
+  const baseAddress = pair.baseToken?.address?.toLowerCase();
+  const quoteAddress = pair.quoteToken?.address?.toLowerCase();
+
+  let symbol0 = null;
+  let symbol1 = null;
+  let priceUsd = null;
+
+  const basePrice = Number(pair.priceUsd);
+  const nativePrice = Number(pair.priceNative);
+
+  if (baseAddress === token0) {
+    symbol0 = pair.baseToken?.symbol || null;
+    priceUsd = Number.isFinite(basePrice) && basePrice > 0
+      ? basePrice : null;
+  } else if (baseAddress === token1) {
+    symbol1 = pair.baseToken?.symbol || null;
+  }
+
+  if (quoteAddress === token0) {
+    symbol0 = pair.quoteToken?.symbol || null;
+    if (basePrice > 0 && nativePrice > 0) {
+      priceUsd = basePrice / nativePrice;
+    }
+  } else if (quoteAddress === token1) {
+    symbol1 = pair.quoteToken?.symbol || null;
+  }
+
+  const liquidity = pair.liquidity?.usd ?? null;
+  const volume = pair.volume?.h24 ?? null;
+  const change = pair.priceChange?.h24 ?? null;
+  const buys = pair.txns?.h24?.buys ?? null;
+  const sells = pair.txns?.h24?.sells ?? null;
+  const fdv = pair.fdv ?? null;
+  const marketCap = pair.marketCap ?? null;
+
+  const createdAt = pair.pairCreatedAt
+    ? new Date(Number(pair.pairCreatedAt))
+    : null;
+
+  await pool.query(
+    `UPDATE pairs SET
+      token0_symbol = COALESCE($1, token0_symbol),
+      token1_symbol = COALESCE($2, token1_symbol),
+      liquidity_usd = COALESCE($3, liquidity_usd),
+      liquidity_status = CASE
+        WHEN $3::numeric IS NOT NULL THEN 'available'
+        ELSE liquidity_status
+      END,
+      price_usd = COALESCE($4, price_usd),
+      volume_24h_usd = COALESCE($5, volume_24h_usd),
+      price_change_24h = COALESCE($6, price_change_24h),
+      buys_24h = COALESCE($7, buys_24h),
+      sells_24h = COALESCE($8, sells_24h),
+      fdv_usd = COALESCE($9, fdv_usd),
+      market_cap_usd = COALESCE($10, market_cap_usd),
+      pair_created_at = COALESCE($11, pair_created_at),
+      dex_id = COALESCE($12, dex_id),
+      pair_url = COALESCE($13, pair_url),
+      last_updated = NOW()
+     WHERE chain = $14 AND pair_address = $15`,
     [
-      chain,
-      pairAddress,
-      token0,
-      token1,
       symbol0,
-      symbol1
+      symbol1,
+      liquidity,
+      priceUsd,
+      volume,
+      change,
+      buys,
+      sells,
+      fdv,
+      marketCap,
+      createdAt && !isNaN(createdAt.getTime()) ? createdAt : null,
+      pair.dexId || null,
+      pair.url || null,
+      chain,
+      row.pair_address
     ]
   );
+}
 
-  await updateLiquidity(chain, pairAddress, token0, token1);
+async function refreshMarketData() {
+  const result = await pool.query(
+    `SELECT chain, pair_address, token0_address, token1_address
+     FROM pairs
+     ORDER BY last_updated ASC
+     LIMIT 500`
+  );
+
+  const rowsByChain = {};
+
+  for (const row of result.rows) {
+    if (!rowsByChain[row.chain]) rowsByChain[row.chain] = [];
+    rowsByChain[row.chain].push(row);
+  }
+
+  for (const [chain, rows] of Object.entries(rowsByChain)) {
+    for (let i = 0; i < rows.length; i += 30) {
+      const batch = rows.slice(i, i + 30);
+      const addresses = batch.map(r => r.pair_address).join(",");
+
+      try {
+        const response = await fetch(
+          `https://api.dexscreener.com/latest/dex/pairs/${chain}/${addresses}`
+        );
+
+        if (!response.ok) {
+          console.error("Market API error:", chain, response.status);
+          continue;
+        }
+
+        const data = await response.json();
+
+        for (const pair of data.pairs || []) {
+          const row = batch.find(
+            r => r.pair_address.toLowerCase() ===
+              pair.pairAddress?.toLowerCase()
+          );
+
+          if (row) {
+            await updatePairMarketData(chain, pair, row);
+          }
+        }
+      } catch (error) {
+        console.error("Market refresh failed:", error.message);
+      }
+    }
+  }
+
+  console.log("CDEX market data refresh completed");
 }
 
 async function scanChain(config) {
@@ -208,6 +277,7 @@ async function scanChain(config) {
 }
 
 let scanning = false;
+let lastMarketRefresh = 0;
 
 export function startScanner() {
   async function run() {
@@ -222,6 +292,11 @@ export function startScanner() {
         } catch (error) {
           console.error(chain.name + " scanner error:", error.message);
         }
+      }
+
+      if (Date.now() - lastMarketRefresh >= 60000) {
+        await refreshMarketData();
+        lastMarketRefresh = Date.now();
       }
     } finally {
       scanning = false;
