@@ -167,6 +167,57 @@ async function updatePairMarketData(chain, pair, row) {
 
 async function refreshMarketData() {
   const result = await pool.query(
+    `SELECT chain, pair_address, token0_address, token1_address
+     FROM pairs
+     ORDER BY last_updated ASC
+     LIMIT 2000`
+  );
+
+  const rowsByChain = {};
+
+  for (const row of result.rows) {
+    if (!rowsByChain[row.chain]) {
+      rowsByChain[row.chain] = [];
+    }
+    rowsByChain[row.chain].push(row);
+  }
+
+  for (const [chain, rows] of Object.entries(rowsByChain)) {
+    for (let i = 0; i < rows.length; i += 30) {
+      const batch = rows.slice(i, i + 30);
+      const addresses = batch.map(r => r.pair_address).join(",");
+
+      try {
+        const response = await fetch(
+          `https://api.dexscreener.com/latest/dex/pairs/${chain}/${addresses}`
+        );
+
+        if (!response.ok) {
+          console.error("Market API error:", chain, response.status);
+          continue;
+        }
+
+        const data = await response.json();
+
+        for (const pair of data.pairs || []) {
+          const row = batch.find(
+            r => r.pair_address.toLowerCase() ===
+              pair.pairAddress?.toLowerCase()
+          );
+
+          if (row) {
+            await updatePairMarketData(chain, pair, row);
+          }
+        }
+      } catch (error) {
+        console.error("Market refresh failed:", error.message);
+      }
+    }
+  }
+
+  console.log("CDEX market data refresh completed");
+}
+  const result = await pool.query(
   const result = await pool.query(
   `SELECT chain, pair_address, token0_address, token1_address
    FROM pairs
