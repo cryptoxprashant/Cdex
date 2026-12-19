@@ -202,8 +202,9 @@ async function refreshMarketData() {
     console.log("Refreshing", chain, rows.length, "pairs");
   
 console.log(
-  "Selected BSC addresses:",
-  chain === "bsc" ? rows.map(r => r.pair_address) : "not BSC"
+  "Selected addresses for",
+  chain,
+  rows.map(r => r.pair_address)
 );
     const addresses = rows.map(r => r.pair_address).join(",");
 
