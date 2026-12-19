@@ -183,8 +183,8 @@ async function refreshMarketData() {
   }
 
   for (const [chain, rows] of Object.entries(rowsByChain)) {
-    for (let i = 0; i < rows.length; i += 30) {
-      const batch = rows.slice(i, i + 30);
+   for (let i = 0; i < rows.length; i += 5) {
+      const batch = rows.slice(i, i + 5);
       const addresses = batch.map(r => r.pair_address).join(",");
 
       try {
