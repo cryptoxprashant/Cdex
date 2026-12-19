@@ -42,7 +42,7 @@ app.get("/api/test/coingecko", async (req, res) => {
 
   try {
     const response = await fetch(
-      "https://api.coingecko.com/api/v3/onchain/networks/avax/pools?include=base_token,quote_token,dex",
+      "https://api.coingecko.com/api/v3/onchain/networks/optimism/pools?include=base_token,quote_token,dex",
       {
         headers: {
           "x-cg-demo-api-key": process.env.COINGECKO_API_KEY,
@@ -66,7 +66,7 @@ app.get("/api/test/coingecko", async (req, res) => {
     res.json({
       success: true,
       provider: "GeckoTerminal On-chain API",
-      network: "Avalanche",
+      network: "Optimism",
       pools_returned: pools.length,
       sample_pool: pools[0]?.attributes?.name || null,
       message: "CDEX successfully connected!"
