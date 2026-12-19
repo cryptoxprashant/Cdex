@@ -302,7 +302,7 @@ export function startScanner() {
         }
       }
 
-      if (Date.now() - lastMarketRefresh >= 60000) {
+      if (Date.now() - lastMarketRefresh >= 600000) {
         await refreshMarketData();
         lastMarketRefresh = Date.now();
       }
