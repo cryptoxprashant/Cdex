@@ -21,6 +21,65 @@ app.get("/", (req, res) => {
   res.json({ name: "CDEX API", status: "running" });
 });
 
+let coingeckoTestLastRun = 0;
+
+app.get("/api/test/coingecko", async (req, res) => {
+  if (Date.now() - coingeckoTestLastRun < 30000) {
+    return res.status(429).json({
+      success: false,
+      message: "Wait 30 seconds before testing again."
+    });
+  }
+
+  if (!process.env.COINGECKO_API_KEY) {
+    return res.status(500).json({
+      success: false,
+      message: "COINGECKO_API_KEY is missing."
+    });
+  }
+
+  coingeckoTestLastRun = Date.now();
+
+  try {
+    const response = await fetch(
+      "https://api.coingecko.com/api/v3/onchain/networks/eth/pools?include=base_token,quote_token,dex",
+      {
+        headers: {
+          "x-cg-demo-api-key": process.env.COINGECKO_API_KEY,
+          "accept": "application/json"
+        }
+      }
+    );
+
+    const body = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        success: false,
+        provider_status: response.status,
+        message: body.error || body.status?.error_message || "API request failed."
+      });
+    }
+
+    const pools = body.data || [];
+
+    res.json({
+      success: true,
+      provider: "GeckoTerminal On-chain API",
+      network: "Ethereum",
+      pools_returned: pools.length,
+      sample_pool: pools[0]?.attributes?.name || null,
+      message: "CDEX successfully connected!"
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
 app.get("/health", async (req, res) => {
   try {
     await pool.query("SELECT 1");
