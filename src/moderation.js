@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
 import { pool } from "./db.js";
 import { requireWalletSession } from "./payments.js";
+import { registerCommerceRoutes } from "./commerce.js";
 
 function requireAdmin(req, res, next) {
   const expected = process.env.CDEX_ADMIN_TOKEN;
   if (!expected) return res.status(503).json({ error: "Admin access is not configured" });
-  const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
   const a = Buffer.from(supplied);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
@@ -15,7 +16,49 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+let commerceSchemaPromise;
+async function ensureCommerceSchema(req, res, next) {
+  try {
+    if (!commerceSchemaPromise) {
+      commerceSchemaPromise = pool.query(`
+        ALTER TABLE payment_invoices ADD COLUMN IF NOT EXISTS commerce_order_id UUID;
+        CREATE TABLE IF NOT EXISTS commerce_orders (
+          id UUID PRIMARY KEY,
+          wallet_address TEXT NOT NULL,
+          wallet_chain TEXT NOT NULL,
+          product_code TEXT NOT NULL,
+          product_label TEXT NOT NULL,
+          amount_usd NUMERIC(20,6) NOT NULL CHECK (amount_usd > 0),
+          payment_status TEXT NOT NULL DEFAULT 'unpaid'
+            CHECK (payment_status IN ('unpaid','paid','refunded','cancelled')),
+          review_status TEXT NOT NULL DEFAULT 'pending'
+            CHECK (review_status IN ('pending','approved','rejected')),
+          details JSONB NOT NULL DEFAULT '{}'::jsonb,
+          review_note TEXT,
+          reviewed_by TEXT,
+          reviewed_at TIMESTAMPTZ,
+          paid_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS commerce_orders_wallet_idx
+          ON commerce_orders (wallet_address, wallet_chain, created_at DESC);
+        CREATE INDEX IF NOT EXISTS commerce_orders_admin_idx
+          ON commerce_orders (payment_status, review_status, created_at DESC);
+        CREATE UNIQUE INDEX IF NOT EXISTS payment_invoices_one_pending_commerce_order_idx
+          ON payment_invoices (commerce_order_id)
+          WHERE commerce_order_id IS NOT NULL AND status='pending';
+      `).catch(error => { commerceSchemaPromise = null; throw error; });
+    }
+    await commerceSchemaPromise;
+    next();
+  } catch (error) {
+    res.status(500).json({ error: "Commerce database setup is unavailable" });
+  }
+}
+
 export function registerModerationRoutes(app) {
+  app.use(["/api/commerce", "/api/admin/commerce"], ensureCommerceSchema);
 
   app.post("/api/tokens/:chain/:address/submit", requireWalletSession, async (req, res) => {
     const chain = String(req.params.chain || "").toLowerCase();
@@ -122,12 +165,12 @@ export function registerModerationRoutes(app) {
 
   app.get("/api/admin/moderation/events", requireAdmin, async (req, res) => {
     try {
-      const result = await pool.query(
-        "SELECT * FROM moderation_events ORDER BY created_at DESC LIMIT 200"
-      );
+      const result = await pool.query("SELECT * FROM moderation_events ORDER BY created_at DESC LIMIT 200");
       res.json(result.rows);
     } catch {
       res.status(500).json({ error: "Unable to load moderation history" });
     }
   });
+
+  registerCommerceRoutes(app);
 }
