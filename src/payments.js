@@ -8,7 +8,7 @@ import {
 import { Connection, PublicKey } from "@solana/web3.js";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import { TronWeb } from "tronweb";
+import { TronWeb, Trx } from "tronweb";
 import { pool } from "./db.js";
 import rateLimit from "express-rate-limit";
 
@@ -83,7 +83,7 @@ function normalizeWallet(chain, wallet) {
   }
   if (chain === "tron") {
     const tron = new TronWeb({ fullHost: PAYMENT_CHAINS.tron.rpc() });
-    if (!tron.isAddress(wallet)) throw new Error("Invalid Tron address");
+    if (!TronWeb.isAddress(wallet)) throw new Error("Invalid Tron address");
     return wallet;
   }
   throw new Error("Unsupported payment network");
@@ -108,7 +108,7 @@ async function verifyWalletSignature(chain, wallet, message, signature) {
   }
   if (chain === "tron") {
     const tron = new TronWeb({ fullHost: PAYMENT_CHAINS.tron.rpc() });
-    const recovered = await tron.trx.verifyMessageV2(message, signature);
+    const recovered = Trx.verifyMessageV2(message, signature);
     return String(recovered).toLowerCase() === wallet.toLowerCase();
   }
   return false;
@@ -258,7 +258,7 @@ async function verifyTronPayment(txHash, invoice) {
   }
 
   const tron = new TronWeb({ fullHost: base });
-  const expectedContract = tron.address.toHex(PAYMENT_CHAINS.tron.token).slice(2).toLowerCase();
+  const expectedContract = TronWeb.address.toHex(PAYMENT_CHAINS.tron.token).slice(2).toLowerCase();
   const expectedReceiver = PAYMENT_CHAINS.tron.receiver.toLowerCase();
   const expectedAmount = 200n * 10n ** 6n;
   const transferTopic = "ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
@@ -267,8 +267,8 @@ async function verifyTronPayment(txHash, invoice) {
     const log = info.log[index];
     if (String(log.address || "").replace(/^41/, "").toLowerCase() !== expectedContract) continue;
     if (String(log.topics?.[0] || "").toLowerCase() !== transferTopic) continue;
-    const from = tron.address.fromHex("41" + log.topics[1].slice(-40));
-    const to = tron.address.fromHex("41" + log.topics[2].slice(-40));
+    const from = TronWeb.address.fromHex("41" + log.topics[1].slice(-40));
+    const to = TronWeb.address.fromHex("41" + log.topics[2].slice(-40));
     const amount = BigInt("0x" + log.data);
     if (
       from.toLowerCase() === invoice.wallet_address.toLowerCase() &&
