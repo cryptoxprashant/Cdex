@@ -1,10 +1,6 @@
 import "./globals.css";
-
 export const metadata = {
-  title: "THE CDEX | Decentralized Exchange Intelligence",
-  description: "Multi-chain token discovery, liquidity markets and on-chain project intelligence across ten networks."
+  title: "THE CDEX | Multi-chain Market Intelligence",
+  description: "Discover tokens, liquidity, project promotions and communities across a 20-network target ecosystem."
 };
-
-export default function RootLayout({ children }) {
-  return <html lang="en"><body>{children}</body></html>;
-}
+export default function RootLayout({ children }) { return <html lang="en"><body>{children}</body></html>; }
