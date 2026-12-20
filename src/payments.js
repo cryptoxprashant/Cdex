@@ -129,18 +129,8 @@ async function verifyEvmPayment(chain, txHash, invoice) {
   return matches[0];
 }
 
-async function verifySolanaPayment(txHash, invoice) {
-  const connection = new Connection(PAYMENT_CHAINS.solana.rpc(), "finalized");
-  const tx = await connection.getParsedTransaction(txHash, {
-    commitment: "finalized",
-    maxSupportedTransactionVersion: 0
-  });
-  if (!tx || !tx.meta || tx.meta.err) throw new Error("Solana transaction is not finalized successfully");
-  if (!tx.blockTime || tx.blockTime * 1000 < new Date(invoice.created_at).getTime() ||
-      tx.blockTime * 1000 > new Date(invoice.expires_at).getTime()) {
-    throw new Error("Transaction was not made during this invoice validity window");
-  }
-
+export function findSolanaUsdtTransfer(tx, invoice) {
+  const tokenProgram = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
   const keys = tx.transaction.message.accountKeys.map(item =>
     item.pubkey ? item.pubkey.toBase58() : item.toBase58()
   );
@@ -154,34 +144,51 @@ async function verifySolanaPayment(txHash, invoice) {
 
   for (let index = 0; index < instructions.length; index++) {
     const instruction = instructions[index];
-    if (!instruction.parsed) continue;
+    const programId = instruction.programId?.toBase58
+      ? instruction.programId.toBase58()
+      : String(instruction.programId || "");
+    if (programId !== tokenProgram || !instruction.parsed) continue;
     const type = instruction.parsed.type;
     const info = instruction.parsed.info || {};
     if (type !== "transfer" && type !== "transferChecked") continue;
 
-    const mint = info.mint ||
-      post.find(item => item.accountIndex === keys.indexOf(info.destination))?.mint;
-    if (mint !== PAYMENT_CHAINS.solana.mint) continue;
-
     const sourceIndex = keys.indexOf(info.source);
     const destinationIndex = keys.indexOf(info.destination);
-    const sourceOwner =
-      info.authority ||
-      pre.find(item => item.accountIndex === sourceIndex)?.owner;
-    const destinationOwner =
-      post.find(item => item.accountIndex === destinationIndex)?.owner;
+    if (sourceIndex < 0 || destinationIndex < 0) continue;
+    const sourceBalance = pre.find(item => item.accountIndex === sourceIndex);
+    const destinationBalance = post.find(item => item.accountIndex === destinationIndex);
+    const mint = info.mint || destinationBalance?.mint;
     const rawAmount = info.amount ?? info.tokenAmount?.amount;
 
     if (
-      sourceOwner === invoice.wallet_address &&
-      destinationOwner === PAYMENT_CHAINS.solana.receiver &&
+      mint === PAYMENT_CHAINS.solana.mint &&
+      sourceBalance?.mint === PAYMENT_CHAINS.solana.mint &&
+      destinationBalance?.mint === PAYMENT_CHAINS.solana.mint &&
+      sourceBalance.owner === invoice.wallet_address &&
+      destinationBalance.owner === PAYMENT_CHAINS.solana.receiver &&
       rawAmount !== undefined &&
       BigInt(rawAmount) === expected
     ) {
       return { eventIndex: index, amountAtomic: String(rawAmount) };
     }
   }
-  throw new Error("No exact finalized USDT SPL transfer from this wallet to CDEX was found");
+  return null;
+}
+
+async function verifySolanaPayment(txHash, invoice) {
+  const connection = new Connection(PAYMENT_CHAINS.solana.rpc(), "finalized");
+  const tx = await connection.getParsedTransaction(txHash, {
+    commitment: "finalized",
+    maxSupportedTransactionVersion: 0
+  });
+  if (!tx || !tx.meta || tx.meta.err) throw new Error("Solana transaction is not finalized successfully");
+  if (!tx.blockTime || tx.blockTime * 1000 < new Date(invoice.created_at).getTime() ||
+      tx.blockTime * 1000 > new Date(invoice.expires_at).getTime()) {
+    throw new Error("Transaction was not made during this invoice validity window");
+  }
+  const match = findSolanaUsdtTransfer(tx, invoice);
+  if (!match) throw new Error("No exact finalized USDT SPL transfer from this wallet to CDEX was found");
+  return match;
 }
 
 async function verifyChainPayment(chain, txHash, invoice) {
