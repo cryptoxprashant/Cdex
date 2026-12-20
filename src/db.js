@@ -158,8 +158,6 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ DEFAULT NOW(),
       UNIQUE(chain, tx_hash, event_index)
     );
-  `);
-
 
     CREATE TABLE IF NOT EXISTS approved_tokens (
       chain TEXT NOT NULL,
