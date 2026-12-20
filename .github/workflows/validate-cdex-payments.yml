@@ -25,4 +25,6 @@ jobs:
           node --check src/db.js
           node --check src/payments.js
           node --check src/moderation.js
+          node --check src/commerce.js
+          node --check src/payment-config.js
           node --check src/scanner.js
