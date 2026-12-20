@@ -128,6 +128,9 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
 
+    ALTER TABLE payment_invoices ADD COLUMN IF NOT EXISTS token_chain TEXT;
+    ALTER TABLE payment_invoices ADD COLUMN IF NOT EXISTS token_address TEXT;
+
     CREATE INDEX IF NOT EXISTS payment_invoices_wallet_idx
       ON payment_invoices (wallet_address, chain, created_at DESC);
 
