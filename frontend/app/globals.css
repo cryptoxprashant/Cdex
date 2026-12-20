@@ -18,3 +18,20 @@
 .copy-address{display:flex;align-items:center;gap:6px;flex-shrink:0;padding:8px 10px;border:1px solid #31506a;border-radius:5px;background:#102438;color:#8ed9eb;cursor:pointer;font-size:10px}
 .payment-warning{padding:10px 12px;background:#2b2415;border:1px solid #65502a;border-radius:5px;color:#e0c68d;font-size:10px;line-height:1.6}
 @media(max-width:720px){.payment-network-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wallet-address{align-items:flex-start;flex-direction:column}.copy-address{align-self:flex-start}}
+
+
+/* Live OHLCV candlestick chart */
+.market-chart{margin-top:14px;min-width:0}
+.chart-toolbar{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.chart-pair-label{font-size:10px;color:var(--muted);letter-spacing:.5px}
+.chart-price{font-size:22px;font-weight:750;color:#e6edf6;margin-top:4px}
+.chart-change{font-size:10px;margin-top:4px}
+.chart-timeframes{display:flex;gap:5px;flex-wrap:wrap}
+.chart-timeframes button{padding:6px 9px;border:1px solid #27394c;border-radius:4px;background:#0b1521;color:#8799ad;font-size:10px;cursor:pointer}
+.chart-timeframes button.selected{background:#15334a;border-color:#59c9e7;color:#b9f0fb}
+.chart-canvas{width:100%;overflow:hidden;background:linear-gradient(180deg,#0b1420,#09111b);border:1px solid #1d2d40;border-radius:6px}
+.chart-canvas svg{display:block;width:100%;height:auto;min-height:230px;color:#91a1b5}
+.chart-state{min-height:220px;display:grid;place-items:center;text-align:center;padding:25px;color:#91a1b5;background:#0a1420;border:1px dashed #2a3b4f;border-radius:6px;font-size:11px}
+.chart-state.chart-error{color:#e4b37d}
+.chart-footer{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:9px;color:#71849a;font-size:9px}
+@media(max-width:720px){.chart-toolbar{align-items:flex-start;flex-direction:column}.chart-timeframes{width:100%}.chart-timeframes button{flex:1}.chart-canvas svg{min-height:190px}.chart-footer{line-height:1.5}}
