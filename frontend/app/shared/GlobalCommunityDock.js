@@ -1,0 +1,51 @@
+"use client";
+import {useEffect,useMemo,useState} from "react";
+import {MessageCircle,RefreshCw} from "lucide-react";
+import CommunityMembershipButton from "./CommunityMembershipButton";
+import TokenCommunityChat from "./TokenCommunityChat";
+
+const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-staging.onrender.com").replace(/\/$/,"");
+
+export default function GlobalCommunityDock({activeChain="",activeAddress=""}){
+  const [pairs,setPairs]=useState([]);
+  const [selected,setSelected]=useState("");
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  useEffect(()=>{
+    let alive=true;
+    fetch(API+"/api/pairs/all",{cache:"no-store"})
+      .then(r=>{if(!r.ok)throw Error("Market list unavailable");return r.json()})
+      .then(rows=>{
+        if(!alive)return;
+        const list=Array.isArray(rows)?rows.filter(p=>p.chain&&p.token0_address):[];
+        setPairs(list);
+        const match=list.find(p=>activeChain&&activeAddress&&p.chain===activeChain&&String(p.token0_address).toLowerCase()===String(activeAddress).toLowerCase());
+        setSelected(match?(match.chain+":"+match.token0_address):(list[0]?list[0].chain+":"+list[0].token0_address:""));
+      })
+      .catch(e=>{if(alive)setError(e.message)})
+      .finally(()=>{if(alive)setLoading(false)});
+    return()=>{alive=false};
+  },[activeChain,activeAddress]);
+  const options=useMemo(()=>{
+    const seen=new Set();
+    return pairs.filter(p=>{const k=p.chain+":"+p.token0_address;if(seen.has(k))return false;seen.add(k);return true});
+  },[pairs]);
+  const current=options.find(p=>p.chain+":"+p.token0_address===selected);
+  return <aside className="community-dock" aria-label="Token community chat">
+    <div className="community-dock-head"><div><span className="eyebrow">CDEX COMMUNITY</span><h2><MessageCircle size={17}/> Token Chat</h2></div><span className="private-chip">PRIVATE</span></div>
+    <p className="muted">Separate private rooms for each token. Active paid members only.</p>
+    <label className="community-token-picker">SELECT TOKEN
+      <select value={selected} onChange={e=>setSelected(e.target.value)} disabled={loading||!options.length}>
+        {!options.length&&<option value="">{loading?"Loading tokens…":"No token rooms available"}</option>}
+        {options.map(p=><option key={p.chain+":"+p.token0_address} value={p.chain+":"+p.token0_address}>{p.token0_symbol||"Token"} · {p.chain}</option>)}
+      </select>
+    </label>
+    {error&&<div className="notice warning">{error}</div>}
+    {current?<div key={selected} className="community-dock-room">
+      <div className="community-room-title"><strong>{current.token0_symbol||"Token"} Room</strong><span>{current.chain}</span></div>
+      <CommunityMembershipButton tokenChain={current.chain} tokenAddress={current.token0_address}/>
+      <TokenCommunityChat key={selected} tokenChain={current.chain} tokenAddress={current.token0_address}/>
+    </div>:<div className="community-dock-empty"><RefreshCw size={17}/><span>{loading?"Loading token rooms…":"Token rooms will appear when market pairs are available."}</span></div>}
+    <p className="community-dock-foot">200 USDT / 30 days · Membership checked by the backend for every room request.</p>
+  </aside>;
+}
