@@ -81,7 +81,7 @@ function collectFormDetails(form) {
   const chainCodes = {
     "ethereum": "ethereum", "bnb chain": "bsc", "solana": "solana", "base": "base",
     "polygon": "polygon", "arbitrum": "arbitrum", "avalanche": "avalanche",
-    "optimism": "optimism", "sonic": "sonic", "tron": "tron",
+    "optimism": "optimism", "sonic": "fantom", "tron": "tron",
     "robinhood chain": "robinhood", "sui": "sui", "ton": "ton", "aptos": "aptos",
     "sei": "sei", "zksync era": "zksync", "linea": "linea", "scroll": "scroll",
     "mantle": "mantle", "berachain": "berachain"
