@@ -151,3 +151,14 @@ test("EVM payment matcher accepts only an exact Transfer from the invoice wallet
   assert.equal(findEvmUsdtTransfer([makeLog(wrongReceiver, receiver, "200000000")], invoice, token, receiver), null);
   assert.equal(findEvmUsdtTransfer([makeLog(wallet, wrongReceiver, "200000000")], invoice, token, receiver), null);
 });
+
+
+test("payment invoices must retain the configured token and receiver", async () => {
+  const { matchesPaymentConfig } = await import("../src/payment-config.js");
+  for (const [chain, config] of Object.entries(PAYMENT_CHAINS)) {
+    const invoice = { token_contract: config.token || config.mint, receiver_address: config.receiver };
+    assert.equal(matchesPaymentConfig(chain, invoice), true);
+    assert.equal(matchesPaymentConfig(chain, { ...invoice, receiver_address: "wrong receiver" }), false);
+    assert.equal(matchesPaymentConfig(chain, { ...invoice, token_contract: "wrong token" }), false);
+  }
+});
