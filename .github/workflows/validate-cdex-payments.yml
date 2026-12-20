@@ -3,7 +3,7 @@ name: Validate CDEX backend and frontend
 on:
   pull_request:
   push:
-    branches: [feature/cdex-approved-token-commerce]
+    branches: [feature/cdex-approved-token-commerce, feature/cdex-admin-dashboard]
 
 jobs:
   validate:
