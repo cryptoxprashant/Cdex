@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {MessageCircle,RefreshCw} from "lucide-react";
+import {MessageCircle,RefreshCw,ChevronLeft,ChevronRight} from "lucide-react";
 import CommunityMembershipButton from "./CommunityMembershipButton";
 import TokenCommunityChat from "./TokenCommunityChat";
 
@@ -11,6 +11,7 @@ export default function GlobalCommunityDock({activeChain="",activeAddress=""}){
   const [selected,setSelected]=useState("");
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
+  const [collapsed,setCollapsed]=useState(false);
   useEffect(()=>{
     let alive=true;
     fetch(API+"/api/pairs/all",{cache:"no-store"})
