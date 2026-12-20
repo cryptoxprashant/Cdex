@@ -181,6 +181,9 @@ export function findSolanaUsdtTransfer(tx, invoice) {
 }
 
 async function verifySolanaPayment(txHash, invoice) {
+  if (!matchesPaymentConfig("solana", invoice)) {
+    throw new Error("Invoice token or receiver does not match the approved payment configuration");
+  }
   const connection = new Connection(PAYMENT_CHAINS.solana.rpc(), "finalized");
   const tx = await connection.getParsedTransaction(txHash, {
     commitment: "finalized",
