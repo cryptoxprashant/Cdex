@@ -32,9 +32,16 @@ jobs:
           node --check src/scanner.js
       - name: Package source backup
         run: |
-          zip -r THE_CDEX_source_backup.zip . \
-            -x ".git/*" "*/.git/*" "**/node_modules/*" "**/.next/*" \
-               ".env*" "**/.env*" "**/coverage/*" "**/out/*"
+          find . -type f \
+            ! -path './.git/*' \
+            ! -path '*/node_modules/*' \
+            ! -path '*/.next/*' \
+            ! -path '*/coverage/*' \
+            ! -path '*/out/*' \
+            ! -name '.env' \
+            ! -name '.env.*' \
+            ! -name 'THE_CDEX_source_backup.zip' \
+            -print | zip -q THE_CDEX_source_backup.zip -@
       - name: Upload source backup artifact
         uses: actions/upload-artifact@v4
         with:
