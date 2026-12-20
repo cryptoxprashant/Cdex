@@ -131,6 +131,19 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS payment_invoices_wallet_idx
       ON payment_invoices (wallet_address, chain, created_at DESC);
 
+    CREATE TABLE IF NOT EXISTS community_messages (
+      id BIGSERIAL PRIMARY KEY,
+      wallet_address TEXT NOT NULL,
+      chain TEXT NOT NULL,
+      body TEXT NOT NULL,
+      reply_to_id BIGINT REFERENCES community_messages(id),
+      deleted_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS community_messages_created_idx
+      ON community_messages (created_at DESC) WHERE deleted_at IS NULL;
+
     CREATE TABLE IF NOT EXISTS payment_events (
       id BIGSERIAL PRIMARY KEY,
       chain TEXT NOT NULL,
