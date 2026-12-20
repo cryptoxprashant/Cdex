@@ -361,6 +361,8 @@ export function registerPaymentRoutes(app) {
         token_chain: tokenChain,
         token_address: tokenAddress,
         receiver: config.receiver,
+        asset_contract: config.token || config.mint,
+        decimals: config.decimals,
         expires_at: expiresAt.toISOString()
       });
     } catch (error) {
