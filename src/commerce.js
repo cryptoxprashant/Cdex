@@ -1,15 +1,14 @@
 import crypto from "node:crypto";
-import { JsonRpcProvider, Interface, getAddress } from "ethers";
+import { JsonRpcProvider, getAddress } from "ethers";
 import { Connection } from "@solana/web3.js";
 import bs58 from "bs58";
 import { pool } from "./db.js";
-import { requireWalletSession, findSolanaUsdtTransfer } from "./payments.js";
+import { requireWalletSession, findSolanaUsdtTransfer, findEvmUsdtTransfer } from "./payments.js";
 import { PAYMENT_CHAINS } from "./payment-config.js";
 import rateLimit from "express-rate-limit";
 
 const orderLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
 const verifyLimiter = rateLimit({ windowMs: 60 * 1000, limit: 6, standardHeaders: true, legacyHeaders: false });
-const TRANSFER = new Interface(["event Transfer(address indexed from,address indexed to,uint256 value)"]);
 const EVM = new Set(["ethereum", "bsc", "polygon", "avalanche"]);
 
 export const COMMERCE_PRODUCTS = Object.freeze({
@@ -70,20 +69,11 @@ async function verifyEvm(chain, txHash, invoice) {
   if (!tx || getAddress(tx.from) !== getAddress(invoice.wallet_address)) {
     throw new Error("Transaction sender does not match the signed-in wallet");
   }
-  const token = getAddress(invoice.token_contract);
-  const receiver = getAddress(invoice.receiver_address);
-  for (let i = 0; i < receipt.logs.length; i++) {
-    const log = receipt.logs[i];
-    if (getAddress(log.address) !== token) continue;
-    try {
-      const parsed = TRANSFER.parseLog(log);
-      if (parsed && getAddress(parsed.args.from) === getAddress(invoice.wallet_address) &&
-          getAddress(parsed.args.to) === receiver && parsed.args.value === BigInt(invoice.amount_atomic)) {
-        return { eventIndex: i, amountAtomic: parsed.args.value.toString() };
-      }
-    } catch {}
-  }
-  throw new Error("No exact stablecoin transfer to the CDEX wallet was found");
+  const match = findEvmUsdtTransfer(
+    receipt.logs, invoice, invoice.token_contract, invoice.receiver_address
+  );
+  if (!match) throw new Error("No exact stablecoin transfer to the CDEX wallet was found");
+  return match;
 }
 
 async function verifySolana(txHash, invoice) {
