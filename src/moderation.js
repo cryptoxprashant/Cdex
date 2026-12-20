@@ -45,6 +45,25 @@ async function ensureCommerceSchema(req, res, next) {
           ON commerce_orders (wallet_address, wallet_chain, created_at DESC);
         CREATE INDEX IF NOT EXISTS commerce_orders_admin_idx
           ON commerce_orders (payment_status, review_status, created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS commerce_placements (
+          id UUID PRIMARY KEY,
+          order_id UUID NOT NULL REFERENCES commerce_orders(id) ON DELETE CASCADE,
+          placement_type TEXT NOT NULL
+            CHECK (placement_type IN ('banner','premium_banner','token_booster','premium_information')),
+          chain TEXT,
+          token_address TEXT,
+          payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+          starts_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          ends_at TIMESTAMPTZ,
+          status TEXT NOT NULL DEFAULT 'active'
+            CHECK (status IN ('active','revoked')),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS commerce_placements_active_idx
+          ON commerce_placements (placement_type, starts_at DESC, ends_at);
+        CREATE INDEX IF NOT EXISTS commerce_placements_token_idx
+          ON commerce_placements (chain, token_address, placement_type, starts_at DESC);
         CREATE UNIQUE INDEX IF NOT EXISTS payment_invoices_one_pending_commerce_order_idx
           ON payment_invoices (commerce_order_id)
           WHERE commerce_order_id IS NOT NULL AND status='pending';
@@ -58,7 +77,7 @@ async function ensureCommerceSchema(req, res, next) {
 }
 
 export function registerModerationRoutes(app) {
-  app.use(["/api/commerce", "/api/admin/commerce"], ensureCommerceSchema);
+  app.use(["/api/commerce", "/api/admin/commerce", "/api/promotions", "/api/tokens"], ensureCommerceSchema);
 
   app.post("/api/tokens/:chain/:address/submit", requireWalletSession, async (req, res) => {
     const chain = String(req.params.chain || "").toLowerCase();
