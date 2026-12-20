@@ -31,6 +31,17 @@ test("USDT invoice amounts convert to exact base units", () => {
   assert.equal(atomicAmount("20.000000", 18), "20000000000000000000");
   assert.equal(atomicAmount("250.000000", 18), "250000000000000000000");
   assert.throws(() => atomicAmount("1.1234567", 6));
+  assert.throws(() => atomicAmount("-1", 6));
+  assert.throws(() => atomicAmount("-1.25", 6));
+  assert.throws(() => atomicAmount("0", 6));
+  assert.throws(() => atomicAmount("1e3", 6));
+  assert.throws(() => atomicAmount("1.2.3", 6));
+  assert.throws(() => atomicAmount("", 6));
+  assert.throws(() => atomicAmount("1", -1));
+  assert.throws(() => atomicAmount("1", 37));
+  assert.throws(() => atomicAmount("1", 1.5));
+  assert.equal(atomicAmount("0.000001", 6), "1");
+  assert.equal(atomicAmount("1.2", 6), "1200000");
 });
 
 test("only the five approved payment rails are configured", () => {
