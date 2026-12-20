@@ -141,7 +141,7 @@ function validateTokenRef(item) {
 }
 
 
-function placementDuration(productCode) {
+export function placementDuration(productCode) {
   if (productCode === "banner_standard_1d" || productCode === "booster_1d") return 1;
   if (productCode === "banner_standard_3d" || productCode === "booster_3d") return 3;
   if (productCode === "banner_premium_15d") return 15;
