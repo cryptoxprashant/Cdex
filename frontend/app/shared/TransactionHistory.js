@@ -20,7 +20,7 @@ const short = value => value ? value.slice(0, 6) + "…" + value.slice(-4) : "�
 const amount = value => value == null || !Number.isFinite(Number(value)) ? "—" : Number(value).toLocaleString("en-US", { maximumFractionDigits: 6 });
 const usd = value => value == null || !Number.isFinite(Number(value)) ? "—" : "$" + Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
-export default function TransactionHistory({ chain, address }) {
+export default function TransactionHistory({ chain, address, apiBase = API }) {
   const [trades, setTrades] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -29,7 +29,7 @@ export default function TransactionHistory({ chain, address }) {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/trades?limit=50`, { cache: "no-store", signal });
+      const response = await fetch(`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/trades?limit=50`, { cache: "no-store", signal });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || "Unable to load swap history.");
       setTrades(Array.isArray(body.trades) ? body.trades : []);
@@ -62,9 +62,9 @@ export default function TransactionHistory({ chain, address }) {
         <thead><tr><th>TYPE</th><th>TIME</th><th>PRICE (USD)</th><th>AMOUNT</th><th>USD VALUE</th><th>MAKER</th><th>TX</th></tr></thead>
         <tbody>{trades.map((trade, i) => <tr key={trade.id || trade.tx_hash || i}>
           <td><span className={trade.kind === "buy" ? "trade-kind trade-buy" : "trade-kind trade-sell"}>{trade.kind.toUpperCase()}</span></td>
-          <td>{trade.timestamp ? new Date(trade.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"}</td>
-          <td>{usd(trade.price_to_usd)}</td>
-          <td>{amount(trade.to_token_amount)}</td>
+          <td>{trade.timestamp ? new Date(trade.timestamp).toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"}</td>
+          <td>{usd(trade.price_to_usd ?? trade.price_from_usd)}</td>
+          <td>{amount(trade.to_token_amount ?? trade.from_token_amount)}</td>
           <td>{usd(trade.volume_usd)}</td>
           <td><code title={trade.wallet || ""}>{short(trade.wallet)}</code></td>
           <td>{trade.tx_hash && EXPLORERS[chain] ? <a href={EXPLORERS[chain] + trade.tx_hash} target="_blank" rel="noreferrer" aria-label="Open transaction in explorer"><ExternalLink size={13}/></a> : "—"}</td>
