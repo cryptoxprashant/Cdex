@@ -281,6 +281,64 @@ app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
   }
 });
 
+const tradeCache = new Map();
+const tradeLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
+
+app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
+  const chain = String(req.params.chain || "").toLowerCase();
+  const address = String(req.params.address || "").trim();
+  const network = NETWORKS.find(item => item.id === chain);
+  const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
+  if (!network) return res.status(400).json({ error: "Unsupported network" });
+  if (!address || address.length > 128) return res.status(400).json({ error: "Invalid pool address" });
+  if (!process.env.COINGECKO_API_KEY) return res.status(503).json({ error: "Market data provider is not configured" });
+
+  const cacheKey = chain + ":" + address.toLowerCase() + ":" + limit;
+  const cached = tradeCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return res.json(cached.value);
+
+  try {
+    const query = new URLSearchParams({ per_page: String(limit), token: "base" });
+    const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/trades?${query}`;
+    const response = await fetch(url, {
+      headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
+      signal: AbortSignal.timeout(15000)
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return res.status(response.status === 404 ? 404 : response.status === 429 ? 429 : 502).json({
+        error: response.status === 404 ? "No trade data is available for this pool." : "Market trade provider request failed.",
+        provider_status: response.status
+      });
+    }
+    const trades = (Array.isArray(body?.data) ? body.data : []).map(item => {
+      const a = item?.attributes || {};
+      return {
+        id: item.id || a.tx_hash || String(a.block_number || ""),
+        kind: String(a.kind || "").toLowerCase(),
+        timestamp: a.block_timestamp || null,
+        wallet: a.tx_from_address || null,
+        tx_hash: a.tx_hash || null,
+        from_token_amount: a.from_token_amount ?? null,
+        to_token_amount: a.to_token_amount ?? null,
+        volume_usd: a.volume_in_usd ?? null,
+        price_from_usd: a.price_from_in_usd ?? null,
+        price_to_usd: a.price_to_in_usd ?? null,
+        anomalous: Boolean(a.is_anomalous)
+      };
+    }).filter(t => t.tx_hash && (t.kind === "buy" || t.kind === "sell"));
+    const value = { chain, address, provider: "GeckoTerminal", trades };
+    tradeCache.set(cacheKey, { value, expiresAt: Date.now() + 15000 });
+    if (tradeCache.size > 500) {
+      for (const [key, entry] of tradeCache) if (entry.expiresAt <= Date.now()) tradeCache.delete(key);
+      if (tradeCache.size > 500) tradeCache.delete(tradeCache.keys().next().value);
+    }
+    res.json(value);
+  } catch {
+    res.status(502).json({ error: "Unable to load on-chain trade data." });
+  }
+});
+
 app.get("/health", async (req, res) => {
   try {
     await pool.query("SELECT 1");
