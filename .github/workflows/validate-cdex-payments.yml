@@ -1,4 +1,4 @@
-name: Validate CDEX backend and frontend
+name: Validate CDEX backend, commerce tests and frontend
 
 on:
   pull_request:
