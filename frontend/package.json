@@ -12,7 +12,8 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "lucide-react": "^0.468.0",
-    "@vercel/blob": "3.0.0"
+    "@vercel/blob": "3.0.0",
+    "lightweight-charts": "^5.0.8"
   },
   "overrides": {
     "postcss": "8.5.35",
