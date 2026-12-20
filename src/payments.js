@@ -308,7 +308,7 @@ async function activateMembership(client, invoice) {
   ]);
   const current = await client.query(
     `SELECT id, expires_at FROM community_memberships
-     WHERE lower(wallet_address) = lower($1) AND chain = $2
+     WHERE wallet_address = $1 AND chain = $2
      ORDER BY expires_at DESC NULLS LAST LIMIT 1 FOR UPDATE`,
     [invoice.wallet_address, invoice.chain]
   );
@@ -378,7 +378,7 @@ export function registerPaymentRoutes(app) {
       await client.query("BEGIN");
       const challenge = await client.query(
         `SELECT id, nonce_hash FROM wallet_challenges
-         WHERE chain=$1 AND lower(wallet_address)=lower($2)
+         WHERE chain=$1 AND wallet_address=$2
            AND message=$3 AND consumed_at IS NULL AND expires_at > NOW()
          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
         [String(chain).toLowerCase(), normalizedWallet, message]
@@ -455,11 +455,16 @@ export function registerPaymentRoutes(app) {
       return res.status(400).json({ error: "A valid transaction hash or signature is required" });
     }
 
-    const invoiceResult = await pool.query(
-      `SELECT * FROM payment_invoices
-       WHERE id=$1 AND wallet_address=$2 AND chain=$3 AND purpose='community_membership'`,
-      [req.params.id, req.walletSession.wallet_address, req.walletSession.chain]
-    );
+    let invoiceResult;
+    try {
+      invoiceResult = await pool.query(
+        `SELECT * FROM payment_invoices
+         WHERE id=$1 AND wallet_address=$2 AND chain=$3 AND purpose='community_membership'`,
+        [req.params.id, req.walletSession.wallet_address, req.walletSession.chain]
+      );
+    } catch (error) {
+      return res.status(500).json({ error: "Unable to load payment invoice" });
+    }
     if (!invoiceResult.rows.length) return res.status(404).json({ error: "Invoice not found" });
     const invoice = invoiceResult.rows[0];
     if (invoice.status === "paid") return res.json({ status: "paid", expires_at: invoice.membership_expires_at });
@@ -502,20 +507,24 @@ export function registerPaymentRoutes(app) {
   });
 
   app.get("/api/community/me", requireWalletSession, async (req, res) => {
-    const result = await pool.query(
-      `SELECT chain, starts_at, expires_at
-       FROM community_memberships
-       WHERE lower(wallet_address)=lower($1) AND chain=$2
-         AND payment_status='paid' AND expires_at > NOW()
-       ORDER BY expires_at DESC LIMIT 1`,
-      [req.walletSession.wallet_address, req.walletSession.chain]
-    );
-    res.json({
-      wallet: req.walletSession.wallet_address,
-      chain: req.walletSession.chain,
-      active: result.rows.length > 0,
-      membership: result.rows[0] || null
-    });
+    try {
+      const result = await pool.query(
+        `SELECT chain, starts_at, expires_at
+         FROM community_memberships
+         WHERE wallet_address=$1 AND chain=$2
+           AND payment_status='paid' AND expires_at > NOW()
+         ORDER BY expires_at DESC LIMIT 1`,
+        [req.walletSession.wallet_address, req.walletSession.chain]
+      );
+      res.json({
+        wallet: req.walletSession.wallet_address,
+        chain: req.walletSession.chain,
+        active: result.rows.length > 0,
+        membership: result.rows[0] || null
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Unable to load Community membership" });
+    }
   });
 }
 
