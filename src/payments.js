@@ -282,6 +282,12 @@ async function activateMembership(client, invoice) {
 }
 
 export function registerPaymentRoutes(app) {
+  app.use("/api/community/invoices", (req, res, next) => {
+    if (process.env.CDEX_PAYMENTS_ENABLED !== "true") {
+      return res.status(503).json({ error: "Community checkout is disabled pending payment verification tests" });
+    }
+    next();
+  });
   app.post("/api/community/challenge", walletAuthLimiter, async (req, res) => {
     try {
       const chain = String(req.body.chain || "").toLowerCase();
