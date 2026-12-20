@@ -103,6 +103,35 @@ app.get("/health", async (req, res) => {
   }
 });
 
+// Pair details: pairAddress takes precedence; otherwise resolve by pool or token address.
+app.get("/api/pairs/:chain/:address", async (req, res) => {
+  try {
+    const chain = String(req.params.chain || "").toLowerCase();
+    const address = String(req.query.pairAddress || req.params.address || "").trim();
+    if (!NETWORKS.some(item => item.id === chain)) {
+      return res.status(400).json({ error: "Unsupported network" });
+    }
+    if (!address) return res.status(400).json({ error: "Pair or token address is required" });
+
+    const result = await pool.query(
+      `SELECT * FROM pairs
+       WHERE chain = $1 AND (
+         LOWER(pair_address) = LOWER($2) OR
+         LOWER(token0_address) = LOWER($2) OR
+         LOWER(token1_address) = LOWER($2)
+       )
+       ORDER BY CASE WHEN LOWER(pair_address) = LOWER($2) THEN 0 ELSE 1 END,
+                first_seen DESC
+       LIMIT 1`,
+      [chain, address]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: "Pair not found" });
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Optional network filter: /api/pairs?network=solana
 app.get("/api/pairs", async (req, res) => {
   try {
