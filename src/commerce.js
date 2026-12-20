@@ -215,6 +215,19 @@ export function registerCommerceRoutes(app) {
     } catch { res.status(500).json({ error: "Unable to load boosted tokens" }); }
   });
 
+  app.get("/api/tokens/:chain/:address/boost-status", async (req, res) => {
+    try {
+      const result = await pool.query(
+        "SELECT ends_at FROM commerce_placements " +
+        "WHERE placement_type='token_booster' AND status='active' " +
+        "AND lower(chain)=lower($1) AND lower(token_address)=lower($2) " +
+        "AND starts_at <= NOW() AND ends_at > NOW() ORDER BY ends_at DESC LIMIT 1",
+        [String(req.params.chain).toLowerCase(), req.params.address]
+      );
+      res.json({ boosted: result.rows.length > 0, ends_at: result.rows[0]?.ends_at || null });
+    } catch { res.status(500).json({ error: "Unable to load Booster status" }); }
+  });
+
   app.get("/api/tokens/:chain/:address/premium-profile", async (req, res) => {
     try {
       const result = await pool.query(
