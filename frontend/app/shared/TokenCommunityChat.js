@@ -71,9 +71,9 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress }) {
   }
 
   return <section className="panel chat-panel" style={{ marginTop: 14 }}>
-    <div className="eyebrow">PRIVATE TOKEN COMMUNITY</div>
-    <h2><MessageCircle size={18} style={{ verticalAlign: "middle" }}/> Token Community Chat</h2>
-    <p className="muted">Each token has its own private room. Only active paid members can read, post and reply. The backend checks membership on every request.</p>
+    <div className="eyebrow">MEMBERS AREA</div>
+    <h2><MessageCircle size={18} style={{ verticalAlign: "middle" }}/> Member chat room</h2>
+    <p className="muted">Private room for this token. Access is checked by the backend on every request.</p>
     {!connected ? <>
       <label>Wallet network<select value={paymentNetwork} onChange={e=>setPaymentNetwork(e.target.value)}>
         <option value="ethereum">Ethereum</option><option value="bsc">BNB Smart Chain</option>
@@ -98,6 +98,6 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress }) {
       <button className="wallet-btn" type="button" disabled={busy || !body.trim()} onClick={sendMessage}><Send size={14}/> Send message</button>
     </>}
     {error && <div className="notice warning" role="alert">{error}</div>}
-    <p className="muted" style={{ marginTop: 10 }}>Membership: 200 USDT / 30 days. Non-members cannot retrieve room messages.</p>
+    
   </section>;
 }
