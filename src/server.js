@@ -176,6 +176,108 @@ app.get("/api/test/coingecko", async (req, res) => {
   }
 });
 
+
+const GECKO_ONCHAIN_API = "https://api.coingecko.com/api/v3/onchain";
+const CHART_TIMEFRAMES = Object.freeze({
+  "1m": { timeframe: "minute", aggregate: 1, limit: 300 },
+  "5m": { timeframe: "minute", aggregate: 5, limit: 300 },
+  "15m": { timeframe: "minute", aggregate: 15, limit: 300 },
+  "1h": { timeframe: "hour", aggregate: 1, limit: 300 },
+  "4h": { timeframe: "hour", aggregate: 4, limit: 300 },
+  "1d": { timeframe: "day", aggregate: 1, limit: 300 },
+  "1w": { timeframe: "day", aggregate: 1, limit: 1000, group: "week" },
+  "1M": { timeframe: "day", aggregate: 1, limit: 1000, group: "month" }
+});
+const chartCache = new Map();
+const chartLimiter = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
+
+function aggregateChartCandles(rows, grouping) {
+  const buckets = new Map();
+  for (const row of rows) {
+    const date = new Date(Number(row[0]) * 1000);
+    if (grouping === "week") {
+      const daysSinceMonday = (date.getUTCDay() + 6) % 7;
+      date.setUTCDate(date.getUTCDate() - daysSinceMonday);
+      date.setUTCHours(0, 0, 0, 0);
+    } else {
+      date.setUTCDate(1);
+      date.setUTCHours(0, 0, 0, 0);
+    }
+    const timestamp = Math.floor(date.getTime() / 1000);
+    const existing = buckets.get(timestamp);
+    if (!existing) {
+      buckets.set(timestamp, [timestamp, Number(row[1]), Number(row[2]), Number(row[3]), Number(row[4]), Number(row[5])]);
+    } else {
+      existing[2] = Math.max(existing[2], Number(row[2]));
+      existing[3] = Math.min(existing[3], Number(row[3]));
+      existing[4] = Number(row[4]);
+      existing[5] += Number(row[5]);
+    }
+  }
+  return [...buckets.values()].sort((a, b) => a[0] - b[0]);
+}
+
+app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
+  const chain = String(req.params.chain || "").toLowerCase();
+  const address = String(req.params.address || "").trim();
+  const timeframe = String(req.query.timeframe || "1h");
+  const config = CHART_TIMEFRAMES[timeframe];
+  const network = NETWORKS.find(item => item.id === chain);
+  if (!network) return res.status(400).json({ error: "Unsupported network" });
+  if (!address || address.length > 128) return res.status(400).json({ error: "Invalid pool address" });
+  if (!config) return res.status(400).json({ error: "Unsupported chart timeframe" });
+  if (!process.env.COINGECKO_API_KEY) return res.status(503).json({ error: "Market data provider is not configured" });
+
+  const cacheKey = chain + ":" + address.toLowerCase() + ":" + timeframe;
+  const cached = chartCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return res.json(cached.value);
+
+  try {
+    const query = new URLSearchParams({
+      aggregate: String(config.aggregate),
+      limit: String(config.limit),
+      currency: "usd",
+      token: "base"
+    });
+    const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/ohlcv/${config.timeframe}?${query}`;
+    const response = await fetch(url, {
+      headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
+      signal: AbortSignal.timeout(15000)
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const status = response.status === 404 ? 404 : response.status === 429 ? 429 : 502;
+      return res.status(status).json({
+        error: response.status === 404 ? "No chart data is available for this pool." : "Market chart provider request failed.",
+        provider_status: response.status
+      });
+    }
+    const raw = body?.data?.attributes?.ohlcv_list;
+    if (!Array.isArray(raw)) return res.status(502).json({ error: "Market chart provider returned an invalid response." });
+    let candles = raw
+      .filter(row => Array.isArray(row) && row.length >= 6 && row.slice(0, 6).every(value => Number.isFinite(Number(value))))
+      .map(row => row.slice(0, 6).map(Number))
+      .sort((a, b) => a[0] - b[0]);
+    if (config.group) candles = aggregateChartCandles(candles, config.group);
+    const value = {
+      chain,
+      address,
+      timeframe,
+      provider: "GeckoTerminal",
+      history_limit: "Recent six months on CoinGecko Demo",
+      candles
+    };
+    chartCache.set(cacheKey, { value, expiresAt: Date.now() + 60 * 1000 });
+    if (chartCache.size > 500) {
+      for (const [key, entry] of chartCache) if (entry.expiresAt <= Date.now()) chartCache.delete(key);
+      if (chartCache.size > 500) chartCache.delete(chartCache.keys().next().value);
+    }
+    res.json(value);
+  } catch (error) {
+    res.status(502).json({ error: "Unable to load market chart data." });
+  }
+});
+
 app.get("/health", async (req, res) => {
   try {
     await pool.query("SELECT 1");
