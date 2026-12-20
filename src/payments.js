@@ -8,7 +8,6 @@ import {
 import { Connection, PublicKey } from "@solana/web3.js";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import { TronWeb, Trx } from "tronweb";
 import { pool } from "./db.js";
 import rateLimit from "express-rate-limit";
 
@@ -82,10 +81,6 @@ function normalizeWallet(chain, wallet) {
   }
   if (chain === "solana") {
     return new PublicKey(wallet).toBase58();
-  }
-  if (chain === "tron") {
-    if (!TronWeb.isAddress(wallet)) throw new Error("Invalid Tron address");
-    return wallet;
   }
   throw new Error("Unsupported payment network");
 }
