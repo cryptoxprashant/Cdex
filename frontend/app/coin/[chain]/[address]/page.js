@@ -11,6 +11,7 @@ import {Copy,ExternalLink} from "lucide-react";
 const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-staging.onrender.com").replace(/\/$/,"");
 const explorers={ethereum:"https://etherscan.io/address/",bsc:"https://bscscan.com/address/",solana:"https://solscan.io/account/",base:"https://basescan.org/address/",polygon:"https://polygonscan.com/address/",arbitrum:"https://arbiscan.io/address/",avalanche:"https://snowtrace.io/address/",optimism:"https://optimistic.etherscan.io/address/",fantom:"https://sonicscan.org/address/",tron:"https://tronscan.org/#/address/"};
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:8});
+const pairAge=value=>{if(!value)return "—";const ms=Date.now()-new Date(value).getTime();if(!Number.isFinite(ms)||ms<0)return "—";const days=Math.floor(ms/86400000);if(days<1)return Math.max(1,Math.floor(ms/3600000))+"h";const years=Math.floor(days/365),months=Math.floor((days%365)/30),rest=days%30;return years?`${years}y ${months}mo`:months?`${months}mo ${rest}d`:`${days}d`;};
 
 export default function Coin(){
   const {chain,address}=useParams();
@@ -34,7 +35,7 @@ export default function Coin(){
         <div className="stat-card"><span>PRICE USD</span><strong>{fmt(data.price_usd)}</strong></div>
         <div className="stat-card"><span>LIQUIDITY</span><strong>{fmt(data.liquidity_usd)}</strong></div>
         <div className="stat-card"><span>24H VOLUME</span><strong>{fmt(data.volume_24h_usd)}</strong></div>
-        <div className="stat-card"><span>24H CHANGE</span><strong className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":Number(data.price_change_24h).toFixed(2)+"%"}</strong></div>
+        <div className="stat-card"><span>24H CHANGE</span><strong className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":Number(data.price_change_24h).toFixed(2)+"%"}</strong></div><div className="stat-card"><span>PAIR AGE</span><strong title={data.first_seen?new Date(data.first_seen).toLocaleString():"Creation date unavailable"}>{pairAge(data.first_seen)}</strong><small>Since pair first recorded</small></div>
       </div>
       <div className="coin-detail-layout">
         <main className="coin-chart-column">
