@@ -313,20 +313,22 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
     }
     const trades = (Array.isArray(body?.data) ? body.data : []).map(item => {
       const a = item?.attributes || {};
+      const txHash = a.tx_hash || a.transaction_hash || a.txHash || null;
+      const rawKind = String(a.kind || a.trade_type || "").toLowerCase();
       return {
-        id: item.id || a.tx_hash || String(a.block_number || ""),
-        kind: String(a.kind || "").toLowerCase(),
-        timestamp: a.block_timestamp || null,
-        wallet: a.tx_from_address || null,
-        tx_hash: a.tx_hash || null,
-        from_token_amount: a.from_token_amount ?? null,
-        to_token_amount: a.to_token_amount ?? null,
-        volume_usd: a.volume_in_usd ?? null,
-        price_from_usd: a.price_from_in_usd ?? null,
+        id: item.id || txHash || String(a.block_number || ""),
+        kind: rawKind === "buy" || rawKind === "sell" ? rawKind : "swap",
+        timestamp: a.block_timestamp || a.timestamp || null,
+        wallet: a.tx_from_address || a.from_address || null,
+        tx_hash: txHash,
+        from_token_amount: a.from_token_amount ?? a.amount_in ?? null,
+        to_token_amount: a.to_token_amount ?? a.amount_out ?? null,
+        volume_usd: a.volume_in_usd ?? a.volume_usd ?? null,
+        price_from_usd: a.price_from_in_usd ?? a.price_usd ?? null,
         price_to_usd: a.price_to_in_usd ?? null,
         anomalous: Boolean(a.is_anomalous)
       };
-    }).filter(t => t.tx_hash && (t.kind === "buy" || t.kind === "sell"));
+    }).filter(t => t.tx_hash);
     const value = { chain, address, provider: "GeckoTerminal", trades };
     tradeCache.set(cacheKey, { value, expiresAt: Date.now() + 15000 });
     if (tradeCache.size > 500) {
