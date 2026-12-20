@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { COMMERCE_PRODUCTS, atomicAmount, placementDuration } from "../src/commerce.js";
 import { PAYMENT_CHAINS } from "../src/payment-config.js";
+import { findSolanaUsdtTransfer } from "../src/payments.js";
 import { NETWORKS } from "../src/scanner.js";
 
 test("CDEX commerce catalog keeps approved prices", () => {
@@ -58,4 +59,64 @@ test("scanner configuration includes the full 20-network target list", () => {
   assert.equal(NETWORKS.length, 20);
   assert.equal(NETWORKS.find(network => network.name === "Sonic")?.id, "fantom");
   assert.equal(NETWORKS.find(network => network.name === "Robinhood Chain")?.id, "robinhood");
+});
+
+
+test("Solana payment matcher accepts only exact SPL USDT transfer from the invoice wallet", () => {
+  const key = value => ({ toBase58: () => value });
+  const invoice = {
+    wallet_address: "SourceWallet111111111111111111111111111111",
+    amount_atomic: "200000000",
+  };
+  const validTx = () => ({
+    transaction: {
+      message: {
+        accountKeys: [key(invoice.wallet_address), key("SourceTokenAccount"), key("CDEXTokenAccount")],
+        instructions: [{
+          programId: key("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"),
+          parsed: {
+            type: "transfer",
+            info: {
+              source: "SourceTokenAccount",
+              destination: "CDEXTokenAccount",
+              authority: "DelegatedAuthority",
+              amount: "200000000"
+            }
+          }
+        }]
+      }
+    },
+    meta: {
+      preTokenBalances: [{
+        accountIndex: 1,
+        mint: PAYMENT_CHAINS.solana.mint,
+        owner: invoice.wallet_address
+      }],
+      postTokenBalances: [{
+        accountIndex: 2,
+        mint: PAYMENT_CHAINS.solana.mint,
+        owner: PAYMENT_CHAINS.solana.receiver
+      }],
+      innerInstructions: []
+    }
+  });
+
+  const match = findSolanaUsdtTransfer(validTx(), invoice);
+  assert.deepEqual(match, { eventIndex: 0, amountAtomic: "200000000" });
+
+  const wrongOwner = validTx();
+  wrongOwner.meta.preTokenBalances[0].owner = "SomeoneElse";
+  assert.equal(findSolanaUsdtTransfer(wrongOwner, invoice), null);
+
+  const wrongProgram = validTx();
+  wrongProgram.transaction.message.instructions[0].programId = key("11111111111111111111111111111111");
+  assert.equal(findSolanaUsdtTransfer(wrongProgram, invoice), null);
+
+  const wrongAmount = validTx();
+  wrongAmount.transaction.message.instructions[0].parsed.info.amount = "199999999";
+  assert.equal(findSolanaUsdtTransfer(wrongAmount, invoice), null);
+
+  const wrongMint = validTx();
+  wrongMint.meta.postTokenBalances[0].mint = "NotUSDT";
+  assert.equal(findSolanaUsdtTransfer(wrongMint, invoice), null);
 });
