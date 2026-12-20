@@ -35,7 +35,7 @@ export default function Coin(){
         <div className="stat-card"><span>PRICE USD</span><strong>{fmt(data.price_usd)}</strong></div>
         <div className="stat-card"><span>LIQUIDITY</span><strong>{fmt(data.liquidity_usd)}</strong></div>
         <div className="stat-card"><span>24H VOLUME</span><strong>{fmt(data.volume_24h_usd)}</strong></div>
-        <div className="stat-card"><span>24H CHANGE</span><strong className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":Number(data.price_change_24h).toFixed(2)+"%"}</strong></div><div className="stat-card"><span>PAIR AGE</span><strong title={data.first_seen?new Date(data.first_seen).toLocaleString():"Creation date unavailable"}>{pairAge(data.first_seen)}</strong><small>Since pair first recorded</small></div>
+        <div className="stat-card"><span>24H CHANGE</span><strong className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":Number(data.price_change_24h).toFixed(2)+"%"}</strong></div><div className="stat-card"><span>PAIR AGE</span><strong title={data.pair_created_at?new Date(data.pair_created_at).toLocaleString():"Creation date unavailable"}>{pairAge(data.pair_created_at)}</strong><small>Since pair first recorded</small></div>
       </div>
       <div className="coin-detail-layout">
         <main className="coin-chart-column">
