@@ -4,7 +4,7 @@ import { useState } from "react";
 import { connectAndAuthenticate, post } from "./CommerceOrderButton";
 import { Wallet, LockKeyhole, CheckCircle2, Copy } from "lucide-react";
 
-const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
+const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 
 export default function CommunityMembershipButton({ tokenChain, tokenAddress }) {
   const [network, setNetwork] = useState("ethereum");
