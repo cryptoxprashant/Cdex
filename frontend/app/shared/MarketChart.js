@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
 const TIMEFRAMES = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"];
 
 function priceLabel(value) {
@@ -33,7 +32,7 @@ export default function MarketChart({ chain, address, pairSymbol }) {
       setLoading(true);
       setError("");
       try {
-        const url = `${API}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/ohlcv?timeframe=${encodeURIComponent(timeframe)}`;
+        const url = `/api/market-chart?chain=${encodeURIComponent(chain)}&address=${encodeURIComponent(address)}&timeframe=${encodeURIComponent(timeframe)}`;
         const response = await fetch(url, { cache: "no-store", signal: controller.signal });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || "Unable to load chart data.");
