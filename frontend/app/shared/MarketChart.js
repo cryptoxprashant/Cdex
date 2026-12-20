@@ -5,7 +5,7 @@ import "./MarketChart.css";
 import {Activity,Brush,ChevronDown,Crosshair,Minus,MousePointer2,Plus,RefreshCw,Slash,Trash2,Type,MoveHorizontal,MoveVertical,RectangleHorizontal,ArrowLeftRight} from "lucide-react";
 
 const TIMEFRAMES=["1m","5m","15m","1h","4h","1d","1w","1M"];
-const INDICATORS=["EMA 9","EMA 20","EMA 50","EMA 100","EMA 200","SMA 20","SMA 50","VWAP","Bollinger Bands","Donchian Channels","RSI","MACD","Stochastic RSI","Stochastic","CCI","ADX","ATR","OBV","MFI","Williams %R","Momentum","ROC","Volume"];
+const INDICATORS=["EMA 9","EMA 20","EMA 50","EMA 100","EMA 200","SMA 20","SMA 50","VWAP","Bollinger Bands","Donchian Channels","RSI","MACD","Stochastic","CCI","ATR","OBV","MFI","Williams %R","Momentum","ROC"];
 const DRAW_TOOLS=[["cursor","Cursor"],["crosshair","Crosshair"],["trend","Trend Line"],["ray","Ray"],["horizontal","Horizontal Line"],["vertical","Vertical Line"],["rectangle","Rectangle"],["fib","Fibonacci"],["brush","Brush"],["text","Text"],["measure","Measure"]];
 const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-staging.onrender.com").replace(/\/$/,"");
 const fmt=v=>!Number.isFinite(v)?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:v<.01?10:5}).format(v);
@@ -21,7 +21,7 @@ const calc=(name,rows)=>{
  if(name==="Donchian Channels")return rows.map((_,i)=>i<19?null:Math.max(...high.slice(i-19,i+1)));
  if(name==="RSI"){return close.map((_,i)=>{if(i<14)return null;let g=0,l=0;for(let j=i-13;j<=i;j++){const d=close[j]-close[j-1];if(d>0)g+=d;else l-=d}return l?100-100/(1+g/l):100})}
  if(name==="MACD"){const a=ema(close,12),b=ema(close,26);return a.map((v,i)=>v-b[i])}
- if(name==="Stochastic"||name==="Stochastic RSI")return close.map((v,i)=>{if(i<13)return null;const lo=Math.min(...low.slice(i-13,i+1)),hi=Math.max(...high.slice(i-13,i+1));return hi===lo?50:(v-lo)/(hi-lo)*100});
+ if(name==="Stochastic")return close.map((v,i)=>{if(i<13)return null;const lo=Math.min(...low.slice(i-13,i+1)),hi=Math.max(...high.slice(i-13,i+1));return hi===lo?50:(v-lo)/(hi-lo)*100});
  if(name==="CCI")return close.map((v,i)=>{if(i<19)return null;const s=close.slice(i-19,i+1),m=s.reduce((a,b)=>a+b,0)/20,dev=s.reduce((a,b)=>a+Math.abs(b-m),0)/20;return dev?(v-m)/(.015*dev):0});
  if(name==="ATR")return close.map((_,i)=>{if(i<14)return null;const tr=rows.slice(i-13,i+1).map((r,j)=>Math.max(+r[2]- +r[3],Math.abs(+r[2]-(+rows[i-13+j-1]?.[4]||+r[1])),Math.abs(+r[3]-(+rows[i-13+j-1]?.[4]||+r[1]))));return tr.reduce((a,b)=>a+b,0)/14});
  if(name==="Momentum")return close.map((v,i)=>i<10?null:v-close[i-10]);
@@ -29,7 +29,7 @@ const calc=(name,rows)=>{
  if(name==="Williams %R")return close.map((v,i)=>{if(i<13)return null;const hi=Math.max(...high.slice(i-13,i+1)),lo=Math.min(...low.slice(i-13,i+1));return hi===lo?0:(hi-v)/(hi-lo)*-100});
  if(name==="OBV"){let n=0;return close.map((v,i)=>{if(i&&v>close[i-1])n+=vol[i];else if(i&&v<close[i-1])n-=vol[i];return n})}
  if(name==="MFI")return close.map((_,i)=>{if(i<14)return null;let pos=0,neg=0;for(let j=i-13;j<=i;j++){const tp=(high[j]+low[j]+close[j])/3,prev=(high[j-1]+low[j-1]+close[j-1])/3,flow=tp*vol[j];if(tp>prev)pos+=flow;else neg+=flow}return neg?100-100/(1+pos/neg):100});
- if(name==="ADX")return close.map((_,i)=>i<14?null:Math.abs(high[i]-high[i-1])/(Math.max(1e-12,high[i]-low[i]))*100);
+
  return null;
 };
 
@@ -44,13 +44,14 @@ export default function MarketChart({chain,address,pairSymbol,apiBase=API}){
  return()=>{resize.disconnect();chart.remove();chartRef.current=null;candleRef.current=null;seriesRef.current=[]}},[]);
  useEffect(()=>{const chart=chartRef.current,cs=candleRef.current;if(!chart||!cs)return;cs.setData(rows.map(({time,open,high,low,close})=>({time,open,high,low,close})));seriesRef.current.forEach(s=>{try{chart.removeSeries(s)}catch{}});seriesRef.current=[];const volume=chart.addSeries(HistogramSeries,{priceScaleId:"volume",priceFormat:{type:"volume"},priceLineVisible:false,lastValueVisible:false});volume.setData(rows.map(r=>({time:r.time,value:r.volume,color:r.close>=r.open?"#16c78466":"#ea394366"})));chart.priceScale("volume").applyOptions({scaleMargins:{top:.82,bottom:0},visible:false});seriesRef.current.push(volume);
  active.forEach((name,index)=>{const values=calc(name,rows);if(!values)return;const lower=["RSI","MACD","Stochastic","Stochastic RSI","CCI","ADX","ATR","OBV","MFI","Williams %R","Momentum","ROC"].includes(name);const s=chart.addSeries(LineSeries,{color:["#f2c14e","#4aa3ff","#c084fc","#f97316","#5ed6c0","#e879f9"][index%6],lineWidth:2,priceLineVisible:false,lastValueVisible:true,priceScaleId:lower?"oscillator":"right"});s.setData(rows.map((r,i)=>({time:r.time,value:values[i]})).filter(p=>Number.isFinite(p.value)));if(lower)chart.priceScale("oscillator").applyOptions({scaleMargins:{top:.72,bottom:.02},visible:true});seriesRef.current.push(s);if(name==="Bollinger Bands"&&values.length){const sd=rows.map((_,i)=>{if(i<19)return null;const a=rows.slice(i-19,i+1).map(r=>r.close),m=values[i];return Math.sqrt(a.reduce((z,v)=>z+(v-m)**2,0)/20)});for(const mult of [2,-2]){const band=chart.addSeries(LineSeries,{color:"#8a9db055",lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false});band.setData(rows.map((r,i)=>({time:r.time,value:values[i]==null?NaN:values[i]+mult*(sd[i]||0)})).filter(p=>Number.isFinite(p.value)));seriesRef.current.push(band)}}});
- if(rows.length)chart.timeScale().fitContent();
+ if(rows.length&&!chartRef.current.__cdexInitialFit){chart.timeScale().fitContent();chartRef.current.__cdexInitialFit=true;}
  },[rows,active]);
  const last=rows.at(-1),first=rows[0],change=last&&first?(last.close-first.open)/(first.open||1)*100:0;
  const toggle=name=>setActive(a=>a.includes(name)?a.filter(x=>x!==name):[...a,name]);
  const point=e=>{const r=e.currentTarget.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
- const onPlotClick=e=>{if(tool==="cursor"||tool==="crosshair")return;const p=point(e);if(tool==="text"){const label=window.prompt("Drawing label");if(label)setDrawings(a=>[...a,{tool,x1:p.x,y1:p.y,x2:p.x+100,y2:p.y,label}]);return}if(!pending){setPending({tool,...p});return}setDrawings(a=>[...a,{tool:pending.tool,x1:pending.x,y1:pending.y,x2:p.x,y2:p.y}]);setPending(null);setTool("cursor")};
+ const onPlotClick=e=>{const p=point(e);if(tool==="cursor"){let best=-1,dist=16;drawings.forEach((d,i)=>{const q=Math.hypot(d.x1-p.x,d.y1-p.y);if(q<dist){dist=q;best=i}});setSelected(best);return}if(tool==="crosshair")return;if(tool==="text"){const label=window.prompt("Drawing label");if(label)setDrawings(a=>[...a,{tool,x1:p.x,y1:p.y,x2:p.x+100,y2:p.y,label}]);return}if(!pending){setPending({tool,...p});return}setDrawings(a=>[...a,{tool:pending.tool,x1:pending.x,y1:pending.y,x2:p.x,y2:p.y}]);setPending(null);setTool("cursor")};
  const zoom=(factor)=>{const c=chartRef.current;if(!c)return;const ts=c.timeScale(),range=ts.getVisibleLogicalRange();if(!range)return;const center=(range.from+range.to)/2,half=(range.to-range.from)*factor/2;ts.setVisibleLogicalRange({from:Math.max(0,center-half),to:center+half})};
+ useEffect(()=>{const el=host.current,series=candleRef.current;if(!el||!series)return;const wheel=e=>{const rect=el.getBoundingClientRect();if(e.clientX-rect.left<rect.width-82)return;const scale=series.priceScale();const range=scale.getVisibleRange?.();if(!range||!Number.isFinite(range.from)||!Number.isFinite(range.to))return;e.preventDefault();e.stopPropagation();const center=(range.from+range.to)/2;const factor=e.deltaY<0?.88:1.14;const half=(range.to-range.from)*factor/2;scale.setVisibleRange({from:center-half,to:center+half})};el.addEventListener("wheel",wheel,{passive:false,capture:true});return()=>el.removeEventListener("wheel",wheel,true)},[rows]);
  const removeSelected=()=>{if(selected<0)return;setDrawings(a=>a.filter((_,i)=>i!==selected));setSelected(-1)};
  const start=rows[0],end=last;
  return <div className="market-chart cdex-pro-chart">
