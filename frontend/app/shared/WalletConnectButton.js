@@ -22,6 +22,10 @@ function detectInjected() {
     add(name, eth);
   }
   add("Trust Wallet", window.trustwallet?.ethereum || window.trustwallet);
+  add("Phantom", window.phantom?.ethereum);
+  add("Coinbase Wallet", window.coinbaseWalletExtension);
+  add("Rabby", window.rabby);
+  add("OKX Wallet", window.okxwallet);
   const phantom = window.phantom?.solana || (window.solana?.isPhantom ? window.solana : null);
   if (phantom?.connect) found.push({ name: "Phantom", provider: phantom, kind: "solana" });
   return found;
