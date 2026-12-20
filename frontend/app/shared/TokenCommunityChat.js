@@ -4,7 +4,7 @@ import { useState } from "react";
 import { connectAndAuthenticate, post } from "./CommerceOrderButton";
 import { MessageCircle, RefreshCw, Send, Reply, Wallet } from "lucide-react";
 
-const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
+const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 
 export default function TokenCommunityChat({ tokenChain, tokenAddress }) {
   const [paymentNetwork, setPaymentNetwork] = useState("ethereum");
