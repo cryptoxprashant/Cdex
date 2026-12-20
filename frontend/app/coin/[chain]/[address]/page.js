@@ -8,7 +8,7 @@ import MarketChart from "../../../shared/MarketChart";
 import TransactionHistory from "../../../shared/TransactionHistory";
 import {Copy,ExternalLink} from "lucide-react";
 
-const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-y3zs.onrender.com").replace(/\/$/,"");
+const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-staging.onrender.com").replace(/\/$/,"");
 const explorers={ethereum:"https://etherscan.io/address/",bsc:"https://bscscan.com/address/",solana:"https://solscan.io/account/",base:"https://basescan.org/address/",polygon:"https://polygonscan.com/address/",arbitrum:"https://arbiscan.io/address/",avalanche:"https://snowtrace.io/address/",optimism:"https://optimistic.etherscan.io/address/",fantom:"https://sonicscan.org/address/",tron:"https://tronscan.org/#/address/"};
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:8});
 
