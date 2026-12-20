@@ -1,0 +1,97 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import Shell from "../../shared/Shell";
+import { RefreshCw, CheckCircle2, XCircle, ClipboardList } from "lucide-react";
+
+const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
+
+export default function AdminOrdersPage() {
+  const [secret, setSecret] = useState("");
+  const [connected, setConnected] = useState(false);
+  const [filter, setFilter] = useState("all");
+  const [orders, setOrders] = useState([]);
+  const [notes, setNotes] = useState({});
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const api = useCallback(async (path, options = {}) => {
+    const response = await fetch(API + path, {
+      ...options,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}`, ...(options.headers || {}) },
+      cache: "no-store"
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+    return data;
+  }, [secret]);
+
+  const load = useCallback(async () => {
+    if (!secret) return;
+    setBusy(true); setError("");
+    try {
+      const data = await api(`/api/admin/commerce/orders?status=${encodeURIComponent(filter)}`);
+      setOrders(Array.isArray(data) ? data : []);
+      setConnected(true);
+    } catch (e) { setError(e.message); setConnected(false); }
+    finally { setBusy(false); }
+  }, [api, filter, secret]);
+
+  async function review(order, status) {
+    setBusy(true); setError("");
+    try {
+      await api(`/api/admin/commerce/orders/${encodeURIComponent(order.id)}/review`, {
+        method: "POST",
+        body: JSON.stringify({ status, note: notes[order.id] || "" })
+      });
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+
+  return <Shell active="admin"><div className="page-wrap">
+    <div className="eyebrow">THE CDEX / CONTROL ROOM</div>
+    <h1>Commerce orders</h1>
+    <p className="subtitle">Review advertising, Premium Token Information and Token Booster orders. Approve only after payment and any required project authorization checks are independently confirmed.</p>
+    <section className="panel form-panel" style={{ maxWidth: 980, margin: "0 auto 16px" }}>
+      <label>Admin API token<input type="password" autoComplete="off" value={secret} onChange={e => { setSecret(e.target.value); setConnected(false); }} placeholder="CDEX_ADMIN_TOKEN" /></label>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
+        <button className="wallet-btn" disabled={!secret || busy} onClick={load}><ClipboardList size={15}/> Connect and load orders</button>
+        <button className="outline-btn" onClick={() => { setSecret(""); setConnected(false); setOrders([]); }}>Sign out</button>
+      </div>
+      <p className="muted" style={{ marginTop: 8 }}>The secret is kept in page memory only and is not saved in browser storage.</p>
+    </section>
+    {error && <div className="notice warning" role="alert">{error}</div>}
+    {connected && <>
+      <section className="panel">
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+          <h2>Order queue</h2>
+          <div style={{ display: "flex", gap: 8 }}>
+            <select value={filter} onChange={e => setFilter(e.target.value)} aria-label="Order filter">
+              <option value="all">All orders</option><option value="unpaid">Unpaid</option><option value="paid">Paid</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
+            </select>
+            <button className="outline-btn" disabled={busy} onClick={load}><RefreshCw size={14}/> Refresh</button>
+          </div>
+        </div>
+        {orders.length === 0 ? <p className="muted">No orders in this filter.</p> : <div style={{ display: "grid", gap: 14, marginTop: 14 }}>
+          {orders.map(order => <article className="panel" key={order.id} style={{ background: "#0b111a", border: "1px solid #263344" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <div><strong>{order.product_label}</strong><div className="muted">{order.product_code} · {order.amount_usd} USDT</div><div className="muted">{order.wallet_chain} · {order.wallet_address}</div><div className="muted">Payment: {order.payment_status} · Review: {order.review_status}</div><div className="muted">Order: {order.id}</div></div>
+              <span className="tier-label">{order.payment_status?.toUpperCase()}</span>
+            </div>
+            <div style={{ marginTop: 10, padding: 12, borderRadius: 8, background: "#101925", overflowWrap: "anywhere" }}>
+              <b>Submitted details</b>
+              <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, color: "#b7c4d3" }}>{JSON.stringify(order.details || {}, null, 2)}</pre>
+            </div>
+            <label style={{ marginTop: 10 }}>Review note<input value={notes[order.id] || ""} onChange={e => setNotes(prev => ({ ...prev, [order.id]: e.target.value }))} placeholder="Record authorization check or moderation reason" /></label>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+              <button className="wallet-btn" disabled={busy || order.payment_status !== "paid"} onClick={() => review(order, "approved")}><CheckCircle2 size={14}/> Approve</button>
+              <button className="outline-btn" disabled={busy} onClick={() => review(order, "rejected")}><XCircle size={14}/> Reject</button>
+              <button className="outline-btn" disabled={busy} onClick={() => review(order, "pending")}>Return to pending</button>
+            </div>
+          </article>)}
+        </div>}
+      </section>
+    </>}
+  </div></Shell>;
+}
