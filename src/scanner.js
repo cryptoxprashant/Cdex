@@ -28,8 +28,9 @@ export const NETWORKS = [
 const API_BASE = "https://api.coingecko.com/api/v3/onchain";
 const REQUEST_DELAY_MS = 6500;
 // A 20-network scan is deliberately paced to keep monthly API usage predictable.
-const DISCOVERY_INTERVAL_MS = 15 * 60 * 1000;
-const MARKET_REFRESH_INTERVAL_MS = 60 * 60 * 1000;
+const DEMO_SCANNER_PROFILE = process.env.CDEX_SCANNER_PROFILE === "demo";
+const DISCOVERY_INTERVAL_MS = DEMO_SCANNER_PROFILE ? 2 * 60 * 60 * 1000 : 15 * 60 * 1000;
+const MARKET_REFRESH_INTERVAL_MS = DEMO_SCANNER_PROFILE ? 24 * 60 * 60 * 1000 : 60 * 60 * 1000;
 const MAX_DISCOVERY_PAGES = 1;
 const MAX_MARKET_PAIRS_PER_NETWORK = 30;
 
