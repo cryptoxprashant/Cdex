@@ -340,6 +340,7 @@ export function registerPaymentRoutes(app) {
     try {
       const chain = req.walletSession.chain;
       const config = PAYMENT_CHAINS[chain];
+      if (!config) return res.status(400).json({ error: "Unsupported payment network" });
       const invoiceId = crypto.randomUUID();
       const expiresAt = new Date(Date.now() + INVOICE_MINUTES * 60000);
       const tokenChain = String(req.body?.token_chain || "").toLowerCase();
