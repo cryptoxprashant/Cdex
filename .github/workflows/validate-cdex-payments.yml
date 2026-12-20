@@ -19,10 +19,10 @@ jobs:
         run: npm test
       - name: Audit backend dependencies
         run: npm audit --json > backend-audit.json || true
-      - name: Audit frontend dependencies
-        run: npm --prefix frontend audit --json > frontend-audit.json || true
       - name: Install frontend dependencies
         run: npm --prefix frontend install
+      - name: Audit frontend dependencies
+        run: npm --prefix frontend audit --json > frontend-audit.json || true
       - name: Build frontend
         run: npm --prefix frontend run build
       - name: Check JavaScript syntax
