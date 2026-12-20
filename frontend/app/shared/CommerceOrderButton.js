@@ -176,6 +176,7 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
       <b>Payment invoice</b>
       <div className="order-total"><span>Amount · {result.invoice.chain}</span><strong>{result.invoice.amount_display} {result.invoice.token_symbol}</strong></div>
       <p className="muted">Invoice expires: {new Date(result.invoice.expires_at).toLocaleString()}</p>
+      <p className="muted">Stablecoin contract: <code>{result.invoice.token_contract}</code></p>
       <div className="wallet-address"><code>{result.invoice.receiver_address}</code></div>
       <label>Transaction hash / signature<input value={txHash} onChange={e=>setTxHash(e.target.value)} placeholder="Paste payment transaction hash or signature"/></label>
       <button type="button" className="wallet-btn" disabled={paymentBusy || !txHash.trim()} onClick={verifyPayment}>{paymentBusy ? "Verifying…" : "Verify payment"}</button>
