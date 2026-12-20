@@ -82,7 +82,6 @@ function normalizeWallet(chain, wallet) {
     return new PublicKey(wallet).toBase58();
   }
   if (chain === "tron") {
-    const tron = new TronWeb({ fullHost: PAYMENT_CHAINS.tron.rpc() });
     if (!TronWeb.isAddress(wallet)) throw new Error("Invalid Tron address");
     return wallet;
   }
@@ -202,7 +201,7 @@ async function verifySolanaPayment(txHash, invoice) {
     ...tx.transaction.message.instructions,
     ...(tx.meta.innerInstructions || []).flatMap(item => item.instructions || [])
   ];
-  const expected = 200n * 10n ** 6n;
+  const expected = BigInt(invoice.amount_atomic);
 
   for (let index = 0; index < instructions.length; index++) {
     const instruction = instructions[index];
@@ -257,19 +256,21 @@ async function verifyTronPayment(txHash, invoice) {
     throw new Error("Transaction was not made during this invoice validity window");
   }
 
-  const tron = new TronWeb({ fullHost: base });
   const expectedContract = TronWeb.address.toHex(PAYMENT_CHAINS.tron.token).slice(2).toLowerCase();
   const expectedReceiver = PAYMENT_CHAINS.tron.receiver.toLowerCase();
-  const expectedAmount = 200n * 10n ** 6n;
+  const expectedAmount = BigInt(invoice.amount_atomic);
   const transferTopic = "ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 
   for (let index = 0; index < (info.log || []).length; index++) {
     const log = info.log[index];
     if (String(log.address || "").replace(/^41/, "").toLowerCase() !== expectedContract) continue;
     if (String(log.topics?.[0] || "").toLowerCase() !== transferTopic) continue;
+    if (!log.topics?.[1] || !log.topics?.[2]) continue;
     const from = TronWeb.address.fromHex("41" + log.topics[1].slice(-40));
     const to = TronWeb.address.fromHex("41" + log.topics[2].slice(-40));
-    const amount = BigInt("0x" + log.data);
+    const rawData = String(log.data || "").replace(/^0x/, "");
+    if (!/^[0-9a-fA-F]{64}$/.test(rawData)) continue;
+    const amount = BigInt("0x" + rawData);
     if (
       from.toLowerCase() === invoice.wallet_address.toLowerCase() &&
       to === expectedReceiver &&
