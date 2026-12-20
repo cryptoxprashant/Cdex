@@ -1,5 +1,6 @@
 import express from "express";
 import { pool, initializeDatabase } from "./db.js";
+import { initializeCommerceDatabase } from "./commerce-db.js";
 import { NETWORKS, startScanner } from "./scanner.js";
 import { registerPaymentRoutes, requireWalletSession, requireActiveCommunityMember } from "./payments.js";
 import { registerModerationRoutes } from "./moderation.js";
@@ -363,6 +364,7 @@ app.listen(PORT, "0.0.0.0", async () => {
 
   try {
     await initializeDatabase();
+    await initializeCommerceDatabase();
     console.log("CDEX database is ready");
     startScanner();
     console.log("CDEX 20-network target scanner started; provider-supported networks only");
