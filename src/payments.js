@@ -148,6 +148,11 @@ async function verifyEvmPayment(chain, txHash, invoice) {
     throw new Error(`Waiting for confirmations (${confirmations}/${config.confirmations})`);
   }
   const transaction = await provider.getTransaction(txHash);
+  const minedBlock = await provider.getBlock(receipt.blockNumber);
+  if (!minedBlock || minedBlock.timestamp * 1000 < new Date(invoice.created_at).getTime() ||
+      minedBlock.timestamp * 1000 > new Date(invoice.expires_at).getTime()) {
+    throw new Error("Transaction was not made during this invoice validity window");
+  }
   if (!transaction || getAddress(transaction.from) !== getAddress(invoice.wallet_address)) {
     throw new Error("Transaction sender does not match the verified wallet");
   }
@@ -183,6 +188,10 @@ async function verifySolanaPayment(txHash, invoice) {
     maxSupportedTransactionVersion: 0
   });
   if (!tx || !tx.meta || tx.meta.err) throw new Error("Solana transaction is not finalized successfully");
+  if (!tx.blockTime || tx.blockTime * 1000 < new Date(invoice.created_at).getTime() ||
+      tx.blockTime * 1000 > new Date(invoice.expires_at).getTime()) {
+    throw new Error("Transaction was not made during this invoice validity window");
+  }
 
   const keys = tx.transaction.message.accountKeys.map(item =>
     item.pubkey ? item.pubkey.toBase58() : item.toBase58()
@@ -243,6 +252,10 @@ async function verifyTronPayment(txHash, invoice) {
   if (!info.id || info.receipt?.result !== "SUCCESS") {
     throw new Error("Tron transaction is not solidified successfully");
   }
+  if (!info.blockTimeStamp || info.blockTimeStamp < new Date(invoice.created_at).getTime() ||
+      info.blockTimeStamp > new Date(invoice.expires_at).getTime()) {
+    throw new Error("Transaction was not made during this invoice validity window");
+  }
 
   const tron = new TronWeb({ fullHost: base });
   const expectedContract = tron.address.toHex(PAYMENT_CHAINS.tron.token).slice(2).toLowerCase();
@@ -278,6 +291,9 @@ async function verifyChainPayment(chain, txHash, invoice) {
 }
 
 async function activateMembership(client, invoice) {
+  await client.query("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", [
+    invoice.wallet_address.toLowerCase(), invoice.chain
+  ]);
   const current = await client.query(
     `SELECT id, expires_at FROM community_memberships
      WHERE lower(wallet_address) = lower($1) AND chain = $2
@@ -489,6 +505,19 @@ export function registerPaymentRoutes(app) {
       membership: result.rows[0] || null
     });
   });
+}
+
+export async function requireActiveCommunityMember(req, res, next) {
+  try {
+    const active = await isActiveCommunityMember(
+      req.walletSession.wallet_address,
+      req.walletSession.chain
+    );
+    if (!active) return res.status(403).json({ error: "Active CDEX Community membership required" });
+    next();
+  } catch (error) {
+    res.status(500).json({ error: "Unable to verify Community membership" });
+  }
 }
 
 export async function isActiveCommunityMember(wallet, chain) {
