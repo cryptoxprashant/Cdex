@@ -283,6 +283,17 @@ async function verifyTronPayment(txHash, invoice) {
 
 async function verifyChainPayment(chain, txHash, invoice) {
   if (chain === "ethereum" || chain === "bsc" || chain === "polygon") {
+    if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) throw new Error("Invalid EVM transaction hash");
+  } else if (chain === "tron") {
+    if (!/^[0-9a-fA-F]{64}$/.test(txHash)) throw new Error("Invalid Tron transaction hash");
+  } else if (chain === "solana") {
+    try {
+      if (bs58.decode(txHash).length !== 64) throw new Error("Invalid Solana signature");
+    } catch {
+      throw new Error("Invalid Solana transaction signature");
+    }
+  }
+  if (chain === "ethereum" || chain === "bsc" || chain === "polygon") {
     return verifyEvmPayment(chain, txHash, invoice);
   }
   if (chain === "solana") return verifySolanaPayment(txHash, invoice);
@@ -405,7 +416,7 @@ export function registerPaymentRoutes(app) {
     }
   });
 
-  app.post("/api/community/invoices", requireWalletSession, async (req, res) => {
+  app.post("/api/community/invoices", walletAuthLimiter, requireWalletSession, async (req, res) => {
     try {
       const chain = req.walletSession.chain;
       const config = PAYMENT_CHAINS[chain];
