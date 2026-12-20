@@ -24,7 +24,7 @@ function base58Encode(input) {
   return "1".repeat(zeros) + output;
 }
 
-async function post(path, body, session) {
+export async function post(path, body, session) {
   const response = await fetch(API + path, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(session ? { Authorization: `Bearer ${session}` } : {}) },
@@ -36,7 +36,7 @@ async function post(path, body, session) {
   return data;
 }
 
-async function connectAndAuthenticate(chain) {
+export async function connectAndAuthenticate(chain) {
   let wallet, signature, signer;
   if (chain === "solana") {
     const provider = window.solana;
