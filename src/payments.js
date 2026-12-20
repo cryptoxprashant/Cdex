@@ -251,7 +251,7 @@ async function activateMembership(client, invoice) {
     `SELECT id, expires_at FROM community_memberships
      WHERE wallet_address = $1 AND chain = $2
      ORDER BY expires_at DESC NULLS LAST LIMIT 1 FOR UPDATE`,
-    [invoice.wallet_address, invoice.chain]
+    [invoice.wallet_address, invoice.chain, invoice.token_chain, invoice.token_address]
   );
   const now = new Date();
   const existingExpiry = current.rows[0]?.expires_at
@@ -272,9 +272,9 @@ async function activateMembership(client, invoice) {
   } else {
     await client.query(
       `INSERT INTO community_memberships
-       (wallet_address, chain, payment_status, starts_at, expires_at)
-       VALUES ($1,$2,'paid',$3,$4)`,
-      [invoice.wallet_address, invoice.chain, startsAt, expiresAt]
+       (wallet_address, chain, token_chain, token_address, payment_status, starts_at, expires_at)
+       VALUES ($1,$2,$3,$4,'paid',$5,$6)`,
+      [invoice.wallet_address, invoice.chain, invoice.token_chain, invoice.token_address, startsAt, expiresAt]
     );
   }
   return expiresAt;
@@ -366,16 +366,26 @@ export function registerPaymentRoutes(app) {
       const config = PAYMENT_CHAINS[chain];
       const invoiceId = crypto.randomUUID();
       const expiresAt = new Date(Date.now() + INVOICE_MINUTES * 60000);
+      const tokenChain = String(req.body?.token_chain || "").toLowerCase();
+      const tokenAddress = String(req.body?.token_address || "").trim();
+      if (!tokenChain || !tokenAddress || tokenAddress.length > 128) {
+        return res.status(400).json({ error: "Approved token network and contract address are required" });
+      }
+      const approved = await pool.query(
+        "SELECT 1 FROM approved_tokens WHERE chain=$1 AND lower(token_address)=lower($2) AND status='approved'",
+        [tokenChain, tokenAddress]
+      );
+      if (!approved.rows.length) return res.status(403).json({ error: "This token is not approved for Community membership" });
       const amount = amountAtomic(config.decimals);
       await pool.query(
         `INSERT INTO payment_invoices
          (id, purpose, wallet_address, chain, token_contract, receiver_address,
-          amount_atomic, amount_display, token_symbol, status, expires_at)
-         VALUES ($1,'community_membership',$2,$3,$4,$5,$6,$7,$8,'pending',$9)`,
+          amount_atomic, amount_display, token_symbol, status, expires_at, token_chain, token_address)
+         VALUES ($1,'community_membership',$2,$3,$4,$5,$6,$7,$8,'pending',$9,$10,$11)`,
         [
           invoiceId, req.walletSession.wallet_address, chain,
           config.token || config.mint, config.receiver, amount,
-          MEMBERSHIP_USD, config.symbol, expiresAt
+          MEMBERSHIP_USD, config.symbol, expiresAt, tokenChain, tokenAddress
         ]
       );
       res.status(201).json({
@@ -384,6 +394,8 @@ export function registerPaymentRoutes(app) {
         amount: MEMBERSHIP_USD,
         token: config.symbol,
         chain,
+        token_chain: tokenChain,
+        token_address: tokenAddress,
         receiver: config.receiver,
         expires_at: expiresAt.toISOString()
       });
@@ -459,9 +471,11 @@ export function registerPaymentRoutes(app) {
         `SELECT chain, starts_at, expires_at
          FROM community_memberships
          WHERE wallet_address=$1 AND chain=$2
+           AND token_chain=$3 AND lower(token_address)=lower($4)
            AND payment_status='paid' AND expires_at > NOW()
          ORDER BY expires_at DESC LIMIT 1`,
-        [req.walletSession.wallet_address, req.walletSession.chain]
+        [req.walletSession.wallet_address, req.walletSession.chain,
+          String(req.query.token_chain || "").toLowerCase(), String(req.query.token_address || "")]
       );
       res.json({
         wallet: req.walletSession.wallet_address,
@@ -477,9 +491,14 @@ export function registerPaymentRoutes(app) {
 
 export async function requireActiveCommunityMember(req, res, next) {
   try {
+    const tokenChain = String(req.params.tokenChain || req.query.token_chain || "").toLowerCase();
+    const tokenAddress = String(req.params.tokenAddress || req.query.token_address || "");
+    if (!tokenChain || !tokenAddress) return res.status(400).json({ error: "Token room identity is required" });
     const active = await isActiveCommunityMember(
       req.walletSession.wallet_address,
-      req.walletSession.chain
+      req.walletSession.chain,
+      tokenChain,
+      tokenAddress
     );
     if (!active) return res.status(403).json({ error: "Active CDEX Community membership required" });
     next();
@@ -488,14 +507,15 @@ export async function requireActiveCommunityMember(req, res, next) {
   }
 }
 
-export async function isActiveCommunityMember(wallet, chain) {
+export async function isActiveCommunityMember(wallet, chain, tokenChain, tokenAddress) {
   const result = await pool.query(
     `SELECT EXISTS(
        SELECT 1 FROM community_memberships
        WHERE lower(wallet_address)=lower($1) AND chain=$2
+         AND token_chain=$3 AND lower(token_address)=lower($4)
          AND payment_status='paid' AND expires_at > NOW()
      ) AS active`,
-    [wallet, chain]
+    [wallet, chain, tokenChain, tokenAddress]
   );
   return result.rows[0]?.active === true;
 }
