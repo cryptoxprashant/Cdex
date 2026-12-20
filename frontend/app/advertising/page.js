@@ -19,13 +19,15 @@ export default function Advertising(){
  const [bannerPlan,setBannerPlan]=useState("0");
  const [boostPlan,setBoostPlan]=useState("24 hours");
  const [paymentNetwork,setPaymentNetwork]=useState("ethereum");
+ const [premiumTier,setPremiumTier]=useState("1");
  const [fileName,setFileName]=useState("");
  const [txHash,setTxHash]=useState("");
  const [submitted,setSubmitted]=useState(false);
  const selectedBanner=bannerPlans[Number(bannerPlan)];
  const selectedBoost=boosts.find(x=>x.name===boostPlan);
  const selectedPayment=paymentMethods.find(x=>x.id===paymentNetwork);
- const price=kind==="scrolling"?selectedBanner.price:kind==="booster"?selectedBoost.price:299;
+ const premiumPrice=({"1":299,"2":499,"3":699})[premiumTier];
+ const price=kind==="scrolling"?selectedBanner.price:kind==="booster"?selectedBoost.price:premiumPrice;
  const productLabel=kind==="scrolling"?"Scrolling banner":kind==="booster"?"Token Booster":"Premium Token Information";
  async function copyAddress(){
   try{await navigator.clipboard.writeText(selectedPayment.address);window.alert("Wallet address copied");}
@@ -47,7 +49,7 @@ export default function Advertising(){
    <form onSubmit={submit}>
     <div className="form-grid">
      <label>Advertising product<select value={kind} onChange={e=>setKind(e.target.value)}><option value="scrolling">Scrolling banner advertising</option><option value="premium">Premium Token Information</option><option value="booster">Token Booster</option></select></label>
-     {kind==="scrolling"?<label>Banner duration<select value={bannerPlan} onChange={e=>setBannerPlan(e.target.value)}><option value="0">24 hours — 99 USDT</option><option value="1">3 days — 199 USDT</option></select></label>:kind==="booster"?<label>Booster duration<select value={boostPlan} onChange={e=>setBoostPlan(e.target.value)}>{boosts.map(x=><option key={x.name} value={x.name}>{x.name} — {x.price} USDT</option>)}</select></label>:<label>Premium information package<select defaultValue="1"><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
+     {kind==="scrolling"?<label>Banner duration<select value={bannerPlan} onChange={e=>setBannerPlan(e.target.value)}><option value="0">24 hours — 99 USDT</option><option value="1">3 days — 199 USDT</option></select></label>:kind==="booster"?<label>Booster duration<select value={boostPlan} onChange={e=>setBoostPlan(e.target.value)}>{boosts.map(x=><option key={x.name} value={x.name}>{x.name} — {x.price} USDT</option>)}</select></label>:<label>Premium information package<select value={premiumTier} onChange={e=>setPremiumTier(e.target.value)}><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
      <label>Project / token name<input required placeholder="Project or token name"/></label>
      <label>Blockchain network<select required defaultValue=""><option value="" disabled>Select token network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>
      <label>Token contract address<input placeholder="Token contract address"/></label>
