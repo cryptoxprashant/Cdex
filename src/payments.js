@@ -169,6 +169,7 @@ export function findSolanaUsdtTransfer(tx, invoice) {
       destinationBalance?.mint === PAYMENT_CHAINS.solana.mint &&
       sourceBalance.owner === invoice.wallet_address &&
       destinationBalance.owner === PAYMENT_CHAINS.solana.receiver &&
+      info.authority === invoice.wallet_address &&
       rawAmount !== undefined &&
       BigInt(rawAmount) === expected
     ) {
