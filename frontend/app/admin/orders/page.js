@@ -82,6 +82,10 @@ export default function AdminOrdersPage() {
             </div>
             <div style={{ marginTop: 10, padding: 12, borderRadius: 8, background: "#101925", overflowWrap: "anywhere" }}>
               <b>Submitted details</b>
+              {order.details?.artwork_url && <div style={{ margin: "10px 0" }}>
+                <img src={order.details.artwork_url} alt="Submitted advertising artwork" style={{ display: "block", maxWidth: "100%", maxHeight: 220, objectFit: "contain", borderRadius: 6, border: "1px solid #26384c", background: "#080f19" }} />
+                <a href={order.details.artwork_url} target="_blank" rel="noreferrer" className="text-link">Open submitted artwork ↗</a>
+              </div>}
               <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, color: "#b7c4d3" }}>{JSON.stringify(order.details || {}, null, 2)}</pre>
             </div>
             <label style={{ marginTop: 10 }}>Review note<input value={notes[order.id] || ""} onChange={e => setNotes(prev => ({ ...prev, [order.id]: e.target.value }))} placeholder="Record authorization check or moderation reason" /></label>
