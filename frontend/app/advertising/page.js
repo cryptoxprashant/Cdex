@@ -11,7 +11,7 @@ const paymentMethods=[
  {id:"solana",name:"Solana",standard:"USDT · SPL",asset:"USDT",address:"A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"},
  {id:"avalanche",name:"Avalanche C-Chain",standard:"USDT · ERC-20",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"}
 ];
-const bannerPlans=[{name:"24 hours",price:99,days:1},{name:"3 days",price:199,days:3}];
+const bannerPlans=[{name:"24 hours",price:99,days:1},{name:"3 days",price:199,days:3}];\nconst premiumBanner={name:"15 days",price:599,days:15};
 const boosts=[{name:"24 hours",price:20},{name:"3 days",price:50},{name:"7 days",price:100},{name:"30 days",price:250}];
 
 export default function Advertising(){
@@ -27,8 +27,8 @@ export default function Advertising(){
  const selectedBoost=boosts.find(x=>x.name===boostPlan);
  const selectedPayment=paymentMethods.find(x=>x.id===paymentNetwork);
  const premiumPrice=({"1":299,"2":499,"3":699})[premiumTier];
- const price=kind==="scrolling"?selectedBanner.price:kind==="booster"?selectedBoost.price:premiumPrice;
- const productLabel=kind==="scrolling"?"Scrolling banner":kind==="booster"?"Token Booster":"Premium Token Information";
+ const price=kind==="scrolling"?selectedBanner.price:kind==="premium_banner"?premiumBanner.price:kind==="booster"?selectedBoost.price:premiumPrice;
+ const productLabel=kind==="scrolling"?"Scrolling banner":kind==="premium_banner"?"Premium scrolling banner":kind==="booster"?"Token Booster":"Premium Token Information";
  async function copyAddress(){
   try{await navigator.clipboard.writeText(selectedPayment.address);window.alert("Wallet address copied");}
   catch{window.alert("Copy is unavailable. Please select and copy the wallet address.");}
@@ -41,15 +41,15 @@ export default function Advertising(){
   <div className="pricing-grid">
    <div className="panel price-card"><span className="tier-label">SCROLLING BANNER</span><strong>99<small> USDT</small></strong><p>24-hour banner placement</p><ul><li><Clock3 size={15}/>One day</li><li><ImageIcon size={15}/>Banner artwork and destination link</li></ul></div>
    <div className="panel price-card"><span className="tier-label">SCROLLING BANNER</span><strong>199<small> USDT</small></strong><p>Three-day banner placement</p><ul><li><Clock3 size={15}/>Three days</li><li><ImageIcon size={15}/>Banner artwork and destination link</li></ul></div>
-   <div className="panel price-card"><span className="tier-label">PREMIUM TOKEN INFORMATION</span><strong>299<small> USDT</small></strong><p>One token information space</p><ul><li><ShieldCheck size={15}/>Verified project information and official links</li><li><ImageIcon size={15}/>Displayed on the relevant Coin Details page</li></ul></div>
+   <div className="panel price-card"><span className="tier-label">PREMIUM SCROLLING BANNER</span><strong>599<small> USDT</small></strong><p>15-day premium banner placement</p><ul><li><Clock3 size={15}/>Fifteen days</li><li><ImageIcon size={15}/>Premium banner placement and destination link</li></ul></div>\n   <div className="panel price-card"><span className="tier-label">PREMIUM TOKEN INFORMATION</span><strong>299<small> USDT</small></strong><p>One token information space</p><ul><li><ShieldCheck size={15}/>Verified project information and official links</li><li><ImageIcon size={15}/>Displayed on the relevant Coin Details page</li></ul></div>
   </div>
   <section className="panel" style={{marginTop:14}}><h2>Premium Token Information packages</h2><p className="muted">A dedicated information space on each token's Coin Details page. Only the token owner or a verified authorized representative may submit or update project details. Approval is separate from payment.</p><div className="boost-grid"><div className="boost-option"><b>299 USDT</b><span>1 token</span></div><div className="boost-option"><b>499 USDT</b><span>2 tokens</span></div><div className="boost-option"><b>699 USDT</b><span>3 tokens</span></div></div></section>
   <section className="panel" style={{marginTop:14}}><h2>Token Booster</h2><p className="muted">Paid featured visibility, visibly labelled BOOSTED. Boosts do not change organic market rankings, prices or trading volume.</p><div className="boost-grid">{boosts.map(x=><button type="button" key={x.name} className={boostPlan===x.name?"boost-option selected":"boost-option"} onClick={()=>{setBoostPlan(x.name);setKind("booster")}}><b>{x.price} USDT</b><span>{x.name}</span></button>)}</div></section>
   <section className="panel form-panel" id="order"><h2>Advertising order form</h2><p className="muted">Enter your project details, choose the service and select one of the five supported USDT payment networks.</p>
    <form onSubmit={submit}>
     <div className="form-grid">
-     <label>Advertising product<select value={kind} onChange={e=>setKind(e.target.value)}><option value="scrolling">Scrolling banner advertising</option><option value="premium">Premium Token Information</option><option value="booster">Token Booster</option></select></label>
-     {kind==="scrolling"?<label>Banner duration<select value={bannerPlan} onChange={e=>setBannerPlan(e.target.value)}><option value="0">24 hours — 99 USDT</option><option value="1">3 days — 199 USDT</option></select></label>:kind==="booster"?<label>Booster duration<select value={boostPlan} onChange={e=>setBoostPlan(e.target.value)}>{boosts.map(x=><option key={x.name} value={x.name}>{x.name} — {x.price} USDT</option>)}</select></label>:<label>Premium information package<select value={premiumTier} onChange={e=>setPremiumTier(e.target.value)}><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
+     <label>Advertising product<select value={kind} onChange={e=>setKind(e.target.value)}><option value="scrolling">Scrolling banner advertising</option><option value="premium_banner">Premium scrolling banner — 15 days / 599 USDT</option><option value="premium">Premium Token Information</option><option value="booster">Token Booster</option></select></label>
+     {kind==="scrolling"?<label>Banner duration<select value={bannerPlan} onChange={e=>setBannerPlan(e.target.value)}><option value="0">24 hours — 99 USDT</option><option value="1">3 days — 199 USDT</option></select></label>:kind==="premium_banner"?<label>Premium banner duration<input value="15 days — 599 USDT" readOnly/></label>:kind==="booster"?<label>Booster duration<select value={boostPlan} onChange={e=>setBoostPlan(e.target.value)}>{boosts.map(x=><option key={x.name} value={x.name}>{x.name} — {x.price} USDT</option>)}</select></label>:<label>Premium information package<select value={premiumTier} onChange={e=>setPremiumTier(e.target.value)}><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
      <label>Project / token name<input required placeholder="Project or token name"/></label>
      <label>Blockchain network<select required defaultValue=""><option value="" disabled>Select token network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>
      <label>Token contract address<input placeholder="Token contract address"/></label>
@@ -72,8 +72,8 @@ export default function Advertising(){
      <p className="payment-warning">Important: send only {selectedPayment.asset} on the selected network. The amount shown is the advertised price, regardless of network. Sending another asset or using another network may result in lost funds.</p>
     </div>
     <div className="order-total"><span>{productLabel} · {selectedPayment.name}</span><strong>{price} USDT</strong></div>
-    <button className="wallet-btn" type="submit"><Wallet size={15}/> Submit order details <ArrowUpRight size={15}/></button>
-    {submitted&&<div className="notice warning" role="status">Order preview only. This page currently displays the five receiving wallets, but it does not create a payment invoice, submit your order to the server, or verify the transaction. Secure backend payment verification and order activation must be connected before accepting live payments.</div>}
+    <button className="wallet-btn" type="submit" disabled><Wallet size={15}/> Checkout not yet available</button>
+    {submitted&&<div className="notice warning" role="status">Order preview only. This page does not create an invoice or accept payment. Secure product orders, review and payment verification must be completed before checkout can open.</div>}
    </form>
   </section>
   <div className="bottom-grid"><div className="panel service-card"><ShieldCheck/><h3>Verification before publication</h3><p>Project ownership or authorized representative checks are required before token information and links are approved.</p></div><div className="panel service-card"><UploadCloud/><h3>Artwork and social links</h3><p>Provide banner artwork, project description, website, destination URL, X, Telegram, Discord and other official links.</p></div></div>
