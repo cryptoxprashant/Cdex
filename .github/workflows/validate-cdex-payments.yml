@@ -17,6 +17,10 @@ jobs:
         run: npm install
       - name: Run backend unit tests
         run: npm test
+      - name: Audit backend dependencies
+        run: npm audit --json > backend-audit.json || true
+      - name: Audit frontend dependencies
+        run: npm --prefix frontend audit --json > frontend-audit.json || true
       - name: Install frontend dependencies
         run: npm --prefix frontend install
       - name: Build frontend
@@ -48,3 +52,11 @@ jobs:
           name: THE-CDEX-source-backup-${{ github.sha }}
           path: THE_CDEX_source_backup.zip
           retention-days: 90
+      - name: Upload dependency audit reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: CDEX-dependency-audit-${{ github.sha }}
+          path: |
+            backend-audit.json
+            frontend-audit.json
+          retention-days: 30
