@@ -23,6 +23,8 @@ export async function initializeDatabase() {
       token1_address TEXT,
       token0_symbol TEXT,
       token1_symbol TEXT,
+      token0_image_url TEXT,
+      token1_image_url TEXT,
       liquidity_usd NUMERIC,
       liquidity_status TEXT DEFAULT 'unknown',
       price_usd NUMERIC,
@@ -44,6 +46,9 @@ export async function initializeDatabase() {
       UNIQUE(chain, pair_address)
     );
 
+    -- Keep existing staging databases compatible with scanner metadata fields.
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS token0_image_url TEXT;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS token1_image_url TEXT;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS price_usd NUMERIC;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS volume_24h_usd NUMERIC;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS price_change_24h NUMERIC;
