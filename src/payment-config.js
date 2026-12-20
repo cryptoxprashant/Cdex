@@ -30,3 +30,10 @@ export const PAYMENT_CHAINS = Object.freeze({
     decimals: 6, confirmations: 1, symbol: "USDT"
   }
 });
+
+export function matchesPaymentConfig(chain, invoice) {
+  const config = PAYMENT_CHAINS[chain];
+  return Boolean(config &&
+    invoice.token_contract === (config.token || config.mint) &&
+    invoice.receiver_address === config.receiver);
+}
