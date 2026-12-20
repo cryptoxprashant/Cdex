@@ -1,0 +1,145 @@
+"use client";
+
+import { useState } from "react";
+import { Wallet, ShieldCheck, AlertTriangle, CheckCircle2 } from "lucide-react";
+
+const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
+const CHAINS = {
+  ethereum: "0x1", bsc: "0x38", polygon: "0x89", avalanche: "0xa86a"
+};
+
+function base58Encode(input) {
+  const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  const bytes = Array.from(input);
+  let zeros = 0;
+  while (zeros < bytes.length && bytes[zeros] === 0) zeros++;
+  let value = 0n;
+  for (const byte of bytes) value = (value << 8n) + BigInt(byte);
+  let output = "";
+  while (value > 0n) {
+    const remainder = Number(value % 58n);
+    output = alphabet[remainder] + output;
+    value /= 58n;
+  }
+  return "1".repeat(zeros) + output;
+}
+
+async function post(path, body, session) {
+  const response = await fetch(API + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(session ? { Authorization: `Bearer ${session}` } : {}) },
+    body: JSON.stringify(body),
+    cache: "no-store"
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  return data;
+}
+
+async function connectAndAuthenticate(chain) {
+  let wallet, signature, signer;
+  if (chain === "solana") {
+    const provider = window.solana;
+    if (!provider?.isPhantom && !provider?.connect) throw new Error("Install or unlock a Solana wallet such as Phantom.");
+    const connected = await provider.connect();
+    wallet = connected.publicKey?.toString() || provider.publicKey?.toString();
+    signer = async message => {
+      if (!provider.signMessage) throw new Error("This Solana wallet does not support message signing.");
+      const signed = await provider.signMessage(new TextEncoder().encode(message), "utf8");
+      return base58Encode(signed.signature || signed);
+    };
+  } else {
+    const provider = window.ethereum;
+    if (!provider?.request) throw new Error("Install or unlock MetaMask or another EVM wallet.");
+    const accounts = await provider.request({ method: "eth_requestAccounts" });
+    wallet = accounts?.[0];
+    const current = await provider.request({ method: "eth_chainId" });
+    if (current?.toLowerCase() !== CHAINS[chain]) {
+      await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAINS[chain] }] });
+    }
+    signer = message => provider.request({ method: "personal_sign", params: [message, wallet] });
+  }
+  if (!wallet) throw new Error("Wallet did not return an address.");
+  const challenge = await post("/api/community/challenge", { chain, wallet });
+  signature = await signer(challenge.message);
+  const verified = await post("/api/community/verify-wallet", { chain, wallet, message: challenge.message, signature });
+  return { wallet, session: verified.session_token };
+}
+
+function collectFormDetails(form) {
+  const values = {};
+  for (const label of form.querySelectorAll("label")) {
+    const control = label.querySelector("input, textarea, select");
+    if (!control || control.type === "file") continue;
+    const key = (label.childNodes[0]?.textContent || "").trim().toLowerCase();
+    values[key] = control.value?.trim?.() ?? "";
+  }
+  const pick = (...parts) => {
+    const entry = Object.entries(values).find(([key]) => parts.some(part => key.startsWith(part)));
+    return entry?.[1] || "";
+  };
+  return {
+    project_name: pick("project / token name"),
+    token_name: pick("project / token name"),
+    contact_email: pick("contact email"),
+    token_chain: pick("blockchain network").toLowerCase().replaceAll(" ", "_"),
+    token_address: pick("token contract address"),
+    website_url: pick("website url"),
+    destination_url: pick("destination url"),
+    x_url: pick("x / twitter url"),
+    telegram_url: pick("telegram url"),
+    discord_url: pick("discord url"),
+    other_links: pick("other social links"),
+    ad_text: pick("advertising message / banner text"),
+    project_description: pick("project description")
+  };
+}
+
+export default function CommerceOrderButton({ productCode, formId = "cdex-ad-order-form", label = "Create order" }) {
+  const [chain, setChain] = useState("ethereum");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
+
+  async function createOrder() {
+    setBusy(true); setError(""); setResult(null);
+    try {
+      const form = document.getElementById(formId);
+      if (!form) throw new Error("Order form could not be found.");
+      const details = collectFormDetails(form);
+      if (!details.project_name || !details.contact_email) throw new Error("Enter your project name and contact email first.");
+      const auth = await connectAndAuthenticate(chain);
+      const created = await post("/api/commerce/orders", { product_code: productCode, details }, auth.session);
+      setResult({ ...created, wallet: auth.wallet, chain });
+    } catch (e) {
+      setError(e.message || "Unable to create order.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="panel" style={{ marginTop: 14 }}>
+    <div className="eyebrow">SECURE ORDER SUBMISSION</div>
+    <label>Payment wallet network
+      <select value={chain} onChange={e => setChain(e.target.value)}>
+        <option value="ethereum">Ethereum · USDT</option>
+        <option value="bsc">BNB Smart Chain · BSC-USD</option>
+        <option value="polygon">Polygon · USDT0</option>
+        <option value="solana">Solana · USDT SPL</option>
+        <option value="avalanche">Avalanche C-Chain · USDT</option>
+      </select>
+    </label>
+    <button type="button" className="wallet-btn" disabled={busy || !productCode} onClick={createOrder}>
+      <Wallet size={15}/> {busy ? "Connecting wallet…" : label}
+    </button>
+    <p className="muted" style={{ marginTop: 8 }}>Your wallet signs a login message only. This does not authorize a token transfer.</p>
+    {error && <div className="notice warning" role="alert"><AlertTriangle size={15}/> {error}</div>}
+    {result && <div className="notice" role="status">
+      <CheckCircle2 size={16}/> Order created: <b>{result.order?.id}</b>.
+      {result.payment_enabled
+        ? " An invoice can now be created from your order."
+        : " Checkout is still disabled while payment verification is tested. Do not send funds."}
+      <div className="muted">Wallet: {result.wallet} · Payment network: {result.chain}</div>
+    </div>}
+  </div>;
+}
