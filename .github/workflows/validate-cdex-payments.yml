@@ -14,7 +14,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - name: Check JavaScript syntax
+      - name: Install frontend dependencies\n        run: npm --prefix frontend install\n      - name: Build frontend\n        run: npm --prefix frontend run build\n      - name: Check JavaScript syntax
         run: |
           node --check src/server.js
           node --check src/db.js
