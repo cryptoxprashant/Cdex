@@ -59,11 +59,13 @@ const PAYMENT_CHAINS = {
     decimals: 6,
     symbol: "USDT"
   },
-  tron: {
-    rpc: () => process.env.TRON_RPC_URL || "https://api.trongrid.io",
-    token: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
-    receiver: "TYU6y6NLK47q72RDjx8R8u1Rq2bqA4Muw8",
+  avalanche: {
+    chainId: 43114,
+    rpc: () => process.env.AVALANCHE_RPC_URL || "https://api.avax.network/ext/bc/C/rpc",
+    token: "0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7",
+    receiver: "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E",
     decimals: 6,
+    confirmations: 1,
     symbol: "USDT"
   }
 };
@@ -75,7 +77,7 @@ function normalizeWallet(chain, wallet) {
   if (typeof wallet !== "string" || wallet.length > 100) {
     throw new Error("Invalid wallet address");
   }
-  if (chain === "ethereum" || chain === "bsc" || chain === "polygon") {
+  if (["ethereum", "bsc", "polygon", "avalanche"].includes(chain)) {
     return getAddress(wallet);
   }
   if (chain === "solana") {
@@ -93,7 +95,7 @@ function amountAtomic(decimals) {
 }
 
 async function verifyWalletSignature(chain, wallet, message, signature) {
-  if (chain === "ethereum" || chain === "bsc" || chain === "polygon") {
+  if (["ethereum", "bsc", "polygon", "avalanche"].includes(chain)) {
     return getAddress(verifyMessage(message, signature)) === getAddress(wallet);
   }
   if (chain === "solana") {
@@ -104,11 +106,6 @@ async function verifyWalletSignature(chain, wallet, message, signature) {
       sig,
       publicKey.toBytes()
     );
-  }
-  if (chain === "tron") {
-    const tron = new TronWeb({ fullHost: PAYMENT_CHAINS.tron.rpc() });
-    const recovered = Trx.verifyMessageV2(message, signature);
-    return String(recovered).toLowerCase() === wallet.toLowerCase();
   }
   return false;
 }
@@ -233,73 +230,6 @@ async function verifySolanaPayment(txHash, invoice) {
     }
   }
   throw new Error("No exact finalized USDT SPL transfer from this wallet to CDEX was found");
-}
-
-async function verifyTronPayment(txHash, invoice) {
-  const base = PAYMENT_CHAINS.tron.rpc().replace(/\/$/, "");
-  const headers = { "content-type": "application/json" };
-  if (process.env.TRONGRID_API_KEY) headers["TRON-PRO-API-KEY"] = process.env.TRONGRID_API_KEY;
-
-  const response = await fetch(`${base}/walletsolidity/gettransactioninfobyid`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ value: txHash }),
-    signal: AbortSignal.timeout(20000)
-  });
-  if (!response.ok) throw new Error("Unable to query confirmed Tron transaction");
-  const info = await response.json();
-  if (!info.id || info.receipt?.result !== "SUCCESS") {
-    throw new Error("Tron transaction is not solidified successfully");
-  }
-  if (!info.blockTimeStamp || info.blockTimeStamp < new Date(invoice.created_at).getTime() ||
-      info.blockTimeStamp > new Date(invoice.expires_at).getTime()) {
-    throw new Error("Transaction was not made during this invoice validity window");
-  }
-
-  const expectedContract = TronWeb.address.toHex(PAYMENT_CHAINS.tron.token).slice(2).toLowerCase();
-  const expectedReceiver = PAYMENT_CHAINS.tron.receiver.toLowerCase();
-  const expectedAmount = BigInt(invoice.amount_atomic);
-  const transferTopic = "ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
-
-  for (let index = 0; index < (info.log || []).length; index++) {
-    const log = info.log[index];
-    if (String(log.address || "").replace(/^41/, "").toLowerCase() !== expectedContract) continue;
-    if (String(log.topics?.[0] || "").toLowerCase() !== transferTopic) continue;
-    if (!log.topics?.[1] || !log.topics?.[2]) continue;
-    const from = TronWeb.address.fromHex("41" + log.topics[1].slice(-40));
-    const to = TronWeb.address.fromHex("41" + log.topics[2].slice(-40));
-    const rawData = String(log.data || "").replace(/^0x/, "");
-    if (!/^[0-9a-fA-F]{64}$/.test(rawData)) continue;
-    const amount = BigInt("0x" + rawData);
-    if (
-      from === invoice.wallet_address &&
-      to === expectedReceiver &&
-      amount === expectedAmount
-    ) {
-      return { eventIndex: index, amountAtomic: amount.toString() };
-    }
-  }
-  throw new Error("No exact confirmed TRC-20 USDT transfer from this wallet to CDEX was found");
-}
-
-async function verifyChainPayment(chain, txHash, invoice) {
-  if (chain === "ethereum" || chain === "bsc" || chain === "polygon") {
-    if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("Invalid EVM transaction hash");
-  } else if (chain === "tron") {
-    if (!/^[0-9a-fA-F]{64}$/.test(txHash)) throw new Error("Invalid Tron transaction hash");
-  } else if (chain === "solana") {
-    try {
-      if (bs58.decode(txHash).length !== 64) throw new Error("Invalid Solana signature");
-    } catch {
-      throw new Error("Invalid Solana transaction signature");
-    }
-  }
-  if (chain === "ethereum" || chain === "bsc" || chain === "polygon") {
-    return verifyEvmPayment(chain, txHash, invoice);
-  }
-  if (chain === "solana") return verifySolanaPayment(txHash, invoice);
-  if (chain === "tron") return verifyTronPayment(txHash, invoice);
-  throw new Error("Unsupported payment network");
 }
 
 async function activateMembership(client, invoice) {
@@ -472,7 +402,7 @@ export function registerPaymentRoutes(app) {
     if (invoice.status === "paid") return res.json({ status: "paid", expires_at: invoice.membership_expires_at });
     if (new Date(invoice.expires_at) < new Date()) return res.status(410).json({ error: "Invoice expired" });
 
-    const txHash = ["ethereum", "bsc", "polygon", "tron"].includes(invoice.chain)
+    const txHash = ["ethereum", "bsc", "polygon", "avalanche"].includes(invoice.chain)
       ? submittedTxHash.toLowerCase()
       : submittedTxHash;
 
