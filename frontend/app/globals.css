@@ -87,4 +87,4 @@
 .coin-detail-layout{grid-template-columns:minmax(0,1fr) 300px}
 .coin-chat-column{display:none}
 @media(max-width:1180px){.community-dock{width:275px;flex-basis:275px}.coin-detail-layout{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:720px){.layout{display:block}.community-dock{position:relative;top:auto;width:auto;max-height:540px;max-width:none;border-right:0;border-bottom:1px solid var(--line);padding:14px}.community-dock .chat-messages{max-height:220px!important}.coin-detail-layout{grid-template-columns:1fr}}
+@media(max-width:720px){.layout{display:block}.community-dock{position:sticky;top:66px;width:auto;max-height:540px;max-width:none;border-right:0;border-bottom:1px solid var(--line);padding:14px}.community-dock .chat-messages{max-height:220px!important}.coin-detail-layout{grid-template-columns:1fr}}
