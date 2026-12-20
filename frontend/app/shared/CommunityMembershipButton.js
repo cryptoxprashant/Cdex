@@ -1,0 +1,101 @@
+"use client";
+
+import { useState } from "react";
+import { connectAndAuthenticate, post } from "./CommerceOrderButton";
+import { Wallet, LockKeyhole, CheckCircle2, Copy } from "lucide-react";
+
+const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
+
+export default function CommunityMembershipButton({ tokenChain, tokenAddress }) {
+  const [network, setNetwork] = useState("ethereum");
+  const [session, setSession] = useState("");
+  const [wallet, setWallet] = useState("");
+  const [membership, setMembership] = useState(null);
+  const [invoice, setInvoice] = useState(null);
+  const [txHash, setTxHash] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function signIn() {
+    const auth = await connectAndAuthenticate(network);
+    setSession(auth.session);
+    setWallet(auth.wallet);
+    return auth;
+  }
+
+  async function checkAccess() {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const auth = session ? { session, wallet } : await signIn();
+      const response = await fetch(`${API}/api/community/me?token_chain=${encodeURIComponent(tokenChain)}&token_address=${encodeURIComponent(tokenAddress)}`, {
+        headers: { Authorization: `Bearer ${auth.session}` }, cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Unable to check membership");
+      setMembership(data);
+      setMessage(data.active ? "Your membership is active for this token room." : "No active membership found for this token room.");
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+
+  async function createInvoice() {
+    setBusy(true); setError(""); setMessage(""); setInvoice(null);
+    try {
+      const auth = session ? { session, wallet } : await signIn();
+      const data = await post("/api/community/invoices", { token_chain: tokenChain, token_address: tokenAddress }, auth.session);
+      setInvoice(data);
+      setMessage("Invoice created. Only send the exact asset and amount shown.");
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+
+  async function verifyPayment() {
+    if (!invoice?.invoice_id || !txHash.trim()) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const data = await post(`/api/community/invoices/${invoice.invoice_id}/verify`, { tx_hash: txHash.trim() }, session);
+      setMessage(data.status === "paid" ? "Payment verified. Community membership activated." : "Payment is still pending.");
+      if (data.status === "paid") {
+        setInvoice(null);
+        await checkAccess();
+      }
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+
+  async function copyAddress() {
+    try { await navigator.clipboard.writeText(invoice.receiver); setMessage("Receiving address copied."); }
+    catch { setError("Copy failed. Select and copy the receiving address manually."); }
+  }
+
+  return <div className="panel" style={{ marginTop: 14 }}>
+    <div className="eyebrow">PRIVATE TOKEN ROOM / MEMBERSHIP</div>
+    <h3><LockKeyhole size={16} style={{ verticalAlign: "middle" }}/> Community membership · 200 USDT / 30 days</h3>
+    <p className="muted">Membership is specific to this token. Your wallet signs a login message only; it does not approve a transfer.</p>
+    <label>Payment network
+      <select value={network} onChange={e=>{setNetwork(e.target.value);setSession("");setWallet("");setInvoice(null);}}>
+        <option value="ethereum">Ethereum · USDT</option><option value="bsc">BNB Smart Chain · BSC-USD</option>
+        <option value="polygon">Polygon · USDT0</option><option value="solana">Solana · USDT SPL</option>
+        <option value="avalanche">Avalanche C-Chain · USDT</option>
+      </select>
+    </label>
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+      <button className="outline-btn" type="button" disabled={busy} onClick={checkAccess}><Wallet size={14}/> {busy ? "Working…" : "Connect wallet / check access"}</button>
+      <button className="wallet-btn" type="button" disabled={busy} onClick={createInvoice}><LockKeyhole size={14}/> Start 30-day membership</button>
+    </div>
+    {wallet && <p className="muted">Connected wallet: {wallet}</p>}
+    {membership?.active && <div className="notice"><CheckCircle2 size={15}/> Active until {membership.membership?.expires_at ? new Date(membership.membership.expires_at).toLocaleString() : "expiry date unavailable"}.</div>}
+    {invoice && <div className="payment-panel" style={{ marginTop: 12 }}>
+      <b>Payment invoice</b>
+      <div className="order-total"><span>Amount · {invoice.token}</span><strong>{invoice.amount} {invoice.token}</strong></div>
+      <p className="muted">Network: {invoice.chain} · Invoice expires: {new Date(invoice.expires_at).toLocaleString()}</p>
+      <div className="wallet-address"><code>{invoice.receiver}</code><button type="button" className="copy-address" onClick={copyAddress}><Copy size={14}/> Copy</button></div>
+      <label>Transaction hash / signature<input value={txHash} onChange={e=>setTxHash(e.target.value)} placeholder="Paste your payment transaction ID"/></label>
+      <button type="button" className="wallet-btn" disabled={busy || !txHash.trim()} onClick={verifyPayment}>Verify payment</button>
+    </div>}
+    {error && <div className="notice warning" role="alert">{error}</div>}
+    {message && <div className="notice" role="status">{message}</div>}
+    <p className="muted" style={{ marginTop: 10 }}>Checkout remains disabled until all payment networks pass verification. Do not send funds if invoice creation is unavailable.</p>
+  </div>;
+}
