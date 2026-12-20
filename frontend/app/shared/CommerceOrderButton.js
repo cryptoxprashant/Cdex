@@ -37,10 +37,10 @@ export async function post(path, body, session) {
   return data;
 }
 
-export async function connectAndAuthenticate(chain) {
+export async function connectAndAuthenticate(chain, selectedProvider = null) {
   let wallet, signature, signer;
   if (chain === "solana") {
-    const provider = window.solana;
+    const provider = selectedProvider || window.phantom?.solana || window.solana;
     if (!provider?.isPhantom && !provider?.connect) throw new Error("Install or unlock a Solana wallet such as Phantom.");
     const connected = await provider.connect();
     wallet = connected.publicKey?.toString() || provider.publicKey?.toString();
@@ -50,7 +50,7 @@ export async function connectAndAuthenticate(chain) {
       return base58Encode(signed.signature || signed);
     };
   } else {
-    const provider = window.ethereum;
+    const provider = selectedProvider || window.ethereum;
     if (!provider?.request) throw new Error("Install or unlock MetaMask or another EVM wallet.");
     const accounts = await provider.request({ method: "eth_requestAccounts" });
     wallet = accounts?.[0];
