@@ -12,9 +12,7 @@ export const pool = process.env.DATABASE_URL
   : null;
 
 export async function initializeDatabase() {
-  if (!pool) {
-    throw new Error("DATABASE_URL is not configured");
-  }
+  if (!pool) throw new Error("DATABASE_URL is not configured");
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS pairs (
@@ -84,6 +82,78 @@ export async function initializeDatabase() {
       starts_at TIMESTAMPTZ,
       expires_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS wallet_challenges (
+      id BIGSERIAL PRIMARY KEY,
+      nonce_hash TEXT NOT NULL UNIQUE,
+      chain TEXT NOT NULL,
+      wallet_address TEXT NOT NULL,
+      message TEXT NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      consumed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS wallet_challenges_lookup_idx
+      ON wallet_challenges (chain, wallet_address, expires_at DESC);
+
+    CREATE TABLE IF NOT EXISTS wallet_sessions (
+      token_hash TEXT PRIMARY KEY,
+      wallet_address TEXT NOT NULL,
+      chain TEXT NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      revoked_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS wallet_sessions_expiry_idx
+      ON wallet_sessions (expires_at);
+
+    CREATE TABLE IF NOT EXISTS payment_invoices (
+      id UUID PRIMARY KEY,
+      purpose TEXT NOT NULL,
+      wallet_address TEXT NOT NULL,
+      chain TEXT NOT NULL,
+      token_contract TEXT NOT NULL,
+      receiver_address TEXT NOT NULL,
+      amount_atomic NUMERIC(78,0) NOT NULL,
+      amount_display NUMERIC(20,6) NOT NULL,
+      token_symbol TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      tx_hash TEXT,
+      paid_at TIMESTAMPTZ,
+      expires_at TIMESTAMPTZ NOT NULL,
+      membership_expires_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS payment_invoices_wallet_idx
+      ON payment_invoices (wallet_address, chain, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS community_messages (
+      id BIGSERIAL PRIMARY KEY,
+      wallet_address TEXT NOT NULL,
+      chain TEXT NOT NULL,
+      body TEXT NOT NULL,
+      reply_to_id BIGINT REFERENCES community_messages(id),
+      deleted_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS community_messages_created_idx
+      ON community_messages (created_at DESC) WHERE deleted_at IS NULL;
+
+    CREATE TABLE IF NOT EXISTS payment_events (
+      id BIGSERIAL PRIMARY KEY,
+      chain TEXT NOT NULL,
+      tx_hash TEXT NOT NULL,
+      event_index INTEGER NOT NULL,
+      invoice_id UUID NOT NULL REFERENCES payment_invoices(id),
+      wallet_address TEXT NOT NULL,
+      amount_atomic NUMERIC(78,0) NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      UNIQUE(chain, tx_hash, event_index)
     );
   `);
 

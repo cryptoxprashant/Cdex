@@ -1,0 +1,23 @@
+name: Validate CDEX backend
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/cdex-community-payments]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/server.js
+          node --check src/db.js
+          node --check src/payments.js
+          node --check src/scanner.js
