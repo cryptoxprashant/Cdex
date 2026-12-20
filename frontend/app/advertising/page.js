@@ -11,7 +11,8 @@ const paymentMethods=[
  {id:"solana",name:"Solana",standard:"USDT · SPL",asset:"USDT",address:"A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"},
  {id:"avalanche",name:"Avalanche C-Chain",standard:"USDT · ERC-20",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"}
 ];
-const bannerPlans=[{name:"24 hours",price:99,days:1},{name:"3 days",price:199,days:3}];\nconst premiumBanner={name:"15 days",price:599,days:15};
+const bannerPlans=[{name:"24 hours",price:99,days:1},{name:"3 days",price:199,days:3}];
+const premiumBanner={name:"15 days",price:599,days:15};
 const boosts=[{name:"24 hours",price:20},{name:"3 days",price:50},{name:"7 days",price:100},{name:"30 days",price:250}];
 
 export default function Advertising(){
@@ -41,7 +42,8 @@ export default function Advertising(){
   <div className="pricing-grid">
    <div className="panel price-card"><span className="tier-label">SCROLLING BANNER</span><strong>99<small> USDT</small></strong><p>24-hour banner placement</p><ul><li><Clock3 size={15}/>One day</li><li><ImageIcon size={15}/>Banner artwork and destination link</li></ul></div>
    <div className="panel price-card"><span className="tier-label">SCROLLING BANNER</span><strong>199<small> USDT</small></strong><p>Three-day banner placement</p><ul><li><Clock3 size={15}/>Three days</li><li><ImageIcon size={15}/>Banner artwork and destination link</li></ul></div>
-   <div className="panel price-card"><span className="tier-label">PREMIUM SCROLLING BANNER</span><strong>599<small> USDT</small></strong><p>15-day premium banner placement</p><ul><li><Clock3 size={15}/>Fifteen days</li><li><ImageIcon size={15}/>Premium banner placement and destination link</li></ul></div>\n   <div className="panel price-card"><span className="tier-label">PREMIUM TOKEN INFORMATION</span><strong>299<small> USDT</small></strong><p>One token information space</p><ul><li><ShieldCheck size={15}/>Verified project information and official links</li><li><ImageIcon size={15}/>Displayed on the relevant Coin Details page</li></ul></div>
+   <div className="panel price-card"><span className="tier-label">PREMIUM SCROLLING BANNER</span><strong>599<small> USDT</small></strong><p>15-day premium banner placement</p><ul><li><Clock3 size={15}/>Fifteen days</li><li><ImageIcon size={15}/>Premium banner placement and destination link</li></ul></div>
+   <div className="panel price-card"><span className="tier-label">PREMIUM TOKEN INFORMATION</span><strong>299<small> USDT</small></strong><p>One token information space</p><ul><li><ShieldCheck size={15}/>Verified project information and official links</li><li><ImageIcon size={15}/>Displayed on the relevant Coin Details page</li></ul></div>
   </div>
   <section className="panel" style={{marginTop:14}}><h2>Premium Token Information packages</h2><p className="muted">A dedicated information space on each token's Coin Details page. Only the token owner or a verified authorized representative may submit or update project details. Approval is separate from payment.</p><div className="boost-grid"><div className="boost-option"><b>299 USDT</b><span>1 token</span></div><div className="boost-option"><b>499 USDT</b><span>2 tokens</span></div><div className="boost-option"><b>699 USDT</b><span>3 tokens</span></div></div></section>
   <section className="panel" style={{marginTop:14}}><h2>Token Booster</h2><p className="muted">Paid featured visibility, visibly labelled BOOSTED. Boosts do not change organic market rankings, prices or trading volume.</p><div className="boost-grid">{boosts.map(x=><button type="button" key={x.name} className={boostPlan===x.name?"boost-option selected":"boost-option"} onClick={()=>{setBoostPlan(x.name);setKind("booster")}}><b>{x.price} USDT</b><span>{x.name}</span></button>)}</div></section>
