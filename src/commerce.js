@@ -331,7 +331,7 @@ export function registerCommerceRoutes(app) {
       const cfg = PAYMENT_CHAINS[order.wallet_chain];
       if (!cfg) return res.status(400).json({ error: "Unsupported payment network" });
       const existing = await pool.query(
-        "SELECT id, amount_display, token_symbol, receiver_address, expires_at FROM payment_invoices WHERE commerce_order_id=$1 AND status='pending' AND expires_at > NOW() ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, amount_display, token_symbol, chain, token_contract, receiver_address, expires_at FROM payment_invoices WHERE commerce_order_id=$1 AND status='pending' AND expires_at > NOW() ORDER BY created_at DESC LIMIT 1",
         [order.id]
       );
       if (existing.rows.length) return res.json({ invoice: existing.rows[0] });
