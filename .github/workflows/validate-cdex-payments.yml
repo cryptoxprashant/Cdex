@@ -1,0 +1,28 @@
+name: Validate CDEX backend and frontend
+
+on:
+  pull_request:
+  push:
+    branches: [feature/cdex-approved-token-commerce]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install backend dependencies
+        run: npm install
+      - name: Install frontend dependencies
+        run: npm --prefix frontend install
+      - name: Build frontend
+        run: npm --prefix frontend run build
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/server.js
+          node --check src/db.js
+          node --check src/payments.js
+          node --check src/moderation.js
+          node --check src/scanner.js
