@@ -1,0 +1,103 @@
+"use client";
+
+import { useState } from "react";
+import { connectAndAuthenticate, post } from "./CommerceOrderButton";
+import { MessageCircle, RefreshCw, Send, Reply, Wallet } from "lucide-react";
+
+const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
+
+export default function TokenCommunityChat({ tokenChain, tokenAddress }) {
+  const [paymentNetwork, setPaymentNetwork] = useState("ethereum");
+  const [session, setSession] = useState("");
+  const [wallet, setWallet] = useState("");
+  const [messages, setMessages] = useState([]);
+  const [body, setBody] = useState("");
+  const [replyTo, setReplyTo] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [connected, setConnected] = useState(false);
+
+  async function signIn() {
+    const auth = await connectAndAuthenticate(paymentNetwork);
+    setSession(auth.session);
+    setWallet(auth.wallet);
+    return auth;
+  }
+
+  async function loadMessages(auth = null) {
+    const activeSession = auth?.session || session;
+    if (!activeSession) throw new Error("Connect your wallet first.");
+    const response = await fetch(`${API}/api/community/${encodeURIComponent(tokenChain)}/${encodeURIComponent(tokenAddress)}/messages?limit=50`, {
+      headers: { Authorization: `Bearer ${activeSession}` }, cache: "no-store"
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Private community access denied");
+    setMessages(Array.isArray(data) ? data : []);
+    setConnected(true);
+  }
+
+  async function connectAndLoad() {
+    setBusy(true); setError("");
+    try {
+      const auth = await signIn();
+      await loadMessages(auth);
+    } catch (e) {
+      setConnected(false);
+      setMessages([]);
+      setError(e.message);
+    } finally { setBusy(false); }
+  }
+
+  async function refresh() {
+    setBusy(true); setError("");
+    try { await loadMessages(); }
+    catch (e) { setError(e.message); setConnected(false); setMessages([]); }
+    finally { setBusy(false); }
+  }
+
+  async function sendMessage() {
+    const text = body.trim();
+    if (!text || !session) return;
+    setBusy(true); setError("");
+    try {
+      await post(`/api/community/${encodeURIComponent(tokenChain)}/${encodeURIComponent(tokenAddress)}/messages`, {
+        body: text, reply_to_id: replyTo?.id || null
+      }, session);
+      setBody("");
+      setReplyTo(null);
+      await loadMessages();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="panel chat-panel" style={{ marginTop: 14 }}>
+    <div className="eyebrow">PRIVATE TOKEN COMMUNITY</div>
+    <h2><MessageCircle size={18} style={{ verticalAlign: "middle" }}/> Token Community Chat</h2>
+    <p className="muted">Each token has its own private room. Only active paid members can read, post and reply. The backend checks membership on every request.</p>
+    {!connected ? <>
+      <label>Wallet network<select value={paymentNetwork} onChange={e=>setPaymentNetwork(e.target.value)}>
+        <option value="ethereum">Ethereum</option><option value="bsc">BNB Smart Chain</option>
+        <option value="polygon">Polygon</option><option value="solana">Solana</option><option value="avalanche">Avalanche C-Chain</option>
+      </select></label>
+      <button className="wallet-btn" type="button" disabled={busy} onClick={connectAndLoad}><Wallet size={14}/> {busy ? "Checking membership…" : "Connect wallet and open private chat"}</button>
+    </> : <>
+      <div className="muted">Connected: {wallet}</div>
+      <div style={{ display: "flex", gap: 8, margin: "10px 0" }}>
+        <button className="outline-btn" type="button" disabled={busy} onClick={refresh}><RefreshCw size={14}/> Refresh messages</button>
+      </div>
+      <div className="chat-messages" style={{ display: "grid", gap: 10, maxHeight: 420, overflowY: "auto", padding: 10 }}>
+        {messages.length === 0 ? <p className="muted">No messages yet. Start the conversation.</p> : messages.map(message => <article key={message.id} className="panel" style={{ background: "#0b111a" }}>
+          <div className="muted" style={{ fontSize: 12 }}>{message.wallet_address} · {new Date(message.created_at).toLocaleString()}</div>
+          {message.reply_to_id && <div className="muted">Reply to message #{message.reply_to_id}</div>}
+          <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.body}</p>
+          <button className="outline-btn" type="button" onClick={() => setReplyTo({ id: message.id, body: message.body })}><Reply size={13}/> Reply</button>
+        </article>)}
+      </div>
+      {replyTo && <div className="notice">Replying to message #{replyTo.id}: {replyTo.body.slice(0,100)} <button type="button" className="outline-btn" onClick={() => setReplyTo(null)}>Cancel</button></div>}
+      <label>Message<textarea rows={3} maxLength={2000} value={body} onChange={e=>setBody(e.target.value)} placeholder="Write a message for this token's members…"/></label>
+      <button className="wallet-btn" type="button" disabled={busy || !body.trim()} onClick={sendMessage}><Send size={14}/> Send message</button>
+    </>}
+    {error && <div className="notice warning" role="alert">{error}</div>}
+    <p className="muted" style={{ marginTop: 10 }}>Membership: 200 USDT / 30 days. Non-members cannot retrieve room messages.</p>
+  </section>;
+}
