@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { COMMERCE_PRODUCTS, atomicAmount } from "../src/commerce.js";
+import { COMMERCE_PRODUCTS, atomicAmount, placementDuration } from "../src/commerce.js";
 import { PAYMENT_CHAINS } from "../src/payment-config.js";
 
 test("CDEX commerce catalog keeps approved prices", () => {
@@ -42,4 +42,13 @@ test("only the five approved payment rails are configured", () => {
       ? "A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"
       : "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E");
   }
+});
+
+test("approved paid placements receive the configured campaign durations", () => {
+  assert.equal(placementDuration("banner_standard_1d"), 1);
+  assert.equal(placementDuration("banner_standard_3d"), 3);
+  assert.equal(placementDuration("banner_premium_15d"), 15);
+  assert.equal(placementDuration("booster_7d"), 7);
+  assert.equal(placementDuration("booster_30d"), 30);
+  assert.equal(placementDuration("premium_info_3"), null);
 });
