@@ -2,8 +2,6 @@
 import {useEffect,useState} from "react";
 import {useParams} from "next/navigation";
 import Shell from "../../../shared/Shell";
-import CommunityMembershipButton from "../../../shared/CommunityMembershipButton";
-import TokenCommunityChat from "../../../shared/TokenCommunityChat";
 import PremiumTokenProfile from "../../../shared/PremiumTokenProfile";
 import TokenBoosterBadge from "../../../shared/TokenBoosterBadge";
 import MarketChart from "../../../shared/MarketChart";
@@ -23,7 +21,7 @@ export default function Coin(){
       .then(setData).catch(e=>setErr(e.message));
   },[chain,address]);
   const copy=async()=>{await navigator.clipboard.writeText(data?.pair_address||address);setCopied(true);setTimeout(()=>setCopied(false),1500);};
-  return <Shell><div className="page-wrap coin-page">
+  return <Shell chatChain={chain} chatAddress={data?.token0_address}><div className="page-wrap coin-page">
     <div className="eyebrow">CDEX / COIN DETAILS</div>
     {err?<div className="notice warning">{err}. Return to <a href="/">All Pairs</a>.</div>:!data?<div className="panel empty">Loading pair details…</div>:<>
       <div className="coin-hero">
@@ -38,12 +36,6 @@ export default function Coin(){
         <div className="stat-card"><span>24H CHANGE</span><strong className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":Number(data.price_change_24h).toFixed(2)+"%"}</strong></div>
       </div>
       <div className="coin-detail-layout">
-        <aside className="coin-chat-column">
-          <div className="coin-column-heading"><span className="eyebrow">TOKEN COMMUNITY</span><span className="private-chip">PRIVATE</span></div>
-          <h2 className="coin-side-title">{data.token0_symbol||"Token"} Chat</h2>
-          <p className="muted">A separate room for this token. Active paid members only.</p>
-          {data.token0_address?<><CommunityMembershipButton tokenChain={chain} tokenAddress={data.token0_address}/><TokenCommunityChat tokenChain={chain} tokenAddress={data.token0_address}/></>:<div className="notice warning">Token contract address is not available. Community membership cannot be opened.</div>}
-        </aside>
         <main className="coin-chart-column">
           <section className="panel coin-chart-panel"><div className="coin-column-heading"><div><span className="eyebrow">MARKET</span><h2 className="coin-side-title">Price chart</h2></div><span className="live-data-chip">PAIR DATA</span></div><MarketChart chain={chain} address={data.pair_address} pairSymbol={(data.token0_symbol||"TOKEN")+"/"+(data.token1_symbol||"—")}/></section>
           <section className="panel transaction-panel">
