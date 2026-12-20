@@ -1,5 +1,6 @@
 "use client";
 import Shell from "../shared/Shell";
+import CommerceOrderButton from "../shared/CommerceOrderButton";
 import {useState} from "react";
 import {ArrowUpRight,ShieldCheck,UploadCloud,Megaphone,Clock3,Image as ImageIcon,Copy,Wallet,CheckCircle2} from "lucide-react";
 
@@ -30,6 +31,7 @@ export default function Advertising(){
  const premiumPrice=({"1":299,"2":499,"3":699})[premiumTier];
  const price=kind==="scrolling"?selectedBanner.price:kind==="premium_banner"?premiumBanner.price:kind==="booster"?selectedBoost.price:premiumPrice;
  const productLabel=kind==="scrolling"?"Scrolling banner":kind==="premium_banner"?"Premium scrolling banner":kind==="booster"?"Token Booster":"Premium Token Information";
+ const productCode=kind==="scrolling"?(bannerPlan==="0"?"banner_standard_1d":"banner_standard_3d"):kind==="premium_banner"?"banner_premium_15d":kind==="booster"?(boostPlan==="24 hours"?"booster_1d":boostPlan==="3 days"?"booster_3d":boostPlan==="7 days"?"booster_7d":"booster_30d"):`premium_info_${premiumTier}`;
  async function copyAddress(){
   try{await navigator.clipboard.writeText(selectedPayment.address);window.alert("Wallet address copied");}
   catch{window.alert("Copy is unavailable. Please select and copy the wallet address.");}
@@ -48,13 +50,17 @@ export default function Advertising(){
   <section className="panel" style={{marginTop:14}}><h2>Premium Token Information packages</h2><p className="muted">A dedicated information space on each token's Coin Details page. Only the token owner or a verified authorized representative may submit or update project details. Approval is separate from payment.</p><div className="boost-grid"><div className="boost-option"><b>299 USDT</b><span>1 token</span></div><div className="boost-option"><b>499 USDT</b><span>2 tokens</span></div><div className="boost-option"><b>699 USDT</b><span>3 tokens</span></div></div></section>
   <section className="panel" style={{marginTop:14}}><h2>Token Booster</h2><p className="muted">Paid featured visibility, visibly labelled BOOSTED. Boosts do not change organic market rankings, prices or trading volume.</p><div className="boost-grid">{boosts.map(x=><button type="button" key={x.name} className={boostPlan===x.name?"boost-option selected":"boost-option"} onClick={()=>{setBoostPlan(x.name);setKind("booster")}}><b>{x.price} USDT</b><span>{x.name}</span></button>)}</div></section>
   <section className="panel form-panel" id="order"><h2>Advertising order form</h2><p className="muted">Enter your project details, choose the service and select one of the five supported USDT payment networks.</p>
-   <form onSubmit={submit}>
+   <form id="cdex-ad-order-form" onSubmit={e=>e.preventDefault()}>
     <div className="form-grid">
      <label>Advertising product<select value={kind} onChange={e=>setKind(e.target.value)}><option value="scrolling">Scrolling banner advertising</option><option value="premium_banner">Premium scrolling banner — 15 days / 599 USDT</option><option value="premium">Premium Token Information</option><option value="booster">Token Booster</option></select></label>
      {kind==="scrolling"?<label>Banner duration<select value={bannerPlan} onChange={e=>setBannerPlan(e.target.value)}><option value="0">24 hours — 99 USDT</option><option value="1">3 days — 199 USDT</option></select></label>:kind==="premium_banner"?<label>Premium banner duration<input value="15 days — 599 USDT" readOnly/></label>:kind==="booster"?<label>Booster duration<select value={boostPlan} onChange={e=>setBoostPlan(e.target.value)}>{boosts.map(x=><option key={x.name} value={x.name}>{x.name} — {x.price} USDT</option>)}</select></label>:<label>Premium information package<select value={premiumTier} onChange={e=>setPremiumTier(e.target.value)}><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
      <label>Project / token name<input required placeholder="Project or token name"/></label>
      <label>Blockchain network<select required defaultValue=""><option value="" disabled>Select token network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>
      <label>Token contract address<input placeholder="Token contract address"/></label>
+     {kind==="premium"&&Number(premiumTier)>=2&&<label>Additional token 2 network<select defaultValue=""><option value="" disabled>Select network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>}
+     {kind==="premium"&&Number(premiumTier)>=2&&<label>Additional token 2 contract address<input placeholder="Second token contract address"/></label>}
+     {kind==="premium"&&Number(premiumTier)>=3&&<label>Additional token 3 network<select defaultValue=""><option value="" disabled>Select network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>}
+     {kind==="premium"&&Number(premiumTier)>=3&&<label>Additional token 3 contract address<input placeholder="Third token contract address"/></label>}
      <label>Contact email<input type="email" required placeholder="you@project.com"/></label>
      <label>Website URL<input type="url" placeholder="https://project.com"/></label>
      <label>Destination URL<input type="url" placeholder="https:// — where the banner should link"/></label>
@@ -74,8 +80,8 @@ export default function Advertising(){
      <p className="payment-warning">Important: send only {selectedPayment.asset} on the selected network. The amount shown is the advertised price, regardless of network. Sending another asset or using another network may result in lost funds.</p>
     </div>
     <div className="order-total"><span>{productLabel} · {selectedPayment.name}</span><strong>{price} USDT</strong></div>
-    <button className="wallet-btn" type="submit" disabled><Wallet size={15}/> Checkout not yet available</button>
-    {submitted&&<div className="notice warning" role="status">Order preview only. This page does not create an invoice or accept payment. Secure product orders, review and payment verification must be completed before checkout can open.</div>}
+    <CommerceOrderButton productCode={productCode} formId="cdex-ad-order-form" label="Connect wallet and submit order"/> 
+    {submitted&&<div className="notice warning" role="status">Order preview only. Payment checkout remains disabled until verification is complete.</div>}
    </form>
   </section>
   <div className="bottom-grid"><div className="panel service-card"><ShieldCheck/><h3>Verification before publication</h3><p>Project ownership or authorized representative checks are required before token information and links are approved.</p></div><div className="panel service-card"><UploadCloud/><h3>Artwork and social links</h3><p>Provide banner artwork, project description, website, destination URL, X, Telegram, Discord and other official links.</p></div></div>
