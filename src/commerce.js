@@ -34,8 +34,8 @@ const clean = (value, max = 500) => String(value ?? "").trim().slice(0, max);
 function adminOnly(req, res, next) {
   const expected = process.env.CDEX_ADMIN_TOKEN;
   if (!expected) return res.status(503).json({ error: "Admin access is not configured" });
-  const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
-  const a = Buffer.from(supplied), b = Buffer.from(expected);
+  const supplied = String(req.headers.authorization || "");
+  const a = Buffer.from(supplied), b = Buffer.from("Bearer " + expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     return res.status(401).json({ error: "Admin authentication required" });
   }
