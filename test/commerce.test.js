@@ -138,6 +138,63 @@ test("Solana payment matcher accepts only exact SPL USDT transfer from the invoi
 });
 
 
+
+test("Solana payment matcher validates transferChecked inside inner instructions", () => {
+  const key = value => ({ toBase58: () => value });
+  const invoice = {
+    wallet_address: "SourceWallet111111111111111111111111111111",
+    amount_atomic: "200000000"
+  };
+  const tx = {
+    transaction: {
+      message: {
+        accountKeys: [
+          key(invoice.wallet_address),
+          key("SourceTokenAccount"),
+          key("CDEXTokenAccount")
+        ],
+        instructions: [],
+      }
+    },
+    meta: {
+      preTokenBalances: [{
+        accountIndex: 1,
+        mint: PAYMENT_CHAINS.solana.mint,
+        owner: invoice.wallet_address
+      }],
+      postTokenBalances: [{
+        accountIndex: 2,
+        mint: PAYMENT_CHAINS.solana.mint,
+        owner: PAYMENT_CHAINS.solana.receiver
+      }],
+      innerInstructions: [{
+        index: 0,
+        instructions: [{
+          programId: key("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"),
+          parsed: {
+            type: "transferChecked",
+            info: {
+              source: "SourceTokenAccount",
+              destination: "CDEXTokenAccount",
+              mint: PAYMENT_CHAINS.solana.mint,
+              authority: invoice.wallet_address,
+              tokenAmount: { amount: "200000000", decimals: 6, uiAmount: 200 }
+            }
+          }
+        }]
+      }]
+    }
+  };
+
+  assert.deepEqual(
+    findSolanaUsdtTransfer(tx, invoice),
+    { eventIndex: 0, amountAtomic: "200000000" }
+  );
+
+  tx.meta.innerInstructions[0].instructions[0].parsed.info.tokenAmount.amount = "199999999";
+  assert.equal(findSolanaUsdtTransfer(tx, invoice), null);
+});
+
 test("EVM payment matcher accepts only an exact Transfer from the invoice wallet", () => {
   const iface = new Interface(["event Transfer(address indexed from,address indexed to,uint256 value)"]);
   const wallet = "0x0000000000000000000000000000000000000001";
