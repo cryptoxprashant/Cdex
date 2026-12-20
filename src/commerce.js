@@ -262,12 +262,13 @@ export function registerCommerceRoutes(app) {
         telegram_url: clean(metadata.telegram_url, 500),
         discord_url: clean(metadata.discord_url, 500),
         other_links: clean(metadata.other_links, 1000),
+        artwork_url: clean(metadata.artwork_url, 1000),
         tokens: Array.isArray(metadata.tokens) ? metadata.tokens.slice(0, 3).map(validateTokenRef) : []
       };
       if (!details.project_name || !details.contact_email || !details.contact_email.includes("@")) {
         return res.status(400).json({ error: "Project name and valid contact email are required" });
       }
-      for (const url of [details.website_url, details.destination_url, details.x_url, details.telegram_url, details.discord_url]) {
+      for (const url of [details.website_url, details.destination_url, details.x_url, details.telegram_url, details.discord_url, details.artwork_url]) {
         if (!isUrl(url)) return res.status(400).json({ error: "Links must use HTTPS URLs" });
       }
       if (product.purpose === "advertising" && !details.ad_text) {
