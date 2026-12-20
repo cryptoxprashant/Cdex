@@ -1,4 +1,3 @@
-
 import pg from "pg";
 
 const { Pool } = pg;
@@ -31,6 +30,9 @@ export async function initializeDatabase() {
       price_usd NUMERIC,
       volume_24h_usd NUMERIC,
       price_change_24h NUMERIC,
+      price_change_5m NUMERIC,
+      price_change_1h NUMERIC,
+      price_change_6h NUMERIC,
       buys_24h BIGINT,
       sells_24h BIGINT,
       fdv_usd NUMERIC,
@@ -38,6 +40,7 @@ export async function initializeDatabase() {
       pair_created_at TIMESTAMPTZ,
       dex_id TEXT,
       pair_url TEXT,
+      market_checked_at TIMESTAMPTZ,
       first_seen TIMESTAMPTZ DEFAULT NOW(),
       last_updated TIMESTAMPTZ DEFAULT NOW(),
       UNIQUE(chain, pair_address)
@@ -46,6 +49,9 @@ export async function initializeDatabase() {
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS price_usd NUMERIC;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS volume_24h_usd NUMERIC;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS price_change_24h NUMERIC;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS price_change_5m NUMERIC;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS price_change_1h NUMERIC;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS price_change_6h NUMERIC;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS buys_24h BIGINT;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS sells_24h BIGINT;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS fdv_usd NUMERIC;
@@ -53,6 +59,12 @@ export async function initializeDatabase() {
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS pair_created_at TIMESTAMPTZ;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS dex_id TEXT;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS pair_url TEXT;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS market_checked_at TIMESTAMPTZ;
+
+    CREATE INDEX IF NOT EXISTS pairs_chain_first_seen_idx
+      ON pairs (chain, first_seen DESC);
+    CREATE INDEX IF NOT EXISTS pairs_chain_liquidity_idx
+      ON pairs (chain, liquidity_usd DESC NULLS LAST);
 
     CREATE TABLE IF NOT EXISTS premium_submissions (
       id BIGSERIAL PRIMARY KEY,
