@@ -24,6 +24,28 @@ const TRANSFER_INTERFACE = new Interface([
   "event Transfer(address indexed from,address indexed to,uint256 value)"
 ]);
 
+export function findEvmUsdtTransfer(logs, invoice, expectedToken, expectedReceiver) {
+  const token = getAddress(expectedToken);
+  const receiver = getAddress(expectedReceiver);
+  const expectedAmount = BigInt(invoice.amount_atomic);
+  for (let index = 0; index < logs.length; index++) {
+    const log = logs[index];
+    try {
+      if (getAddress(log.address) !== token) continue;
+      const parsed = TRANSFER_INTERFACE.parseLog(log);
+      if (
+        parsed &&
+        getAddress(parsed.args.from) === getAddress(invoice.wallet_address) &&
+        getAddress(parsed.args.to) === receiver &&
+        parsed.args.value === expectedAmount
+      ) {
+        return { eventIndex: index, amountAtomic: parsed.args.value.toString() };
+      }
+    } catch {}
+  }
+  return null;
+}
+
 
 
 const hashToken = value =>
@@ -105,28 +127,9 @@ async function verifyEvmPayment(chain, txHash, invoice) {
     throw new Error("Transaction sender does not match the verified wallet");
   }
 
-  const expectedAmount = BigInt(invoice.amount_atomic);
-  const expectedReceiver = getAddress(config.receiver);
-  const expectedToken = getAddress(config.token);
-  const matches = [];
-
-  for (let index = 0; index < receipt.logs.length; index++) {
-    const log = receipt.logs[index];
-    if (getAddress(log.address) !== expectedToken) continue;
-    try {
-      const parsed = TRANSFER_INTERFACE.parseLog(log);
-      if (
-        parsed &&
-        getAddress(parsed.args.from) === getAddress(invoice.wallet_address) &&
-        getAddress(parsed.args.to) === expectedReceiver &&
-        parsed.args.value === expectedAmount
-      ) {
-        matches.push({ eventIndex: index, amountAtomic: parsed.args.value.toString() });
-      }
-    } catch {}
-  }
-  if (!matches.length) throw new Error("No exact USDT transfer to the CDEX receiving wallet was found");
-  return matches[0];
+  const match = findEvmUsdtTransfer(receipt.logs, invoice, config.token, config.receiver);
+  if (!match) throw new Error("No exact USDT transfer to the CDEX receiving wallet was found");
+  return match;
 }
 
 export function findSolanaUsdtTransfer(tx, invoice) {
