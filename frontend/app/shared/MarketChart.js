@@ -1,153 +1,40 @@
 "use client";
-
-import { useEffect, useMemo, useState } from "react";
-
-const TIMEFRAMES = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"];
-
-function priceLabel(value) {
-  if (!Number.isFinite(value)) return "—";
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: value < 0.01 ? 10 : 4
-  }).format(value);
-}
-
-function compactVolume(value) {
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(value || 0);
-}
-
-export default function MarketChart({ chain, address, pairSymbol }) {
-  const [timeframe, setTimeframe] = useState("1h");
-  const [candles, setCandles] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!chain || !address) return undefined;
-    const controller = new AbortController();
-    let active = true;
-
-    async function load() {
-      setLoading(true);
-      setError("");
-      try {
-        const url = `/api/market-chart?chain=${encodeURIComponent(chain)}&address=${encodeURIComponent(address)}&timeframe=${encodeURIComponent(timeframe)}`;
-        const response = await fetch(url, { cache: "no-store", signal: controller.signal });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || "Unable to load chart data.");
-        if (active) setCandles(Array.isArray(payload.candles) ? payload.candles : []);
-      } catch (e) {
-        if (e.name !== "AbortError" && active) {
-          setCandles([]);
-          setError(e.message || "Unable to load chart data.");
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    load();
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [chain, address, timeframe]);
-
-  const chart = useMemo(() => {
-    const rows = candles.filter(row => Array.isArray(row) && row.length >= 6).slice(-160);
-    if (!rows.length) return null;
-
-    const highs = rows.map(row => Number(row[2]));
-    const lows = rows.map(row => Number(row[3]));
-    const volumes = rows.map(row => Number(row[5]) || 0);
-    const min = Math.min(...lows);
-    const max = Math.max(...highs);
-    const range = max - min || Math.max(Math.abs(max) * 0.001, 0.00000001);
-    const volumeMax = Math.max(...volumes, 1);
-    const left = 24, plotTop = 18, plotWidth = 850, plotHeight = 205;
-    const volumeTop = 250, volumeHeight = 48;
-    const slot = plotWidth / rows.length;
-    const bodyWidth = Math.max(2, Math.min(9, slot * 0.62));
-    const y = value => plotTop + ((max - Number(value)) / range) * plotHeight;
-
-    return {
-      rows, min, max, volumeMax, left, plotTop, plotWidth, plotHeight,
-      volumeTop, volumeHeight, slot, bodyWidth, y
-    };
-  }, [candles]);
-
-  const latest = candles[candles.length - 1];
-  const first = candles[0];
-  const change = latest && first ? ((Number(latest[4]) - Number(first[1])) / (Number(first[1]) || 1)) * 100 : null;
-
-  return (
-    <div className="market-chart">
-      <div className="chart-toolbar">
-        <div>
-          <div className="chart-pair-label">{pairSymbol || "Pool OHLCV"}</div>
-          <div className="chart-price">{latest ? priceLabel(Number(latest[4])) : "—"}</div>
-          {change !== null && <div className={change >= 0 ? "chart-change positive" : "chart-change negative"}>{change >= 0 ? "+" : ""}{change.toFixed(2)}% over visible range</div>}
-        </div>
-        <div className="chart-timeframes" role="group" aria-label="Chart timeframe">
-          {TIMEFRAMES.map(value => (
-            <button
-              key={value}
-              type="button"
-              className={timeframe === value ? "selected" : ""}
-              aria-pressed={timeframe === value}
-              onClick={() => setTimeframe(value)}
-            >
-              {value}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {loading && <div className="chart-state">Loading {timeframe} market candles…</div>}
-      {!loading && error && <div className="chart-state chart-error">{error}</div>}
-      {!loading && !error && !chart && <div className="chart-state">No OHLCV data is available for this pool and interval yet.</div>}
-
-      {chart && (
-        <div className="chart-canvas">
-          <svg viewBox="0 0 1000 330" role="img" aria-label={`${pairSymbol || "Pool"} ${timeframe} candlestick chart`}>
-            {[0, 1, 2, 3, 4].map(step => {
-              const yPos = chart.plotTop + (chart.plotHeight / 4) * step;
-              const value = chart.max - (chart.max - chart.min) * (step / 4);
-              return (
-                <g key={step}>
-                  <line x1={chart.left} x2="890" y1={yPos} y2={yPos} stroke="currentColor" opacity="0.12" strokeDasharray="3 5" />
-                  <text x="900" y={yPos + 4} fill="currentColor" opacity="0.65" fontSize="11">{priceLabel(value)}</text>
-                </g>
-              );
-            })}
-            <line x1={chart.left} x2="890" y1="240" y2="240" stroke="currentColor" opacity="0.2" />
-            {chart.rows.map((row, index) => {
-              const x = chart.left + index * chart.slot + chart.slot / 2;
-              const open = Number(row[1]), high = Number(row[2]), low = Number(row[3]), close = Number(row[4]);
-              const up = close >= open;
-              const color = up ? "#16c784" : "#ea3943";
-              const top = Math.min(chart.y(open), chart.y(close));
-              const height = Math.max(1.5, Math.abs(chart.y(open) - chart.y(close)));
-              const volumeHeight = (Number(row[5]) || 0) / chart.volumeMax * chart.volumeHeight;
-              return (
-                <g key={row[0]}>
-                  <line x1={x} x2={x} y1={chart.y(high)} y2={chart.y(low)} stroke={color} strokeWidth="1.2" />
-                  <rect x={x - chart.bodyWidth / 2} y={top} width={chart.bodyWidth} height={height} fill={color} rx="0.7" />
-                  <rect x={x - chart.bodyWidth / 2} y={chart.volumeTop + chart.volumeHeight - volumeHeight} width={chart.bodyWidth} height={Math.max(1, volumeHeight)} fill={color} opacity="0.45" />
-                </g>
-              );
-            })}
-            <text x={chart.left} y="322" fill="currentColor" opacity="0.6" fontSize="11">{new Date(chart.rows[0][0] * 1000).toLocaleString()}</text>
-            <text x="890" y="322" textAnchor="end" fill="currentColor" opacity="0.6" fontSize="11">{new Date(chart.rows[chart.rows.length - 1][0] * 1000).toLocaleString()}</text>
-          </svg>
-        </div>
-      )}
-      <div className="chart-footer">
-        <span>{candles.length ? `${candles.length} candles` : "OHLCV data"}</span>
-        <span>{latest ? `Volume: ${compactVolume(Number(latest[5]))}` : "Volume unavailable"}</span>
-        <span>GeckoTerminal · CoinGecko Demo history: up to 6 months</span>
-      </div>
-    </div>
-  );
+import {useEffect,useMemo,useState} from "react";
+const TIMEFRAMES=["1m","5m","15m","1h","4h","1d","1w","1M"];
+const TOOLS=["EMA 20","EMA 50","SMA 20","VWAP","Bollinger","RSI","MACD","Fibonacci","Elliott Wave"];
+function priceLabel(v){if(!Number.isFinite(v))return "—";return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:v<.01?10:4}).format(v)}
+function compactVolume(v){return new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2}).format(v||0)}
+function average(values,n){return values.map((_,i)=>i<n-1?null:values.slice(i-n+1,i+1).reduce((a,b)=>a+b,0)/n)}
+function ema(values,n){const k=2/(n+1);let prev=null;return values.map(v=>{prev=prev===null?v:v*k+prev*(1-k);return prev})}
+function pathFor(values,xAt,yAt){let d="";values.forEach((v,i)=>{if(v==null||!Number.isFinite(v))return;d+=(d?"L":"M")+xAt(i)+","+yAt(v)});return d}
+export default function MarketChart({chain,address,pairSymbol}){
+ const [timeframe,setTimeframe]=useState("1h"),[candles,setCandles]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState("");
+ const [active,setActive]=useState(["EMA 20","EMA 50"]),[showToolMenu,setShowToolMenu]=useState(false);
+ useEffect(()=>{if(!chain||!address)return;const controller=new AbortController();let alive=true;async function load(){setLoading(true);setError("");try{const r=await fetch(`/api/market-chart?chain=${encodeURIComponent(chain)}&address=${encodeURIComponent(address)}&timeframe=${encodeURIComponent(timeframe)}`,{cache:"no-store",signal:controller.signal});const p=await r.json().catch(()=>({}));if(!r.ok)throw Error(p.error||"Unable to load chart data.");if(alive)setCandles(Array.isArray(p.candles)?p.candles:[])}catch(e){if(e.name!=="AbortError"&&alive){setCandles([]);setError(e.message||"Unable to load chart data.")}}finally{if(alive)setLoading(false)}}load();return()=>{alive=false;controller.abort()}},[chain,address,timeframe]);
+ const chart=useMemo(()=>{const rows=candles.filter(r=>Array.isArray(r)&&r.length>=6).slice(-160);if(!rows.length)return null;const close=rows.map(r=>Number(r[4])),highs=rows.map(r=>Number(r[2])),lows=rows.map(r=>Number(r[3])),vol=rows.map(r=>Number(r[5])||0);const min=Math.min(...lows),max=Math.max(...highs),range=max-min||Math.max(Math.abs(max)*.001,1e-8),volumeMax=Math.max(...vol,1),left=24,top=18,width=850,height=205,slot=width/rows.length,bodyWidth=Math.max(2,Math.min(9,slot*.62)),y=v=>top+(max-Number(v))/range*height,x=i=>left+i*slot+slot/2;
+ const sma=average(close,20),e20=ema(close,20),e50=ema(close,50);let pv=0,vv=0;const vwap=rows.map((r)=>{const typical=(Number(r[2])+Number(r[3])+Number(r[4]))/3;pv+=typical*(Number(r[5])||0);vv+=Number(r[5])||0;return vv?pv/vv:typical});const mid=average(close,20),sd=close.map((_,i)=>i<19?null:Math.sqrt(close.slice(i-19,i+1).reduce((s,v)=>s+(v-mid[i])**2,0)/20)),upper=mid.map((v,i)=>v==null?null:v+2*sd[i]),lower=mid.map((v,i)=>v==null?null:v-2*sd[i]);
+ const swingHigh=Math.max(...highs),swingLow=Math.min(...lows),diff=swingHigh-swingLow,fib=[0,.236,.382,.5,.618,.786,1].map(level=>({level,value:swingHigh-diff*level}));
+ const pivots=[];for(let i=2;i<rows.length-2;i++){if(highs[i]>highs[i-1]&&highs[i]>highs[i-2]&&highs[i]>highs[i+1]&&highs[i]>highs[i+2])pivots.push({i,v:highs[i]});else if(lows[i]<lows[i-1]&&lows[i]<lows[i-2]&&lows[i]<lows[i+1]&&lows[i]<lows[i+2])pivots.push({i,v:lows[i]})}
+ const wave=pivots.slice(-9);const rsi=close.map((_,i)=>{if(i<14)return null;let gain=0,loss=0;for(let j=i-13;j<=i;j++){const d=close[j]-close[j-1];if(d>0)gain+=d;else loss-=d}return loss===0?100:100-100/(1+gain/loss)});const fast=ema(close,12),slow=ema(close,26),macd=fast.map((v,i)=>v-slow[i]),signal=ema(macd,9),hist=macd.map((v,i)=>v-signal[i]);
+ return {rows,close,highs,lows,vol,min,max,volumeMax,left,top,width,height,slot,bodyWidth,y,x,sma,e20,e50,vwap,upper,lower,fib,wave,rsi,macd,signal,hist};
+ },[candles]);
+ const toggle=name=>setActive(a=>a.includes(name)?a.filter(v=>v!==name):[...a,name]);
+ const latest=candles[candles.length-1],first=candles[0],change=latest&&first?((Number(latest[4])-Number(first[1]))/(Number(first[1])||1))*100:null;
+ const indicators=chart?["EMA 20","EMA 50","SMA 20","VWAP","Bollinger"].filter(k=>active.includes(k)):[],rsiOn=active.includes("RSI"),macdOn=active.includes("MACD");
+ return <div className="market-chart">
+ <div className="chart-toolbar"><div><div className="chart-pair-label">{pairSymbol||"Pool OHLCV"}</div><div className="chart-price">{latest?priceLabel(Number(latest[4])):"—"}</div>{change!==null&&<div className={change>=0?"chart-change positive":"chart-change negative"}>{change>=0?"+":""}{change.toFixed(2)}% over visible range</div>}</div><div className="chart-timeframes" role="group" aria-label="Chart timeframe">{TIMEFRAMES.map(v=><button key={v} type="button" className={timeframe===v?"selected":""} aria-pressed={timeframe===v} onClick={()=>setTimeframe(v)}>{v}</button>)}</div></div>
+ <div className="chart-tools-row"><button type="button" className="chart-tool-menu" onClick={()=>setShowToolMenu(v=>!v)}>Indicators & drawing tools ▾</button><div className="chart-active-tools">{active.map(v=><button key={v} onClick={()=>toggle(v)} title="Remove indicator">{v} ×</button>)}</div></div>
+ {showToolMenu&&<div className="chart-tool-picker">{TOOLS.map(v=><button type="button" key={v} className={active.includes(v)?"selected":""} onClick={()=>toggle(v)}>{active.includes(v)?"✓ ":"＋ "}{v}</button>)}</div>}
+ {loading&&<div className="chart-state">Loading {timeframe} market candles…</div>}{!loading&&error&&<div className="chart-state chart-error">{error}</div>}{!loading&&!error&&!chart&&<div className="chart-state">No OHLCV data is available for this pool and interval yet.</div>}
+ {chart&&<div className="chart-canvas"><svg viewBox="0 0 1000 350" role="img" aria-label={`${pairSymbol||"Pool"} ${timeframe} candlestick chart with selected indicators`}>
+ {[0,1,2,3,4].map(s=>{const yp=chart.top+chart.height/4*s,val=chart.max-(chart.max-chart.min)*s/4;return <g key={s}><line x1={chart.left} x2="890" y1={yp} y2={yp} stroke="currentColor" opacity=".12" strokeDasharray="3 5"/><text x="900" y={yp+4} fill="currentColor" opacity=".65" fontSize="11">{priceLabel(val)}</text></g>})}
+ {chart.rows.map((r,i)=>{const x=chart.x(i),o=Number(r[1]),h=Number(r[2]),l=Number(r[3]),c=Number(r[4]),up=c>=o,color=up?"#16c784":"#ea3943",vh=chart.vol[i]/chart.volumeMax*48;return <g key={r[0]}><line x1={x} x2={x} y1={chart.y(h)} y2={chart.y(l)} stroke={color} strokeWidth="1.2"/><rect x={x-chart.bodyWidth/2} y={Math.min(chart.y(o),chart.y(c))} width={chart.bodyWidth} height={Math.max(1.5,Math.abs(chart.y(o)-chart.y(c)))} fill={color} rx=".7"/><rect x={x-chart.bodyWidth/2} y={298-vh} width={chart.bodyWidth} height={Math.max(1,vh)} fill={color} opacity=".4"/></g>})}
+ {indicators.includes("EMA 20")&&<path d={pathFor(chart.e20,chart.x,chart.y)} fill="none" stroke="#f2c14e" strokeWidth="1.7"/>}{indicators.includes("EMA 50")&&<path d={pathFor(chart.e50,chart.x,chart.y)} fill="none" stroke="#b18cff" strokeWidth="1.7"/>}{indicators.includes("SMA 20")&&<path d={pathFor(chart.sma,chart.x,chart.y)} fill="none" stroke="#55b8ff" strokeWidth="1.6"/>}{indicators.includes("VWAP")&&<path d={pathFor(chart.vwap,chart.x,chart.y)} fill="none" stroke="#f08bd2" strokeWidth="1.6"/>}
+ {indicators.includes("Bollinger")&&<><path d={pathFor(chart.upper,chart.x,chart.y)} fill="none" stroke="#8c9bad" strokeDasharray="4 3"/><path d={pathFor(chart.lower,chart.x,chart.y)} fill="none" stroke="#8c9bad" strokeDasharray="4 3"/></>}
+ {active.includes("Fibonacci")&&chart.fib.map(f=><g key={f.level}><line x1={chart.left} x2="890" y1={chart.y(f.value)} y2={chart.y(f.value)} stroke="#d5a85e" strokeDasharray="5 4" opacity=".8"/><text x="895" y={chart.y(f.value)-3} fontSize="9" fill="#d5a85e">{(f.level*100).toFixed(1)}%</text></g>)}
+ {active.includes("Elliott Wave")&&chart.wave.map((p,i)=><g key={p.i}><circle cx={chart.x(p.i)} cy={chart.y(p.v)} r="3" fill="#f4d35e"/><text x={chart.x(p.i)} y={chart.y(p.v)+(i%2?15:-9)} textAnchor="middle" fontSize="11" fontWeight="bold" fill="#f4d35e">{["0","1","2","3","4","5","A","B","C"][i]}</text></g>)}
+ <line x1={chart.left} x2="890" y1="240" y2="240" stroke="currentColor" opacity=".2"/><text x={chart.left} y="340" fill="currentColor" opacity=".6" fontSize="11">{new Date(chart.rows[0][0]*1000).toLocaleString()}</text><text x="890" y="340" textAnchor="end" fill="currentColor" opacity=".6" fontSize="11">{new Date(chart.rows[chart.rows.length-1][0]*1000).toLocaleString()}</text></svg></div>}
+ {chart&&(rsiOn||macdOn)&&<div className="chart-indicator-panels">{rsiOn&&<div><b>RSI (14)</b><svg viewBox="0 0 900 90"><line x1="0" x2="900" y1="27" y2="27" stroke="#9b879c" strokeDasharray="4 4"/><line x1="0" x2="900" y1="63" y2="63" stroke="#9b879c" strokeDasharray="4 4"/><path d={pathFor(chart.rsi,i=>i*900/(chart.rsi.length-1),v=>82-v*.72)} fill="none" stroke="#b18cff" strokeWidth="1.6"/></svg></div>}{macdOn&&<div><b>MACD (12, 26, 9)</b><svg viewBox="0 0 900 90"><path d={pathFor(chart.macd,i=>i*900/(chart.macd.length-1),v=>45-v*100)} fill="none" stroke="#55b8ff" strokeWidth="1.5"/><path d={pathFor(chart.signal,i=>i*900/(chart.signal.length-1),v=>45-v*100)} fill="none" stroke="#f2c14e" strokeWidth="1.5"/></svg></div>}</div>}
+ <div className="chart-legend">{active.filter(v=>TOOLS.includes(v)).map(v=><span key={v}>{v}</span>)}</div><div className="chart-footer"><span>{candles.length?candles.length+" candles":"OHLCV data"}</span><span>{latest?`Volume: ${compactVolume(Number(latest[5]))}`:"Volume unavailable"}</span><span>OHLCV source · market provider</span></div>
+ </div>;
 }
