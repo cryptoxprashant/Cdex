@@ -99,7 +99,7 @@ function collectFormDetails(form) {
     project_name: pick("project / token name"),
     token_name: pick("project / token name"),
     contact_email: pick("contact email"),
-    token_chain: pick("blockchain network").toLowerCase().replaceAll(" ", "_"),
+    token_chain: chainCodes[pick("blockchain network").toLowerCase()] || pick("blockchain network").toLowerCase().replaceAll(" ", "_"),
     token_address: pick("token contract address"),
     website_url: pick("website url"),
     destination_url: pick("destination url"),
@@ -112,8 +112,8 @@ function collectFormDetails(form) {
   };
 }
 
-export default function CommerceOrderButton({ productCode, formId = "cdex-ad-order-form", label = "Create order" }) {
-  const [chain, setChain] = useState("ethereum");
+export default function CommerceOrderButton({ productCode, formId = "cdex-ad-order-form", label = "Create order", paymentNetwork = "ethereum" }) {
+  const chain = paymentNetwork;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
@@ -137,15 +137,7 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
 
   return <div className="panel" style={{ marginTop: 14 }}>
     <div className="eyebrow">SECURE ORDER SUBMISSION</div>
-    <label>Payment wallet network
-      <select value={chain} onChange={e => setChain(e.target.value)}>
-        <option value="ethereum">Ethereum · USDT</option>
-        <option value="bsc">BNB Smart Chain · BSC-USD</option>
-        <option value="polygon">Polygon · USDT0</option>
-        <option value="solana">Solana · USDT SPL</option>
-        <option value="avalanche">Avalanche C-Chain · USDT</option>
-      </select>
-    </label>
+    <p className="muted">Selected wallet network: <b>{chain}</b></p>
     <button type="button" className="wallet-btn" disabled={busy || !productCode} onClick={createOrder}>
       <Wallet size={15}/> {busy ? "Connecting wallet…" : label}
     </button>
