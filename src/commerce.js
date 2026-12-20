@@ -3,7 +3,8 @@ import { JsonRpcProvider, Interface, getAddress } from "ethers";
 import { Connection } from "@solana/web3.js";
 import bs58 from "bs58";
 import { pool } from "./db.js";
-import { PAYMENT_CHAINS, requireWalletSession } from "./payments.js";
+import { requireWalletSession } from "./payments.js";
+import { PAYMENT_CHAINS } from "./payment-config.js";
 import rateLimit from "express-rate-limit";
 
 const orderLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
@@ -24,7 +25,6 @@ export const COMMERCE_PRODUCTS = Object.freeze({
   premium_info_3: { amount: 699, purpose: "premium_information", label: "Premium Token Information · 3 tokens" }
 });
 
-const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const isUrl = value => {
   if (!value) return true;
   try { return new URL(value).protocol === "https:"; } catch { return false; }
@@ -221,7 +221,7 @@ export function registerCommerceRoutes(app) {
     }
     try {
       const orderResult = await pool.query(
-        "SELECT * FROM commerce_orders WHERE id=$1 AND wallet_address=$2 AND wallet_chain=$3 FOR UPDATE",
+        "SELECT * FROM commerce_orders WHERE id=$1 AND wallet_address=$2 AND wallet_chain=$3",
         [req.params.id, req.walletSession.wallet_address, req.walletSession.chain]
       );
       if (!orderResult.rows.length) return res.status(404).json({ error: "Order not found" });
@@ -236,8 +236,7 @@ export function registerCommerceRoutes(app) {
       if (existing.rows.length) return res.json({ invoice: existing.rows[0] });
       const id = crypto.randomUUID();
       const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
-      const decimals = cfg.decimals;
-      const atomic = atomicAmount(order.amount_usd, decimals);
+      const atomic = atomicAmount(order.amount_usd, cfg.decimals);
       const token = cfg.token || cfg.mint;
       await pool.query(
         `INSERT INTO payment_invoices
