@@ -1,0 +1,351 @@
+import crypto from "node:crypto";
+import { JsonRpcProvider, Interface, getAddress } from "ethers";
+import { Connection } from "@solana/web3.js";
+import bs58 from "bs58";
+import { pool } from "./db.js";
+import { PAYMENT_CHAINS, requireWalletSession } from "./payments.js";
+import rateLimit from "express-rate-limit";
+
+const orderLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
+const verifyLimiter = rateLimit({ windowMs: 60 * 1000, limit: 6, standardHeaders: true, legacyHeaders: false });
+const TRANSFER = new Interface(["event Transfer(address indexed from,address indexed to,uint256 value)"]);
+const EVM = new Set(["ethereum", "bsc", "polygon", "avalanche"]);
+
+export const COMMERCE_PRODUCTS = Object.freeze({
+  banner_standard_1d: { amount: 99, purpose: "advertising", label: "Scrolling banner · 24 hours" },
+  banner_standard_3d: { amount: 199, purpose: "advertising", label: "Scrolling banner · 3 days" },
+  banner_premium_15d: { amount: 599, purpose: "advertising", label: "Premium scrolling banner · 15 days" },
+  booster_1d: { amount: 20, purpose: "token_booster", label: "Token Booster · 24 hours" },
+  booster_3d: { amount: 50, purpose: "token_booster", label: "Token Booster · 3 days" },
+  booster_7d: { amount: 100, purpose: "token_booster", label: "Token Booster · 7 days" },
+  booster_30d: { amount: 250, purpose: "token_booster", label: "Token Booster · 30 days" },
+  premium_info_1: { amount: 299, purpose: "premium_information", label: "Premium Token Information · 1 token" },
+  premium_info_2: { amount: 499, purpose: "premium_information", label: "Premium Token Information · 2 tokens" },
+  premium_info_3: { amount: 699, purpose: "premium_information", label: "Premium Token Information · 3 tokens" }
+});
+
+const hash = value => crypto.createHash("sha256").update(value).digest("hex");
+const isUrl = value => {
+  if (!value) return true;
+  try { return new URL(value).protocol === "https:"; } catch { return false; }
+};
+const clean = (value, max = 500) => String(value ?? "").trim().slice(0, max);
+
+function adminOnly(req, res, next) {
+  const expected = process.env.CDEX_ADMIN_TOKEN;
+  if (!expected) return res.status(503).json({ error: "Admin access is not configured" });
+  const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  const a = Buffer.from(supplied), b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(401).json({ error: "Admin authentication required" });
+  }
+  req.adminActor = "configured-admin";
+  next();
+}
+
+function atomicAmount(amount, decimals) {
+  const [whole, fraction = ""] = String(amount).split(".");
+  if (fraction.length > decimals) throw new Error("Unsupported payment precision");
+  return (BigInt(whole) * (10n ** BigInt(decimals)) +
+    BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0")).toString();
+}
+
+async function verifyEvm(chain, txHash, invoice) {
+  const cfg = PAYMENT_CHAINS[chain];
+  const rpc = cfg?.rpc();
+  if (!rpc) throw new Error(`${chain} RPC endpoint is not configured`);
+  const provider = new JsonRpcProvider(rpc);
+  const network = await provider.getNetwork();
+  if (Number(network.chainId) !== cfg.chainId) throw new Error("RPC network mismatch");
+  const receipt = await provider.getTransactionReceipt(txHash);
+  if (!receipt || receipt.status !== 1) throw new Error("Transaction is not confirmed successfully");
+  const confirmations = (await provider.getBlockNumber()) - receipt.blockNumber + 1;
+  if (confirmations < cfg.confirmations) throw new Error(`Waiting for confirmations (${confirmations}/${cfg.confirmations})`);
+  const tx = await provider.getTransaction(txHash);
+  const block = await provider.getBlock(receipt.blockNumber);
+  if (!block || block.timestamp * 1000 < new Date(invoice.created_at).getTime() ||
+      block.timestamp * 1000 > new Date(invoice.expires_at).getTime()) {
+    throw new Error("Transaction is outside this invoice validity window");
+  }
+  if (!tx || getAddress(tx.from) !== getAddress(invoice.wallet_address)) {
+    throw new Error("Transaction sender does not match the signed-in wallet");
+  }
+  const token = getAddress(invoice.token_contract);
+  const receiver = getAddress(invoice.receiver_address);
+  for (let i = 0; i < receipt.logs.length; i++) {
+    const log = receipt.logs[i];
+    if (getAddress(log.address) !== token) continue;
+    try {
+      const parsed = TRANSFER.parseLog(log);
+      if (parsed && getAddress(parsed.args.from) === getAddress(invoice.wallet_address) &&
+          getAddress(parsed.args.to) === receiver && parsed.args.value === BigInt(invoice.amount_atomic)) {
+        return { eventIndex: i, amountAtomic: parsed.args.value.toString() };
+      }
+    } catch {}
+  }
+  throw new Error("No exact stablecoin transfer to the CDEX wallet was found");
+}
+
+async function verifySolana(txHash, invoice) {
+  const cfg = PAYMENT_CHAINS.solana;
+  const connection = new Connection(cfg.rpc(), "finalized");
+  const tx = await connection.getParsedTransaction(txHash, { commitment: "finalized", maxSupportedTransactionVersion: 0 });
+  if (!tx || !tx.meta || tx.meta.err) throw new Error("Solana transaction is not finalized successfully");
+  if (!tx.blockTime || tx.blockTime * 1000 < new Date(invoice.created_at).getTime() ||
+      tx.blockTime * 1000 > new Date(invoice.expires_at).getTime()) {
+    throw new Error("Transaction is outside this invoice validity window");
+  }
+  const keys = tx.transaction.message.accountKeys.map(item => item.pubkey ? item.pubkey.toBase58() : item.toBase58());
+  const pre = tx.meta.preTokenBalances || [], post = tx.meta.postTokenBalances || [];
+  const instructions = [
+    ...tx.transaction.message.instructions,
+    ...(tx.meta.innerInstructions || []).flatMap(group => group.instructions || [])
+  ];
+  for (let i = 0; i < instructions.length; i++) {
+    const parsed = instructions[i].parsed;
+    if (!parsed || !["transfer", "transferChecked"].includes(parsed.type)) continue;
+    const info = parsed.info || {};
+    const destinationIndex = keys.indexOf(info.destination);
+    const sourceIndex = keys.indexOf(info.source);
+    const mint = info.mint || post.find(item => item.accountIndex === destinationIndex)?.mint;
+    const sourceOwner = pre.find(item => item.accountIndex === sourceIndex)?.owner;
+    const destinationOwner = post.find(item => item.accountIndex === destinationIndex)?.owner;
+    const raw = info.amount ?? info.tokenAmount?.amount;
+    if (mint === invoice.token_contract && sourceOwner === invoice.wallet_address &&
+        destinationOwner === invoice.receiver_address && raw !== undefined &&
+        BigInt(raw) === BigInt(invoice.amount_atomic)) {
+      return { eventIndex: i, amountAtomic: String(raw) };
+    }
+  }
+  throw new Error("No exact finalized USDT SPL transfer from this wallet to CDEX was found");
+}
+
+async function verifyTransfer(invoice, txHash) {
+  if (EVM.has(invoice.chain)) {
+    if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("Invalid transaction hash");
+    return verifyEvm(invoice.chain, txHash, invoice);
+  }
+  if (invoice.chain === "solana") {
+    try { if (bs58.decode(txHash).length !== 64) throw new Error("bad signature"); }
+    catch { throw new Error("Invalid Solana transaction signature"); }
+    return verifySolana(txHash, invoice);
+  }
+  throw new Error("Unsupported payment network");
+}
+
+function validateTokenRef(item) {
+  const chain = clean(item?.chain, 40).toLowerCase();
+  const address = clean(item?.address, 128);
+  if (!/^[a-z0-9_-]{2,40}$/.test(chain) || !address) throw new Error("Each token needs a network and contract address");
+  return { chain, address };
+}
+
+export function registerCommerceRoutes(app) {
+  app.post("/api/commerce/orders", orderLimiter, requireWalletSession, async (req, res) => {
+    try {
+      const productCode = clean(req.body?.product_code, 50);
+      const product = COMMERCE_PRODUCTS[productCode];
+      if (!product) return res.status(400).json({ error: "Unknown product or package" });
+      const metadata = req.body?.details && typeof req.body.details === "object" ? req.body.details : {};
+      const details = {
+        project_name: clean(metadata.project_name, 120),
+        contact_email: clean(metadata.contact_email, 254),
+        token_name: clean(metadata.token_name, 120),
+        token_chain: clean(metadata.token_chain, 40).toLowerCase(),
+        token_address: clean(metadata.token_address, 128),
+        ad_text: clean(metadata.ad_text, 500),
+        project_description: clean(metadata.project_description, 2000),
+        website_url: clean(metadata.website_url, 500),
+        destination_url: clean(metadata.destination_url, 500),
+        x_url: clean(metadata.x_url, 500),
+        telegram_url: clean(metadata.telegram_url, 500),
+        discord_url: clean(metadata.discord_url, 500),
+        other_links: clean(metadata.other_links, 1000),
+        tokens: Array.isArray(metadata.tokens) ? metadata.tokens.slice(0, 3).map(validateTokenRef) : []
+      };
+      if (!details.project_name || !details.contact_email || !details.contact_email.includes("@")) {
+        return res.status(400).json({ error: "Project name and valid contact email are required" });
+      }
+      for (const url of [details.website_url, details.destination_url, details.x_url, details.telegram_url, details.discord_url]) {
+        if (!isUrl(url)) return res.status(400).json({ error: "Links must use HTTPS URLs" });
+      }
+      if (product.purpose === "advertising" && !details.ad_text) {
+        return res.status(400).json({ error: "Advertising message is required" });
+      }
+      if (product.purpose === "token_booster" || product.purpose === "premium_information") {
+        const refs = product.purpose === "token_booster"
+          ? [validateTokenRef({ chain: details.token_chain, address: details.token_address })]
+          : details.tokens;
+        const expectedCount = product.purpose === "token_booster" ? 1 : Number(productCode.slice(-1));
+        if (refs.length !== expectedCount) return res.status(400).json({ error: `This package requires exactly ${expectedCount} token(s)` });
+        for (const ref of refs) {
+          const approved = await pool.query(
+            "SELECT 1 FROM approved_tokens WHERE chain=$1 AND lower(token_address)=lower($2) AND status='approved'",
+            [ref.chain, ref.address]
+          );
+          if (!approved.rows.length) return res.status(403).json({ error: `Token ${ref.chain}:${ref.address} must be approved before purchase` });
+        }
+        details.tokens = refs;
+      }
+      const id = crypto.randomUUID();
+      const result = await pool.query(
+        `INSERT INTO commerce_orders
+         (id, wallet_address, wallet_chain, product_code, product_label, amount_usd, payment_status, review_status, details)
+         VALUES ($1,$2,$3,$4,$5,$6,'unpaid','pending',$7::jsonb)
+         RETURNING id, product_code, product_label, amount_usd, payment_status, review_status, created_at`,
+        [id, req.walletSession.wallet_address, req.walletSession.chain, productCode, product.label, product.amount, JSON.stringify(details)]
+      );
+      res.status(201).json({ order: result.rows[0], payment_enabled: process.env.CDEX_PAYMENTS_ENABLED === "true" });
+    } catch (error) {
+      res.status(400).json({ error: error.message || "Unable to create order" });
+    }
+  });
+
+  app.get("/api/commerce/orders/:id", requireWalletSession, async (req, res) => {
+    try {
+      const result = await pool.query(
+        `SELECT id, product_code, product_label, amount_usd, payment_status, review_status, created_at
+         FROM commerce_orders WHERE id=$1 AND wallet_address=$2 AND wallet_chain=$3`,
+        [req.params.id, req.walletSession.wallet_address, req.walletSession.chain]
+      );
+      if (!result.rows.length) return res.status(404).json({ error: "Order not found" });
+      res.json({ order: result.rows[0], payment_enabled: process.env.CDEX_PAYMENTS_ENABLED === "true" });
+    } catch {
+      res.status(500).json({ error: "Unable to load order" });
+    }
+  });
+
+  app.post("/api/commerce/orders/:id/invoice", orderLimiter, requireWalletSession, async (req, res) => {
+    if (process.env.CDEX_PAYMENTS_ENABLED !== "true") {
+      return res.status(503).json({ error: "Checkout is temporarily disabled while payment verification is being tested" });
+    }
+    try {
+      const orderResult = await pool.query(
+        "SELECT * FROM commerce_orders WHERE id=$1 AND wallet_address=$2 AND wallet_chain=$3 FOR UPDATE",
+        [req.params.id, req.walletSession.wallet_address, req.walletSession.chain]
+      );
+      if (!orderResult.rows.length) return res.status(404).json({ error: "Order not found" });
+      const order = orderResult.rows[0];
+      if (order.payment_status === "paid") return res.status(409).json({ error: "Order is already paid" });
+      const cfg = PAYMENT_CHAINS[order.wallet_chain];
+      if (!cfg) return res.status(400).json({ error: "Unsupported payment network" });
+      const existing = await pool.query(
+        "SELECT id, amount_display, token_symbol, receiver_address, expires_at FROM payment_invoices WHERE commerce_order_id=$1 AND status='pending' AND expires_at > NOW() ORDER BY created_at DESC LIMIT 1",
+        [order.id]
+      );
+      if (existing.rows.length) return res.json({ invoice: existing.rows[0] });
+      const id = crypto.randomUUID();
+      const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+      const decimals = cfg.decimals;
+      const atomic = atomicAmount(order.amount_usd, decimals);
+      const token = cfg.token || cfg.mint;
+      await pool.query(
+        `INSERT INTO payment_invoices
+         (id, purpose, wallet_address, chain, token_contract, receiver_address, amount_atomic,
+          amount_display, token_symbol, status, expires_at, commerce_order_id)
+         VALUES ($1,'commerce_order',$2,$3,$4,$5,$6,$7,$8,'pending',$9,$10)`,
+        [id, order.wallet_address, order.wallet_chain, token, cfg.receiver, atomic, order.amount_usd, cfg.symbol, expiresAt, order.id]
+      );
+      res.status(201).json({ invoice: { id, amount_display: order.amount_usd, token_symbol: cfg.symbol, chain: order.wallet_chain, token_contract: token, receiver_address: cfg.receiver, expires_at: expiresAt.toISOString() } });
+    } catch (error) {
+      res.status(500).json({ error: "Unable to create payment invoice" });
+    }
+  });
+
+  app.post("/api/commerce/orders/:id/verify", verifyLimiter, requireWalletSession, async (req, res) => {
+    if (process.env.CDEX_PAYMENTS_ENABLED !== "true") {
+      return res.status(503).json({ error: "Payment verification is disabled pending final security testing" });
+    }
+    const txHash = clean(req.body?.tx_hash, 150);
+    if (!txHash) return res.status(400).json({ error: "Transaction hash or signature is required" });
+    try {
+      const found = await pool.query(
+        `SELECT i.* FROM payment_invoices i
+         JOIN commerce_orders o ON o.id=i.commerce_order_id
+         WHERE o.id=$1 AND o.wallet_address=$2 AND o.wallet_chain=$3
+           AND i.status='pending' AND i.expires_at > NOW()
+         ORDER BY i.created_at DESC LIMIT 1`,
+        [req.params.id, req.walletSession.wallet_address, req.walletSession.chain]
+      );
+      if (!found.rows.length) return res.status(404).json({ error: "Active payment invoice not found" });
+      const invoice = found.rows[0];
+      const normalizedHash = EVM.has(invoice.chain) ? txHash.toLowerCase() : txHash;
+      const event = await verifyTransfer(invoice, normalizedHash);
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const locked = await client.query(
+          "SELECT * FROM payment_invoices WHERE id=$1 AND status='pending' AND expires_at > NOW() FOR UPDATE",
+          [invoice.id]
+        );
+        if (!locked.rows.length) throw new Error("Invoice expired or already processed");
+        await client.query(
+          `INSERT INTO payment_events (chain, tx_hash, event_index, invoice_id, wallet_address, amount_atomic)
+           VALUES ($1,$2,$3,$4,$5,$6)`,
+          [invoice.chain, normalizedHash, event.eventIndex, invoice.id, invoice.wallet_address, event.amountAtomic]
+        );
+        await client.query("UPDATE payment_invoices SET status='paid', tx_hash=$2, paid_at=NOW() WHERE id=$1", [invoice.id, normalizedHash]);
+        await client.query("UPDATE commerce_orders SET payment_status='paid', paid_at=NOW(), updated_at=NOW() WHERE id=$1", [invoice.commerce_order_id]);
+        await client.query("COMMIT");
+        res.json({ status: "paid", order_id: invoice.commerce_order_id, review_status: "pending" });
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    } catch (error) {
+      res.status(400).json({ status: "pending", error: error.message || "Payment verification failed" });
+    }
+  });
+
+  app.get("/api/admin/commerce/orders", adminOnly, async (req, res) => {
+    try {
+      const status = clean(req.query.status || "all", 20);
+      const allowed = ["all", "unpaid", "paid", "approved", "rejected"];
+      if (!allowed.includes(status)) return res.status(400).json({ error: "Invalid order filter" });
+      const where = status === "all" ? "" : status === "approved" || status === "rejected"
+        ? "WHERE review_status=$1" : "WHERE payment_status=$1";
+      const result = await pool.query(
+        `SELECT id, wallet_address, wallet_chain, product_code, product_label, amount_usd,
+                payment_status, review_status, details, created_at, paid_at
+         FROM commerce_orders ${where} ORDER BY created_at DESC LIMIT 300`,
+        status === "all" ? [] : [status]
+      );
+      res.json(result.rows);
+    } catch {
+      res.status(500).json({ error: "Unable to load commerce orders" });
+    }
+  });
+
+  app.post("/api/admin/commerce/orders/:id/review", adminOnly, async (req, res) => {
+    const decision = clean(req.body?.status, 20);
+    const note = clean(req.body?.note, 1000);
+    if (!["approved", "rejected", "pending"].includes(decision)) return res.status(400).json({ error: "Invalid review decision" });
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const order = await client.query("SELECT * FROM commerce_orders WHERE id=$1 FOR UPDATE", [req.params.id]);
+      if (!order.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Order not found" }); }
+      if (decision === "approved" && order.rows[0].payment_status !== "paid") {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: "Only paid orders can be approved" });
+      }
+      await client.query(
+        "UPDATE commerce_orders SET review_status=$2, review_note=$3, reviewed_by=$4, reviewed_at=NOW(), updated_at=NOW() WHERE id=$1",
+        [req.params.id, decision, note, req.adminActor]
+      );
+      await client.query(
+        "INSERT INTO moderation_events (actor, action, target_type, target_key, note) VALUES ($1,$2,'commerce_order',$3,$4)",
+        [req.adminActor, decision, req.params.id, note]
+      );
+      await client.query("COMMIT");
+      res.json({ id: req.params.id, review_status: decision });
+    } catch {
+      await client.query("ROLLBACK");
+      res.status(500).json({ error: "Unable to update order review" });
+    } finally {
+      client.release();
+    }
+  });
+}
