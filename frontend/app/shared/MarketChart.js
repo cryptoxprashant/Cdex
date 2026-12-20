@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {createChart,CandlestickSeries,LineSeries,HistogramSeries} from "lightweight-charts";
+import "./MarketChart.css";
 import {Activity,Brush,ChevronDown,Crosshair,Minus,MousePointer2,Plus,RefreshCw,Slash,Trash2,Type,MoveHorizontal,MoveVertical,RectangleHorizontal,ArrowLeftRight} from "lucide-react";
 
 const TIMEFRAMES=["1m","5m","15m","1h","4h","1d","1w","1M"];
