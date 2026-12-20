@@ -11,7 +11,8 @@ export const NETWORKS = [
   { id: "arbitrum", name: "Arbitrum", geckoId: "arbitrum" },
   { id: "avalanche", name: "Avalanche", geckoId: "avax" },
   { id: "optimism", name: "Optimism", geckoId: "optimism" },
-  { id: "fantom", name: "Fantom", geckoId: "fantom" },
+  // Fantom's ecosystem has migrated to Sonic; GeckoTerminal's live network ID is "sonic".
+  { id: "fantom", name: "Fantom", geckoId: "sonic" },
   { id: "tron", name: "Tron", geckoId: "tron" }
 ];
 
