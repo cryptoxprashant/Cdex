@@ -117,6 +117,10 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const [session, setSession] = useState("");
+  const [txHash, setTxHash] = useState("");
+  const [paymentMessage, setPaymentMessage] = useState("");
+  const [paymentBusy, setPaymentBusy] = useState(false);
 
   async function createOrder() {
     setBusy(true); setError(""); setResult(null);
@@ -129,13 +133,28 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
       if (productCode.startsWith("premium_info_") && details.tokens.length !== Number(productCode.slice(-1))) throw new Error("Enter a network and contract address for every token in this Premium package.");
       if (productCode.startsWith("booster_") && (!details.token_chain || !details.token_address)) throw new Error("Select the token network and enter its contract address for Token Booster.");
       const auth = await connectAndAuthenticate(chain);
+      setSession(auth.session);
       const created = await post("/api/commerce/orders", { product_code: productCode, details }, auth.session);
       setResult({ ...created, wallet: auth.wallet, chain });
+      if (created.payment_enabled) {
+        const invoiceData = await post(`/api/commerce/orders/${created.order.id}/invoice`, {}, auth.session);
+        setResult(previous => ({ ...previous, invoice: invoiceData.invoice }));
+      }
     } catch (e) {
       setError(e.message || "Unable to create order.");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function verifyPayment() {
+    if (!result?.order?.id || !txHash.trim() || !session) return;
+    setPaymentBusy(true); setPaymentMessage(""); setError("");
+    try {
+      const verified = await post(`/api/commerce/orders/${result.order.id}/verify`, { tx_hash: txHash.trim() }, session);
+      setPaymentMessage(verified.status === "paid" ? "Payment verified. Your order is awaiting admin approval." : "Payment is still pending.");
+    } catch (e) { setError(e.message); }
+    finally { setPaymentBusy(false); }
   }
 
   return <div className="panel" style={{ marginTop: 14 }}>
@@ -149,9 +168,18 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
     {result && <div className="notice" role="status">
       <CheckCircle2 size={16}/> Order created: <b>{result.order?.id}</b>.
       {result.payment_enabled
-        ? " An invoice can now be created from your order."
+        ? " Payment invoice created. Pay only the exact asset and amount shown below."
         : " Checkout is still disabled while payment verification is tested. Do not send funds."}
       <div className="muted">Wallet: {result.wallet} · Payment network: {result.chain}</div>
+    </div>}
+    {result?.invoice && <div className="payment-panel" style={{ marginTop: 12 }}>
+      <b>Payment invoice</b>
+      <div className="order-total"><span>Amount · {result.invoice.chain}</span><strong>{result.invoice.amount_display} {result.invoice.token_symbol}</strong></div>
+      <p className="muted">Invoice expires: {new Date(result.invoice.expires_at).toLocaleString()}</p>
+      <div className="wallet-address"><code>{result.invoice.receiver_address}</code></div>
+      <label>Transaction hash / signature<input value={txHash} onChange={e=>setTxHash(e.target.value)} placeholder="Paste payment transaction hash or signature"/></label>
+      <button type="button" className="wallet-btn" disabled={paymentBusy || !txHash.trim()} onClick={verifyPayment}>{paymentBusy ? "Verifying…" : "Verify payment"}</button>
+      {paymentMessage && <p className="muted">{paymentMessage}</p>}
     </div>}
   </div>;
 }
