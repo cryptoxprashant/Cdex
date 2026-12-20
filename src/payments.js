@@ -227,6 +227,22 @@ async function verifySolanaPayment(txHash, invoice) {
   throw new Error("No exact finalized USDT SPL transfer from this wallet to CDEX was found");
 }
 
+async function verifyChainPayment(chain, txHash, invoice) {
+  if (["ethereum", "bsc", "polygon", "avalanche"].includes(chain)) {
+    if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("Invalid EVM transaction hash");
+    return verifyEvmPayment(chain, txHash, invoice);
+  }
+  if (chain === "solana") {
+    try {
+      if (bs58.decode(txHash).length !== 64) throw new Error("Invalid Solana signature");
+    } catch {
+      throw new Error("Invalid Solana transaction signature");
+    }
+    return verifySolanaPayment(txHash, invoice);
+  }
+  throw new Error("Unsupported payment network");
+}
+
 async function activateMembership(client, invoice) {
   await client.query("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", [
     invoice.wallet_address.toLowerCase(), invoice.chain
