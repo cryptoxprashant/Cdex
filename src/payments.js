@@ -272,7 +272,7 @@ async function verifyTronPayment(txHash, invoice) {
     if (!/^[0-9a-fA-F]{64}$/.test(rawData)) continue;
     const amount = BigInt("0x" + rawData);
     if (
-      from.toLowerCase() === invoice.wallet_address.toLowerCase() &&
+      from === invoice.wallet_address &&
       to === expectedReceiver &&
       amount === expectedAmount
     ) {
