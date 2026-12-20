@@ -60,6 +60,8 @@ export async function initializeDatabase() {
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS dex_id TEXT;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS pair_url TEXT;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS market_checked_at TIMESTAMPTZ;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS token0_image_url TEXT;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS token1_image_url TEXT;
 
     CREATE INDEX IF NOT EXISTS pairs_chain_first_seen_idx
       ON pairs (chain, first_seen DESC);

@@ -132,6 +132,38 @@ app.get("/api/pairs", async (req, res) => {
   }
 });
 
+
+// Coin Details lookup: accepts a pool address or either token address.
+// A pairAddress query parameter takes precedence when supplied.
+app.get("/api/pairs/:chain/:address", async (req, res) => {
+  try {
+    const chain = String(req.params.chain || "").toLowerCase();
+    const address = String(req.query.pairAddress || req.params.address || "").trim();
+    if (!NETWORKS.some(item => item.id === chain)) {
+      return res.status(400).json({ error: "Unsupported network" });
+    }
+    if (!address || address.length > 200) {
+      return res.status(400).json({ error: "A valid pair or token address is required" });
+    }
+    const result = await pool.query(
+      `SELECT * FROM pairs
+       WHERE chain = $1 AND (
+         LOWER(pair_address) = LOWER($2)
+         OR LOWER(token0_address) = LOWER($2)
+         OR LOWER(token1_address) = LOWER($2)
+       )
+       ORDER BY CASE WHEN LOWER(pair_address) = LOWER($2) THEN 0 ELSE 1 END,
+                liquidity_usd DESC NULLS LAST
+       LIMIT 1`,
+      [chain, address]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: "Pair not found" });
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.get("/api/pairs/all", async (req, res) => {
   try {
     const result = await pool.query(
