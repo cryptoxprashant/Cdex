@@ -131,3 +131,46 @@
 .chart-indicator-panels svg{display:block;width:100%;height:65px;overflow:visible}
 .chart-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;color:#9aacc0;font-size:9px}
 @media(max-width:720px){.sidebar{height:auto;max-height:none;position:relative;top:auto}.sidebar .community-dock{max-height:none}.sidebar .community-dock .chat-messages{max-height:150px!important}}
+
+
+/* Staging polish: compact single community membership panel */
+.sidebar{width:280px}
+.sidebar .community-dock{width:100%;min-width:0;overflow:hidden}
+.sidebar .community-dock-room,.sidebar .community-dock-room>*{min-width:0;max-width:100%}
+.sidebar .community-dock .panel{padding:11px;margin-top:10px;overflow:hidden}
+.sidebar .community-dock .panel h3{font-size:12px;line-height:1.45;margin:7px 0}
+.sidebar .community-dock .panel p{font-size:9px;line-height:1.5}
+.sidebar .community-dock .panel label{font-size:9px}
+.sidebar .community-dock .panel input,.sidebar .community-dock .panel select{width:100%;min-width:0;max-width:100%;font-size:10px}
+.sidebar .community-dock .panel .wallet-btn,.sidebar .community-dock .panel .outline-btn{width:100%;justify-content:center;white-space:normal;font-size:9px;padding:8px 6px}
+.sidebar .community-dock .panel>div[style*="display: flex"]{flex-direction:column}
+.sidebar .community-dock .community-dock-foot{overflow-wrap:anywhere}
+@media(max-width:720px){.sidebar{width:auto}.sidebar .community-dock{width:100%}}
+
+/* Trading-terminal chart navigation */
+.chart-nav-controls{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.chart-nav-controls button{min-width:29px;height:28px;padding:0 8px;border:1px solid #2a4056;border-radius:4px;background:#0c1926;color:#b9c9d9;font-size:11px;cursor:pointer}
+.chart-nav-controls button:hover:not(:disabled){border-color:#58c7e8;color:#a8eafa;background:#112a3d}
+.chart-nav-controls button:disabled{opacity:.35;cursor:not-allowed}
+.chart-canvas{position:relative;touch-action:pan-y}
+.chart-canvas svg{min-height:300px}
+.chart-price{font-variant-numeric:tabular-nums}
+@media(max-width:720px){.chart-nav-controls{width:100%}.chart-canvas svg{min-height:230px}}
+
+/* Real on-chain swap history */
+.transaction-feed{margin-top:12px;min-width:0}
+.transaction-feed-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:9px;color:#8294aa;font-size:10px}
+.transaction-feed-toolbar button{display:inline-flex;align-items:center;gap:5px;border:1px solid #2a4056;border-radius:4px;background:#0c1926;color:#a9c8d8;padding:6px 8px;font-size:9px;cursor:pointer}
+.transaction-feed-toolbar button:disabled{opacity:.45;cursor:wait}
+.transaction-feed-state{min-height:100px;display:grid;place-items:center;text-align:center;padding:18px;border:1px dashed #2a3b4f;border-radius:6px;background:#0a1420;color:#91a1b5;font-size:11px}
+.transaction-feed-error{color:#e4b37d}
+.transaction-table-wrap{width:100%;overflow:auto;border:1px solid #1e3044;border-radius:6px}
+.transaction-table{min-width:720px;width:100%;border-collapse:collapse}
+.transaction-table th{padding:10px 9px;text-align:left;background:#0b1724;color:#72869d;font-size:8px;letter-spacing:.8px;white-space:nowrap}
+.transaction-table td{padding:10px 9px;border-top:1px solid #1c2a3c;color:#b9c8d8;font-size:9px;white-space:nowrap}
+.transaction-table tr:hover td{background:#101d2b}
+.transaction-table code{font-size:9px;color:#91a8be}
+.transaction-table a{display:inline-flex;color:#7fd4e9}
+.trade-kind{display:inline-block;padding:4px 6px;border-radius:3px;font-size:8px;font-weight:700;letter-spacing:.5px}
+.trade-buy{background:#12372f;color:#48d7a4}
+.trade-sell{background:#3b2029;color:#f18a96}
