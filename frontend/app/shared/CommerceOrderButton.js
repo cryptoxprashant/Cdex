@@ -78,7 +78,24 @@ function collectFormDetails(form) {
     const entry = Object.entries(values).find(([key]) => parts.some(part => key.startsWith(part)));
     return entry?.[1] || "";
   };
+  const chainCodes = {
+    "ethereum": "ethereum", "bnb chain": "bsc", "solana": "solana", "base": "base",
+    "polygon": "polygon", "arbitrum": "arbitrum", "avalanche": "avalanche",
+    "optimism": "optimism", "sonic": "sonic", "tron": "tron",
+    "robinhood chain": "robinhood", "sui": "sui", "ton": "ton", "aptos": "aptos",
+    "sei": "sei", "zksync era": "zksync", "linea": "linea", "scroll": "scroll",
+    "mantle": "mantle", "berachain": "berachain"
+  };
+  const tokenRefs = [];
+  for (let index = 1; index <= 3; index++) {
+    const networkLabel = index === 1 ? "blockchain network" : `additional token ${index} network`;
+    const addressLabel = index === 1 ? "token contract address" : `additional token ${index} contract address`;
+    const networkName = pick(networkLabel).toLowerCase();
+    const address = pick(addressLabel);
+    if (networkName && address) tokenRefs.push({ chain: chainCodes[networkName] || networkName.replaceAll(" ", "_"), address });
+  }
   return {
+    tokens: tokenRefs,
     project_name: pick("project / token name"),
     token_name: pick("project / token name"),
     contact_email: pick("contact email"),
