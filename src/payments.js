@@ -9,7 +9,7 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
 import { pool } from "./db.js";
-import { PAYMENT_CHAINS } from "./payment-config.js";
+import { PAYMENT_CHAINS, matchesPaymentConfig } from "./payment-config.js";
 import rateLimit from "express-rate-limit";
 
 const MEMBERSHIP_USD = "200";
@@ -105,6 +105,7 @@ export async function requireWalletSession(req, res, next) {
 
 async function verifyEvmPayment(chain, txHash, invoice) {
   const config = PAYMENT_CHAINS[chain];
+  if (!matchesPaymentConfig(chain, invoice)) throw new Error("Invoice token or receiver does not match the approved payment configuration");
   const rpc = config.rpc();
   if (!rpc) throw new Error(`${chain.toUpperCase()} RPC URL is not configured`);
   const provider = new JsonRpcProvider(rpc);
