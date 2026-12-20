@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import WalletConnectButton from "./shared/WalletConnectButton";
+import Shell from "./shared/Shell";
 import { Activity, ArrowDownUp, ArrowUpRight, BarChart3, Bell, ChevronDown, CircleHelp, Copy, ExternalLink, Globe2, LayoutDashboard, Menu, MessageCircle, Search, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
@@ -10,31 +10,6 @@ const money = n => n == null || n === "" ? "—" : Number(n).toLocaleString("en-
 const compact = n => n == null ? "—" : Number(n).toLocaleString("en-US",{notation:"compact",maximumFractionDigits:2});
 const pct = n => n == null ? "—" : (Number(n)>=0?"+":"")+Number(n).toFixed(2)+"%";
 function Logo({pair}) { const src=pair?.token0_image_url; return src ? <img className="coin-logo" src={src} alt="" onError={e=>{e.currentTarget.style.display="none"}}/> : <span className="coin-fallback">{(pair?.token0_symbol||"?").slice(0,2).toUpperCase()}</span>; }
-function Shell({children,active="pairs"}) {
- const [collapsed,setCollapsed]=useState(false),[mobile,setMobile]=useState(false);
- return <div className="app-shell">
-  <header className="topbar"><div className="brand"><button className="icon-btn mobile-menu" onClick={()=>setMobile(!mobile)}><Menu size={19}/></button><span className="brand-mark">C</span><span>THE <b>CDEX</b></span><span className="live-pill"><i/> LIVE MARKETS</span></div><div className="top-actions"><span className="network-status"><i/> API CONNECTION</span><button className="icon-btn"><Bell size={17}/></button><WalletConnectButton/></div></header>
-  <div className="promo-strip"><Link href="/advertising"><span className="promo-live">THE CDEX</span><span className="promo-marquee">Multi-chain market discovery · Token promotion · Community — <b>Advertise on THE CDEX — CLICK HERE</b></span><span className="promo-arrow">↗</span></Link></div>
-  <div className="layout">
-   <aside className={`sidebar ${collapsed?"collapsed":""} ${mobile?"mobile-open":""}`}>
-    <div className="side-head"><span>WORKSPACE</span><button className="icon-btn collapse-btn" onClick={()=>setCollapsed(!collapsed)} title="Collapse / expand menu">{collapsed?"›":"‹"}</button></div>
-    <nav className="nav-list">
-     <Link className={active==="pairs"?"active":""} href="/"><LayoutDashboard size={17}/><span>All Pairs</span></Link>
-     <Link className={active==="liquidity"?"active":""} href="/liquidity"><BarChart3 size={17}/><span>Liquidity Markets</span></Link>
-     <div className="nav-label">COMMUNITY</div>
-     <Link className={active==="community"?"active":""} href="/community"><MessageCircle size={17}/><span>Community Chat</span><em>PRIVATE</em></Link>
-     <Link className={active==="leaderboard"?"active":""} href="/leaderboard"><Trophy size={17}/><span>Leaderboard</span></Link>
-     <div className="nav-label">PROJECT SERVICES</div>
-     <Link className={active==="advertising"?"active":""} href="/advertising"><Sparkles size={17}/><span>Advertising</span></Link>
-     <Link className={active==="premium"?"active":""} href="/premium"><ShieldCheck size={17}/><span>Premium Members</span></Link>
-    </nav>
-    <div className="side-networks"><div className="nav-label">NETWORKS <span>20</span></div>{NETWORKS.map(n=><button key={n.id} className="network-item" onClick={()=>{window.location.href="/?network="+n.id}}><span className={"chain-dot "+n.id}/><span>{n.name}</span></button>)}</div>
-    <div className="sidebar-bottom"><CircleHelp size={15}/><span>Help & documentation</span></div>
-   </aside>
-   <main className="main-area">{children}<footer className="footer"><span>THE CDEX © 2026</span><span>Market data provided by connected on-chain sources · Not financial advice</span><span>20 NETWORKS</span></footer></main>
-  </div>
- </div>
-}
 export default function Home(){
  const [pairs,setPairs]=useState([]),[network,setNetwork]=useState("all"),[query,setQuery]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState(""),[sort,setSort]=useState("first_seen"),[updated,setUpdated]=useState(null);
  useEffect(()=>{const n=new URLSearchParams(window.location.search).get("network");if(n&&NETWORKS.some(x=>x.id===n))setNetwork(n)},[]);
