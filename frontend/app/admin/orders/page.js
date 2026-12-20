@@ -12,6 +12,7 @@ export default function AdminOrdersPage() {
   const [filter, setFilter] = useState("all");
   const [orders, setOrders] = useState([]);
   const [notes, setNotes] = useState({});
+  const [authorization, setAuthorization] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -42,7 +43,7 @@ export default function AdminOrdersPage() {
     try {
       await api(`/api/admin/commerce/orders/${encodeURIComponent(order.id)}/review`, {
         method: "POST",
-        body: JSON.stringify({ status, note: notes[order.id] || "" })
+        body: JSON.stringify({ status, note: notes[order.id] || "", authorization_verified: authorization[order.id] === true })
       });
       await load();
     } catch (e) { setError(e.message); }
@@ -84,7 +85,12 @@ export default function AdminOrdersPage() {
               <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, color: "#b7c4d3" }}>{JSON.stringify(order.details || {}, null, 2)}</pre>
             </div>
             <label style={{ marginTop: 10 }}>Review note<input value={notes[order.id] || ""} onChange={e => setNotes(prev => ({ ...prev, [order.id]: e.target.value }))} placeholder="Record authorization check or moderation reason" /></label>
+            {order.product_code?.startsWith("premium_info_")&&<label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
+              <input type="checkbox" checked={authorization[order.id] ?? order.authorization_verified ?? false} onChange={e=>setAuthorization(prev=>({ ...prev, [order.id]: e.target.checked }))}/>
+              I independently verified the token owner or authorized representative for every token in this order.
+            </label>}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+              <button className="outline-btn" disabled={busy || !order.product_code?.startsWith("premium_info_") || !(authorization[order.id] ?? order.authorization_verified)} onClick={() => review(order, "pending")}>Save authorization check</button>
               <button className="wallet-btn" disabled={busy || order.payment_status !== "paid"} onClick={() => review(order, "approved")}><CheckCircle2 size={14}/> Approve</button>
               <button className="outline-btn" disabled={busy} onClick={() => review(order, "rejected")}><XCircle size={14}/> Reject</button>
               <button className="outline-btn" disabled={busy} onClick={() => review(order, "pending")}>Return to pending</button>
