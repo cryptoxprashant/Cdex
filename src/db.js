@@ -225,6 +225,8 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
 
+  `);
+
   await pool.query("SELECT 1");
   console.log("CDEX database initialized");
 }
