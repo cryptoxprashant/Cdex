@@ -11,15 +11,25 @@ export const NETWORKS = [
   { id: "arbitrum", name: "Arbitrum", geckoId: "arbitrum" },
   { id: "avalanche", name: "Avalanche", geckoId: "avax" },
   { id: "optimism", name: "Optimism", geckoId: "optimism" },
-  // Fantom's ecosystem has migrated to Sonic; GeckoTerminal's live network ID is "sonic".
-  { id: "fantom", name: "Fantom", geckoId: "sonic" },
-  { id: "tron", name: "Tron", geckoId: "tron" }
+  { id: "fantom", name: "Sonic", geckoId: "sonic" },
+  { id: "tron", name: "Tron", geckoId: "tron" },
+  { id: "robinhood", name: "Robinhood Chain", geckoId: "robinhood" },
+  { id: "sui", name: "Sui", geckoId: "sui" },
+  { id: "ton", name: "TON", geckoId: "ton" },
+  { id: "aptos", name: "Aptos", geckoId: "aptos" },
+  { id: "sei", name: "Sei", geckoId: "sei" },
+  { id: "zksync", name: "zkSync Era", geckoId: "zksync" },
+  { id: "linea", name: "Linea", geckoId: "linea" },
+  { id: "scroll", name: "Scroll", geckoId: "scroll" },
+  { id: "mantle", name: "Mantle", geckoId: "mantle" },
+  { id: "berachain", name: "Berachain", geckoId: "berachain" }
 ];
 
 const API_BASE = "https://api.coingecko.com/api/v3/onchain";
 const REQUEST_DELAY_MS = 6500;
-const DISCOVERY_INTERVAL_MS = 120000;
-const MARKET_REFRESH_INTERVAL_MS = 600000;
+// A 20-network scan is deliberately paced to keep monthly API usage predictable.
+const DISCOVERY_INTERVAL_MS = 15 * 60 * 1000;
+const MARKET_REFRESH_INTERVAL_MS = 60 * 60 * 1000;
 const MAX_DISCOVERY_PAGES = 1;
 const MAX_MARKET_PAIRS_PER_NETWORK = 30;
 
@@ -231,6 +241,20 @@ async function refreshNetworkMarketData(network) {
   console.log(`CDEX ${network.name}: refreshed ${resources.length} market records`);
 }
 
+let providerNetworksCache = null;
+let providerNetworksCheckedAt = 0;
+async function getProviderSupportedNetworks() {
+  if (providerNetworksCache && Date.now() - providerNetworksCheckedAt < 24 * 60 * 60 * 1000) return providerNetworksCache;
+  const response = await geckoRequest("/networks");
+  const supportedIds = new Set((response.data || []).map(item => item.id));
+  providerNetworksCache = NETWORKS.filter(network => supportedIds.has(network.geckoId));
+  providerNetworksCheckedAt = Date.now();
+  const unavailable = NETWORKS.filter(network => !supportedIds.has(network.geckoId));
+  if (unavailable.length) console.warn("CDEX networks not currently listed by GeckoTerminal:", unavailable.map(network => network.name).join(", "));
+  console.log(`CDEX provider supports ${providerNetworksCache.length}/${NETWORKS.length} configured networks`);
+  return providerNetworksCache;
+}
+
 let running = false;
 let lastDiscoveryAt = 0;
 let lastMarketRefreshAt = 0;
@@ -245,10 +269,12 @@ export async function runScannerCycle() {
       return;
     }
 
+    const activeNetworks = await getProviderSupportedNetworks();
+    if (!activeNetworks.length) return;
     const now = Date.now();
 
     if (now - lastDiscoveryAt >= DISCOVERY_INTERVAL_MS) {
-      for (const network of NETWORKS) {
+      for (const network of activeNetworks) {
         try {
           await discoverNetworkPools(network);
         } catch (error) {
@@ -260,7 +286,7 @@ export async function runScannerCycle() {
     }
 
     if (Date.now() - lastMarketRefreshAt >= MARKET_REFRESH_INTERVAL_MS) {
-      for (const network of NETWORKS) {
+      for (const network of activeNetworks) {
         try {
           await refreshNetworkMarketData(network);
         } catch (error) {
