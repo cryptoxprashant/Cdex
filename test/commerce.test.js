@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { COMMERCE_PRODUCTS, atomicAmount } from "../src/commerce.js";
+import { PAYMENT_CHAINS } from "../src/payment-config.js";
+
+test("CDEX commerce catalog keeps approved prices", () => {
+  const expected = {
+    banner_standard_1d: 99,
+    banner_standard_3d: 199,
+    banner_premium_15d: 599,
+    booster_1d: 20,
+    booster_3d: 50,
+    booster_7d: 100,
+    booster_30d: 250,
+    premium_info_1: 299,
+    premium_info_2: 499,
+    premium_info_3: 699
+  };
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(COMMERCE_PRODUCTS).map(([key, item]) => [key, item.amount])),
+    expected
+  );
+});
+
+test("USDT invoice amounts convert to exact base units", () => {
+  assert.equal(atomicAmount("99.000000", 6), "99000000");
+  assert.equal(atomicAmount("200.000000", 6), "200000000");
+  assert.equal(atomicAmount("20.000000", 18), "20000000000000000000");
+  assert.equal(atomicAmount("250.000000", 18), "250000000000000000000");
+  assert.throws(() => atomicAmount("1.1234567", 6));
+});
+
+test("only the five approved payment rails are configured", () => {
+  assert.deepEqual(Object.keys(PAYMENT_CHAINS).sort(), ["avalanche", "bsc", "ethereum", "polygon", "solana"]);
+  assert.equal(PAYMENT_CHAINS.ethereum.token, "0xdAC17F958D2ee523a2206206994597C13D831ec7");
+  assert.equal(PAYMENT_CHAINS.bsc.symbol, "BSC-USD");
+  assert.equal(PAYMENT_CHAINS.polygon.symbol, "USDT0");
+  assert.equal(PAYMENT_CHAINS.solana.mint, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB");
+  assert.equal(PAYMENT_CHAINS.avalanche.decimals, 6);
+  for (const chain of Object.values(PAYMENT_CHAINS)) {
+    assert.equal(chain.receiver, "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E");
+  }
+});
