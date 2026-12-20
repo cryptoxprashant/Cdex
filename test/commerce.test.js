@@ -80,7 +80,7 @@ test("Solana payment matcher accepts only exact SPL USDT transfer from the invoi
             info: {
               source: "SourceTokenAccount",
               destination: "CDEXTokenAccount",
-              authority: "DelegatedAuthority",
+              authority: invoice.wallet_address,
               amount: "200000000"
             }
           }
@@ -108,6 +108,10 @@ test("Solana payment matcher accepts only exact SPL USDT transfer from the invoi
   const wrongOwner = validTx();
   wrongOwner.meta.preTokenBalances[0].owner = "SomeoneElse";
   assert.equal(findSolanaUsdtTransfer(wrongOwner, invoice), null);
+
+  const delegatedAuthority = validTx();
+  delegatedAuthority.transaction.message.instructions[0].parsed.info.authority = "DelegatedAuthority";
+  assert.equal(findSolanaUsdtTransfer(delegatedAuthority, invoice), null);
 
   const wrongProgram = validTx();
   wrongProgram.transaction.message.instructions[0].programId = key("11111111111111111111111111111111");
