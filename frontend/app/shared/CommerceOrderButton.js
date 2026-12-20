@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { upload } from "@vercel/blob/client";
 import { Wallet, ShieldCheck, AlertTriangle, CheckCircle2 } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
@@ -134,6 +135,20 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
       if (productCode.startsWith("booster_") && (!details.token_chain || !details.token_address)) throw new Error("Select the token network and enter its contract address for Token Booster.");
       const auth = await connectAndAuthenticate(chain);
       setSession(auth.session);
+      const artworkFile = form.querySelector('input[type="file"]')?.files?.[0];
+      if (artworkFile) {
+        const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+        if (!allowedTypes.includes(artworkFile.type)) throw new Error("Artwork must be PNG, JPG, WEBP or GIF.");
+        if (artworkFile.size > 5 * 1024 * 1024) throw new Error("Artwork must be 5 MB or smaller.");
+        const safeName = artworkFile.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100);
+        const blob = await upload(`cdex-advertising-assets/${auth.wallet}/${Date.now()}-${safeName}`, artworkFile, {
+          access: "public",
+          handleUploadUrl: "/api/blob/upload",
+          headers: { Authorization: `Bearer ${auth.session}` },
+          contentType: artworkFile.type
+        });
+        details.artwork_url = blob.url;
+      }
       const created = await post("/api/commerce/orders", { product_code: productCode, details }, auth.session);
       setResult({ ...created, wallet: auth.wallet, chain });
       if (created.payment_enabled) {
