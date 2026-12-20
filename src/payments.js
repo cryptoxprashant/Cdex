@@ -284,7 +284,7 @@ async function verifyTronPayment(txHash, invoice) {
 
 async function verifyChainPayment(chain, txHash, invoice) {
   if (chain === "ethereum" || chain === "bsc" || chain === "polygon") {
-    if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) throw new Error("Invalid EVM transaction hash");
+    if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("Invalid EVM transaction hash");
   } else if (chain === "tron") {
     if (!/^[0-9a-fA-F]{64}$/.test(txHash)) throw new Error("Invalid Tron transaction hash");
   } else if (chain === "solana") {
@@ -322,7 +322,9 @@ async function activateMembership(client, invoice) {
   if (current.rows.length) {
     await client.query(
       `UPDATE community_memberships
-       SET payment_status='paid', starts_at=COALESCE(starts_at,$2), expires_at=$3
+       SET payment_status='paid',
+           starts_at=CASE WHEN expires_at > NOW() THEN starts_at ELSE $2 END,
+           expires_at=$3
        WHERE id=$1`,
       [current.rows[0].id, startsAt, expiresAt]
     );
@@ -450,8 +452,8 @@ export function registerPaymentRoutes(app) {
   });
 
   app.post("/api/community/invoices/:id/verify", paymentVerifyLimiter, requireWalletSession, async (req, res) => {
-    const txHash = String(req.body?.tx_hash || "").trim();
-    if (!txHash || txHash.length > 150) {
+    const submittedTxHash = String(req.body?.tx_hash || "").trim();
+    if (!submittedTxHash || submittedTxHash.length > 150) {
       return res.status(400).json({ error: "A valid transaction hash or signature is required" });
     }
 
@@ -469,6 +471,10 @@ export function registerPaymentRoutes(app) {
     const invoice = invoiceResult.rows[0];
     if (invoice.status === "paid") return res.json({ status: "paid", expires_at: invoice.membership_expires_at });
     if (new Date(invoice.expires_at) < new Date()) return res.status(410).json({ error: "Invoice expired" });
+
+    const txHash = ["ethereum", "bsc", "polygon", "tron"].includes(invoice.chain)
+      ? submittedTxHash.toLowerCase()
+      : submittedTxHash;
 
     try {
       const event = await verifyChainPayment(invoice.chain, txHash, invoice);
