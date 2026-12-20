@@ -61,7 +61,7 @@ export default function TransactionHistory({ chain, address, apiBase = API }) {
       <div className="transaction-table-wrap"><table className="transaction-table">
         <thead><tr><th>TYPE</th><th>TIME</th><th>PRICE (USD)</th><th>AMOUNT</th><th>USD VALUE</th><th>MAKER</th><th>TX</th></tr></thead>
         <tbody>{trades.map((trade, i) => <tr key={trade.id || trade.tx_hash || i}>
-          <td><span className={trade.kind === "buy" ? "trade-kind trade-buy" : "trade-kind trade-sell"}>{trade.kind.toUpperCase()}</span></td>
+          <td><span className={trade.kind === "buy" ? "trade-kind trade-buy" : trade.kind === "sell" ? "trade-kind trade-sell" : "trade-kind"}>{trade.kind.toUpperCase()}</span></td>
           <td>{trade.timestamp ? new Date(trade.timestamp).toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"}</td>
           <td>{usd(trade.price_to_usd ?? trade.price_from_usd)}</td>
           <td>{amount(trade.to_token_amount ?? trade.from_token_amount)}</td>
