@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 
-const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\\/$/, "");
+const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 const EXPLORERS = {
   ethereum: "https://etherscan.io/tx/",
   bsc: "https://bscscan.com/tx/",
