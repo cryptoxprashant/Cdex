@@ -10,12 +10,15 @@ import nacl from "tweetnacl";
 import bs58 from "bs58";
 import { TronWeb } from "tronweb";
 import { pool } from "./db.js";
+import rateLimit from "express-rate-limit";
 
 const MEMBERSHIP_USD = "200";
 const MEMBERSHIP_DAYS = 30;
 const CHALLENGE_MINUTES = 5;
 const SESSION_HOURS = 12;
 const INVOICE_MINUTES = 30;
+const walletAuthLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
+const paymentVerifyLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
 
 const TRANSFER_INTERFACE = new Interface([
   "event Transfer(address indexed from,address indexed to,uint256 value)"
@@ -68,12 +71,6 @@ const PAYMENT_CHAINS = {
 const hashToken = value =>
   crypto.createHash("sha256").update(value).digest("hex");
 
-const constantTimeEqual = (a, b) => {
-  const left = Buffer.from(String(a));
-  const right = Buffer.from(String(b));
-  return left.length === right.length && crypto.timingSafeEqual(left, right);
-};
-
 function normalizeWallet(chain, wallet) {
   if (typeof wallet !== "string" || wallet.length > 100) {
     throw new Error("Invalid wallet address");
@@ -117,7 +114,7 @@ async function verifyWalletSignature(chain, wallet, message, signature) {
   return false;
 }
 
-async function requireWalletSession(req, res, next) {
+export async function requireWalletSession(req, res, next) {
   try {
     const bearer = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
     if (!bearer) return res.status(401).json({ error: "Wallet session required" });
@@ -313,7 +310,7 @@ async function activateMembership(client, invoice) {
 }
 
 export function registerPaymentRoutes(app) {
-  app.post("/api/community/challenge", async (req, res) => {
+  app.post("/api/community/challenge", walletAuthLimiter, async (req, res) => {
     try {
       const chain = String(req.body.chain || "").toLowerCase();
       const wallet = normalizeWallet(chain, req.body.wallet);
@@ -342,7 +339,7 @@ export function registerPaymentRoutes(app) {
     }
   });
 
-  app.post("/api/community/verify-wallet", async (req, res) => {
+  app.post("/api/community/verify-wallet", walletAuthLimiter, async (req, res) => {
     const client = await pool.connect();
     try {
       const { chain, wallet, message, signature } = req.body || {};
@@ -350,6 +347,7 @@ export function registerPaymentRoutes(app) {
         return res.status(400).json({ error: "chain, wallet, message and signature are required" });
       }
       const normalizedWallet = normalizeWallet(String(chain).toLowerCase(), wallet);
+      await client.query("BEGIN");
       const challenge = await client.query(
         `SELECT id, nonce_hash FROM wallet_challenges
          WHERE chain=$1 AND lower(wallet_address)=lower($2)
@@ -357,14 +355,19 @@ export function registerPaymentRoutes(app) {
          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
         [String(chain).toLowerCase(), normalizedWallet, message]
       );
-      if (!challenge.rows.length) return res.status(400).json({ error: "Challenge expired or already used" });
+      if (!challenge.rows.length) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ error: "Challenge expired or already used" });
+      }
 
       const valid = await verifyWalletSignature(
         String(chain).toLowerCase(), normalizedWallet, message, signature
       );
-      if (!valid) return res.status(401).json({ error: "Wallet signature is invalid" });
+      if (!valid) {
+        await client.query("ROLLBACK");
+        return res.status(401).json({ error: "Wallet signature is invalid" });
+      }
 
-      await client.query("BEGIN");
       await client.query(
         "UPDATE wallet_challenges SET consumed_at=NOW() WHERE id=$1 AND consumed_at IS NULL",
         [challenge.rows[0].id]
@@ -418,7 +421,7 @@ export function registerPaymentRoutes(app) {
     }
   });
 
-  app.post("/api/community/invoices/:id/verify", requireWalletSession, async (req, res) => {
+  app.post("/api/community/invoices/:id/verify", paymentVerifyLimiter, requireWalletSession, async (req, res) => {
     const txHash = String(req.body?.tx_hash || "").trim();
     if (!txHash || txHash.length > 150) {
       return res.status(400).json({ error: "A valid transaction hash or signature is required" });
@@ -440,10 +443,10 @@ export function registerPaymentRoutes(app) {
       try {
         await client.query("BEGIN");
         const locked = await client.query(
-          "SELECT * FROM payment_invoices WHERE id=$1 AND status='pending' FOR UPDATE",
+          "SELECT * FROM payment_invoices WHERE id=$1 AND status='pending' AND expires_at > NOW() FOR UPDATE",
           [invoice.id]
         );
-        if (!locked.rows.length) throw new Error("Invoice is no longer pending");
+        if (!locked.rows.length) throw new Error("Invoice expired or is no longer pending");
 
         await client.query(
           `INSERT INTO payment_events (chain, tx_hash, event_index, invoice_id, wallet_address, amount_atomic)
