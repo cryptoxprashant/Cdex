@@ -5,11 +5,11 @@ import {ArrowUpRight,ShieldCheck,UploadCloud,Megaphone,Clock3,Image as ImageIcon
 
 const networks=["Ethereum","BNB Chain","Solana","Base","Polygon","Arbitrum","Avalanche","Optimism","Sonic","Tron","Robinhood Chain","Sui","TON","Aptos","Sei","zkSync Era","Linea","Scroll","Mantle","Berachain"];
 const paymentMethods=[
- {id:"ethereum",name:"Ethereum",standard:"USDT · ERC-20",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
- {id:"bsc",name:"BNB Smart Chain",standard:"USDT · BEP-20",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
- {id:"polygon",name:"Polygon",standard:"USDT · Polygon",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
- {id:"solana",name:"Solana",standard:"USDT · SPL",address:"A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"},
- {id:"tron",name:"Tron",standard:"USDT · TRC-20",address:"TYU6y6NLK47q72RDjx8R8u1Rq2bqA4Muw8"}
+ {id:"ethereum",name:"Ethereum",standard:"USDT · ERC-20",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
+ {id:"bsc",name:"BNB Smart Chain",standard:"BSC-USD · BEP-20",asset:"BSC-USD",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
+ {id:"polygon",name:"Polygon",standard:"USDT0 · Polygon",asset:"USDT0",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
+ {id:"solana",name:"Solana",standard:"USDT · SPL",asset:"USDT",address:"A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"},
+ {id:"avalanche",name:"Avalanche C-Chain",standard:"USDT · ERC-20",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"}
 ];
 const bannerPlans=[{name:"24 hours",price:99,days:1},{name:"3 days",price:199,days:3}];
 const boosts=[{name:"24 hours",price:20},{name:"3 days",price:50},{name:"7 days",price:100},{name:"30 days",price:250}];
@@ -65,11 +65,11 @@ export default function Advertising(){
     <label>Project description<textarea rows="4" placeholder="Describe your project and the information users should know"/></label>
     <label className="upload-control"><span>Upload banner image / project artwork</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>setFileName(e.target.files?.[0]?.name||"")}/><small>{fileName||"PNG, JPG, WEBP or GIF — secure upload activates with backend storage."}</small></label>
     <div className="payment-panel">
-     <div className="eyebrow">PAYMENT METHOD</div><h3>Pay with USDT</h3><p className="muted">Choose the network you will use. Send USDT only on the selected network.</p>
+     <div className="eyebrow">PAYMENT METHOD</div><h3>Pay with the supported stablecoin</h3><p className="muted">Choose a network and send only the exact asset shown for that network. The advertised amount is the same on every network.</p>
      <div className="payment-network-grid">{paymentMethods.map(method=><button type="button" key={method.id} className={paymentNetwork===method.id?"payment-network selected":"payment-network"} onClick={()=>setPaymentNetwork(method.id)}><b>{method.name}</b><span>{method.standard}</span></button>)}</div>
      <div className="wallet-address"><div><span className="muted">Receiving wallet · {selectedPayment.name}</span><code>{selectedPayment.address}</code></div><button type="button" className="copy-address" onClick={copyAddress}><Copy size={14}/> Copy</button></div>
      <label>Transaction hash / signature<input value={txHash} onChange={e=>setTxHash(e.target.value)} placeholder="Paste your payment transaction ID after sending"/></label>
-     <p className="payment-warning">Important: use the exact USDT network selected above. Sending on a different network or sending another token may result in lost funds. Verify the wallet address and amount before sending.</p>
+     <p className="payment-warning">Important: send only {selectedPayment.asset} on the selected network. The amount shown is the advertised price, regardless of network. Sending another asset or using another network may result in lost funds.</p>
     </div>
     <div className="order-total"><span>{productLabel} · {selectedPayment.name}</span><strong>{price} USDT</strong></div>
     <button className="wallet-btn" type="submit"><Wallet size={15}/> Submit order details <ArrowUpRight size={15}/></button>
