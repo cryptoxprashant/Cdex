@@ -123,8 +123,11 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
     try {
       const form = document.getElementById(formId);
       if (!form) throw new Error("Order form could not be found.");
+      if (!form.reportValidity()) return;
       const details = collectFormDetails(form);
       if (!details.project_name || !details.contact_email) throw new Error("Enter your project name and contact email first.");
+      if (productCode.startsWith("premium_info_") && details.tokens.length !== Number(productCode.slice(-1))) throw new Error("Enter a network and contract address for every token in this Premium package.");
+      if (productCode.startsWith("booster_") && (!details.token_chain || !details.token_address)) throw new Error("Select the token network and enter its contract address for Token Booster.");
       const auth = await connectAndAuthenticate(chain);
       const created = await post("/api/commerce/orders", { product_code: productCode, details }, auth.session);
       setResult({ ...created, wallet: auth.wallet, chain });
