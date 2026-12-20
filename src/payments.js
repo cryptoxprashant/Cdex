@@ -245,11 +245,12 @@ async function verifyChainPayment(chain, txHash, invoice) {
 
 async function activateMembership(client, invoice) {
   await client.query("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", [
-    invoice.wallet_address.toLowerCase(), invoice.chain
+    invoice.wallet_address.toLowerCase(), invoice.token_chain + ":" + invoice.token_address.toLowerCase()
   ]);
   const current = await client.query(
     `SELECT id, expires_at FROM community_memberships
      WHERE wallet_address = $1 AND chain = $2
+       AND token_chain = $3 AND lower(token_address) = lower($4)
      ORDER BY expires_at DESC NULLS LAST LIMIT 1 FOR UPDATE`,
     [invoice.wallet_address, invoice.chain, invoice.token_chain, invoice.token_address]
   );
