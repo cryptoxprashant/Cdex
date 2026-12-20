@@ -47,7 +47,7 @@ export function atomicAmount(amount, decimals) {
     throw new Error("Invalid token precision");
   }
   const value = String(amount).trim();
-  if (!/^\\d+(?:\\.\\d+)?$/.test(value)) {
+  if (!/^\d+(?:\.\d+)?$/.test(value)) {
     throw new Error("Invalid payment amount");
   }
   const [whole, fraction = ""] = value.split(".");
