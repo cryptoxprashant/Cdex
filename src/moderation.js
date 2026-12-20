@@ -35,12 +35,14 @@ async function ensureCommerceSchema(req, res, next) {
             CHECK (review_status IN ('pending','approved','rejected')),
           details JSONB NOT NULL DEFAULT '{}'::jsonb,
           review_note TEXT,
+          authorization_verified BOOLEAN NOT NULL DEFAULT FALSE,
           reviewed_by TEXT,
           reviewed_at TIMESTAMPTZ,
           paid_at TIMESTAMPTZ,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        ALTER TABLE commerce_orders ADD COLUMN IF NOT EXISTS authorization_verified BOOLEAN NOT NULL DEFAULT FALSE;
         CREATE INDEX IF NOT EXISTS commerce_orders_wallet_idx
           ON commerce_orders (wallet_address, wallet_chain, created_at DESC);
         CREATE INDEX IF NOT EXISTS commerce_orders_admin_idx
