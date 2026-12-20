@@ -4,7 +4,7 @@ import { Connection } from "@solana/web3.js";
 import bs58 from "bs58";
 import { pool } from "./db.js";
 import { requireWalletSession, findSolanaUsdtTransfer, findEvmUsdtTransfer } from "./payments.js";
-import { PAYMENT_CHAINS } from "./payment-config.js";
+import { PAYMENT_CHAINS, matchesPaymentConfig } from "./payment-config.js";
 import rateLimit from "express-rate-limit";
 
 const orderLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
@@ -51,6 +51,7 @@ export function atomicAmount(amount, decimals) {
 
 async function verifyEvm(chain, txHash, invoice) {
   const cfg = PAYMENT_CHAINS[chain];
+  if (!matchesPaymentConfig(chain, invoice)) throw new Error("Invoice token or receiver does not match the approved payment configuration");
   const rpc = cfg?.rpc();
   if (!rpc) throw new Error(`${chain} RPC endpoint is not configured`);
   const provider = new JsonRpcProvider(rpc);
