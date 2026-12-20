@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import WalletConnectButton from "./shared/WalletConnectButton";
 import { Activity, ArrowDownUp, ArrowUpRight, BarChart3, Bell, ChevronDown, CircleHelp, Copy, ExternalLink, Globe2, LayoutDashboard, Menu, MessageCircle, Search, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
@@ -12,7 +13,7 @@ function Logo({pair}) { const src=pair?.token0_image_url; return src ? <img clas
 function Shell({children,active="pairs"}) {
  const [collapsed,setCollapsed]=useState(false),[mobile,setMobile]=useState(false);
  return <div className="app-shell">
-  <header className="topbar"><div className="brand"><button className="icon-btn mobile-menu" onClick={()=>setMobile(!mobile)}><Menu size={19}/></button><span className="brand-mark">C</span><span>THE <b>CDEX</b></span><span className="live-pill"><i/> LIVE MARKETS</span></div><div className="top-actions"><span className="network-status"><i/> API CONNECTION</span><button className="icon-btn"><Bell size={17}/></button><Link className="wallet-btn" href="/premium">Wallet services <ArrowUpRight size={14}/></Link></div></header>
+  <header className="topbar"><div className="brand"><button className="icon-btn mobile-menu" onClick={()=>setMobile(!mobile)}><Menu size={19}/></button><span className="brand-mark">C</span><span>THE <b>CDEX</b></span><span className="live-pill"><i/> LIVE MARKETS</span></div><div className="top-actions"><span className="network-status"><i/> API CONNECTION</span><button className="icon-btn"><Bell size={17}/></button><WalletConnectButton/></div></header>
   <div className="promo-strip"><Link href="/advertising"><span className="promo-live">THE CDEX</span><span className="promo-marquee">Multi-chain market discovery · Token promotion · Community — <b>Advertise on THE CDEX — CLICK HERE</b></span><span className="promo-arrow">↗</span></Link></div>
   <div className="layout">
    <aside className={`sidebar ${collapsed?"collapsed":""} ${mobile?"mobile-open":""}`}>
