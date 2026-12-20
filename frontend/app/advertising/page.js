@@ -71,7 +71,7 @@ export default function Advertising(){
     </div>
     <label>Advertising message / banner text<input required placeholder="Write the message you want displayed"/></label>
     <label>Project description<textarea rows="4" placeholder="Describe your project and the information users should know"/></label>
-    <label className="upload-control"><span>Upload banner image / project artwork</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>setFileName(e.target.files?.[0]?.name||"")}/><small>{fileName||"PNG, JPG, WEBP or GIF — secure upload activates with backend storage."}</small></label>
+    <label className="upload-control"><span>Upload banner image / project artwork</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>setFileName(e.target.files?.[0]?.name||"")}/><small>{fileName||"PNG, JPG, WEBP or GIF · maximum 5 MB. Upload begins after wallet verification."}</small></label>
     <div className="payment-panel">
      <div className="eyebrow">PAYMENT METHOD</div><h3>Pay with the supported stablecoin</h3><p className="muted">Choose the network your wallet will use to sign in. Checkout is not active yet; do not send funds.</p>
      <div className="payment-network-grid">{paymentMethods.map(method=><button type="button" key={method.id} className={paymentNetwork===method.id?"payment-network selected":"payment-network"} onClick={()=>setPaymentNetwork(method.id)}><b>{method.name}</b><span>{method.standard}</span></button>)}</div>
