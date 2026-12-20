@@ -38,10 +38,10 @@ export default function Coin(){
       </div>
       <div className="coin-detail-layout">
         <main className="coin-chart-column">
-          <section className="panel coin-chart-panel"><div className="coin-column-heading"><div><span className="eyebrow">MARKET</span><h2 className="coin-side-title">Price chart</h2></div><span className="live-data-chip">PAIR DATA</span></div><MarketChart chain={chain} address={data.pair_address} pairSymbol={(data.token0_symbol||"TOKEN")+"/"+(data.token1_symbol||"—")}/></section>
+          <section className="panel coin-chart-panel"><div className="coin-column-heading"><div><span className="eyebrow">MARKET</span><h2 className="coin-side-title">Price chart</h2></div><span className="live-data-chip">PAIR DATA</span></div><MarketChart apiBase={API} chain={chain} address={data.pair_address} pairSymbol={(data.token0_symbol||"TOKEN")+"/"+(data.token1_symbol||"—")}/></section>
           <section className="panel transaction-panel">
             <div className="coin-column-heading"><div><span className="eyebrow">ON-CHAIN ACTIVITY</span><h2 className="coin-side-title">Transaction history</h2></div><span className="live-data-chip">SWAPS</span></div>
-            <TransactionHistory chain={chain} address={data.pair_address}/>
+            <TransactionHistory apiBase={API} chain={chain} address={data.pair_address}/>
           </section>
           <section className="panel contract-panel"><h2>Pair & contract information</h2>
             <div className="contract-row"><span>Pair address</span><code>{data.pair_address}</code><button className="icon-btn" onClick={copy}><Copy size={15}/>{copied?"Copied":""}</button><a href={(explorers[chain]||"https://etherscan.io/address/")+data.pair_address} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Explorer</a></div>
