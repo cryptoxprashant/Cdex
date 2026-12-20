@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { COMMERCE_PRODUCTS, atomicAmount, placementDuration } from "../src/commerce.js";
 import { PAYMENT_CHAINS } from "../src/payment-config.js";
-import { findSolanaUsdtTransfer } from "../src/payments.js";
+import { findSolanaUsdtTransfer, findEvmUsdtTransfer } from "../src/payments.js";
+import { Interface } from "ethers";
 import { NETWORKS } from "../src/scanner.js";
 
 test("CDEX commerce catalog keeps approved prices", () => {
@@ -119,4 +120,30 @@ test("Solana payment matcher accepts only exact SPL USDT transfer from the invoi
   const wrongMint = validTx();
   wrongMint.meta.postTokenBalances[0].mint = "NotUSDT";
   assert.equal(findSolanaUsdtTransfer(wrongMint, invoice), null);
+});
+
+
+test("EVM payment matcher accepts only an exact Transfer from the invoice wallet", () => {
+  const iface = new Interface(["event Transfer(address indexed from,address indexed to,uint256 value)"]);
+  const wallet = "0x0000000000000000000000000000000000000001";
+  const receiver = "0x0000000000000000000000000000000000000002";
+  const wrongReceiver = "0x0000000000000000000000000000000000000004";
+  const invoice = { wallet_address: wallet, amount_atomic: "200000000" };
+  const token = PAYMENT_CHAINS.ethereum.token;
+  const makeLog = (from, to, amount, address = token) => ({
+    address,
+    ...iface.encodeEventLog(iface.getEvent("Transfer"), [from, to, BigInt(amount)])
+  });
+
+  const logs = [
+    makeLog(wallet, receiver, "200000000", "0x0000000000000000000000000000000000000003"),
+    makeLog(wallet, receiver, "200000000")
+  ];
+  assert.deepEqual(
+    findEvmUsdtTransfer(logs, invoice, token, receiver),
+    { eventIndex: 1, amountAtomic: "200000000" }
+  );
+  assert.equal(findEvmUsdtTransfer([makeLog(wallet, receiver, "199999999")], invoice, token, receiver), null);
+  assert.equal(findEvmUsdtTransfer([makeLog(wrongReceiver, receiver, "200000000")], invoice, token, receiver), null);
+  assert.equal(findEvmUsdtTransfer([makeLog(wallet, wrongReceiver, "200000000")], invoice, token, receiver), null);
 });
