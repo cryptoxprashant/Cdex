@@ -3,7 +3,7 @@ import { JsonRpcProvider, Interface, getAddress } from "ethers";
 import { Connection } from "@solana/web3.js";
 import bs58 from "bs58";
 import { pool } from "./db.js";
-import { requireWalletSession } from "./payments.js";
+import { requireWalletSession, findSolanaUsdtTransfer } from "./payments.js";
 import { PAYMENT_CHAINS } from "./payment-config.js";
 import rateLimit from "express-rate-limit";
 
@@ -95,29 +95,12 @@ async function verifySolana(txHash, invoice) {
       tx.blockTime * 1000 > new Date(invoice.expires_at).getTime()) {
     throw new Error("Transaction is outside this invoice validity window");
   }
-  const keys = tx.transaction.message.accountKeys.map(item => item.pubkey ? item.pubkey.toBase58() : item.toBase58());
-  const pre = tx.meta.preTokenBalances || [], post = tx.meta.postTokenBalances || [];
-  const instructions = [
-    ...tx.transaction.message.instructions,
-    ...(tx.meta.innerInstructions || []).flatMap(group => group.instructions || [])
-  ];
-  for (let i = 0; i < instructions.length; i++) {
-    const parsed = instructions[i].parsed;
-    if (!parsed || !["transfer", "transferChecked"].includes(parsed.type)) continue;
-    const info = parsed.info || {};
-    const destinationIndex = keys.indexOf(info.destination);
-    const sourceIndex = keys.indexOf(info.source);
-    const mint = info.mint || post.find(item => item.accountIndex === destinationIndex)?.mint;
-    const sourceOwner = pre.find(item => item.accountIndex === sourceIndex)?.owner;
-    const destinationOwner = post.find(item => item.accountIndex === destinationIndex)?.owner;
-    const raw = info.amount ?? info.tokenAmount?.amount;
-    if (mint === invoice.token_contract && sourceOwner === invoice.wallet_address &&
-        destinationOwner === invoice.receiver_address && raw !== undefined &&
-        BigInt(raw) === BigInt(invoice.amount_atomic)) {
-      return { eventIndex: i, amountAtomic: String(raw) };
-    }
+  if (invoice.token_contract !== cfg.mint || invoice.receiver_address !== cfg.receiver) {
+    throw new Error("Solana invoice token or receiver does not match the approved payment configuration");
   }
-  throw new Error("No exact finalized USDT SPL transfer from this wallet to CDEX was found");
+  const match = findSolanaUsdtTransfer(tx, invoice);
+  if (!match) throw new Error("No exact finalized USDT SPL transfer from this wallet to CDEX was found");
+  return match;
 }
 
 async function verifyTransfer(invoice, txHash) {
