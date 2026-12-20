@@ -4,7 +4,7 @@ import { useState } from "react";
 import { upload } from "@vercel/blob/client";
 import { Wallet, ShieldCheck, AlertTriangle, CheckCircle2 } from "lucide-react";
 
-const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
+const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 const CHAINS = {
   ethereum: "0x1", bsc: "0x38", polygon: "0x89", avalanche: "0xa86a"
 };
