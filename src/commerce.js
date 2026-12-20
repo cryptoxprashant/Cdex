@@ -423,6 +423,7 @@ export function registerCommerceRoutes(app) {
         [req.params.id, decision, note, req.adminActor]
       );
       if (decision === "approved") {
+        await client.query("UPDATE commerce_placements SET status='revoked' WHERE order_id=$1 AND status='active'", [req.params.id]);
         await activateOrderPlacements(client, order.rows[0]);
       } else {
         await client.query("UPDATE commerce_placements SET status='revoked' WHERE order_id=$1 AND status='active'", [req.params.id]);
