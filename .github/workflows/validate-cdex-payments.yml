@@ -45,6 +45,8 @@ jobs:
             ! -name '.env' \
             ! -name '.env.*' \
             ! -name 'THE_CDEX_source_backup.zip' \
+            ! -name 'backend-audit.json' \
+            ! -name 'frontend-audit.json' \
             -print | zip -q THE_CDEX_source_backup.zip -@
       - name: Upload source backup artifact
         uses: actions/upload-artifact@v4
