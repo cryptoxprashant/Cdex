@@ -179,7 +179,7 @@ app.listen(PORT, "0.0.0.0", async () => {
     await initializeDatabase();
     console.log("CDEX database is ready");
     startScanner();
-    console.log("CDEX ten-network market scanner started");
+    console.log("CDEX 20-network target scanner started; provider-supported networks only");
   } catch (error) {
     console.error("Startup error:", error.message);
   }
