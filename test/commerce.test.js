@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { COMMERCE_PRODUCTS, atomicAmount, placementDuration } from "../src/commerce.js";
 import { PAYMENT_CHAINS } from "../src/payment-config.js";
+import { NETWORKS } from "../src/scanner.js";
 
 test("CDEX commerce catalog keeps approved prices", () => {
   const expected = {
@@ -51,4 +52,10 @@ test("approved paid placements receive the configured campaign durations", () =>
   assert.equal(placementDuration("booster_7d"), 7);
   assert.equal(placementDuration("booster_30d"), 30);
   assert.equal(placementDuration("premium_info_3"), null);
+});
+
+test("scanner configuration includes the full 20-network target list", () => {
+  assert.equal(NETWORKS.length, 20);
+  assert.equal(NETWORKS.find(network => network.name === "Sonic")?.id, "fantom");
+  assert.equal(NETWORKS.find(network => network.name === "Robinhood Chain")?.id, "robinhood");
 });
