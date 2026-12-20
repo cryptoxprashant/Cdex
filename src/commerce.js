@@ -140,7 +140,95 @@ function validateTokenRef(item) {
   return { chain, address };
 }
 
+
+function placementDuration(productCode) {
+  if (productCode === "banner_standard_1d" || productCode === "booster_1d") return 1;
+  if (productCode === "banner_standard_3d" || productCode === "booster_3d") return 3;
+  if (productCode === "banner_premium_15d") return 15;
+  if (productCode === "booster_7d") return 7;
+  if (productCode === "booster_30d") return 30;
+  return null;
+}
+
+async function activateOrderPlacements(client, order) {
+  const details = order.details || {};
+  const code = order.product_code;
+  const duration = placementDuration(code);
+  const endsAt = duration ? new Date(Date.now() + duration * 86400000) : null;
+  const publicPayload = {
+    project_name: details.project_name || "",
+    token_name: details.token_name || "",
+    ad_text: details.ad_text || "",
+    project_description: details.project_description || "",
+    website_url: details.website_url || "",
+    destination_url: details.destination_url || "",
+    x_url: details.x_url || "",
+    telegram_url: details.telegram_url || "",
+    discord_url: details.discord_url || "",
+    other_links: details.other_links || "",
+    artwork_url: details.artwork_url || ""
+  };
+  const insert = async (type, ref = null) => {
+    await client.query(
+      "INSERT INTO commerce_placements " +
+      "(id, order_id, placement_type, chain, token_address, payload, starts_at, ends_at, status) " +
+      "VALUES ($1,$2,$3,$4,$5,$6::jsonb,NOW(),$7,'active')",
+      [crypto.randomUUID(), order.id, type, ref?.chain || null, ref?.address || null,
+        JSON.stringify(publicPayload), endsAt]
+    );
+  };
+  if (code.startsWith("banner_standard_")) return insert("banner");
+  if (code === "banner_premium_15d") return insert("premium_banner");
+  if (code.startsWith("booster_")) {
+    const ref = (details.tokens || [])[0];
+    if (!ref) throw new Error("Approved Booster order is missing its token reference");
+    return insert("token_booster", ref);
+  }
+  if (code.startsWith("premium_info_")) {
+    const refs = details.tokens || [];
+    if (!refs.length) throw new Error("Approved Premium order is missing token references");
+    for (const ref of refs) await insert("premium_information", ref);
+  }
+}
+
 export function registerCommerceRoutes(app) {
+  app.get("/api/promotions/banner", async (req, res) => {
+    try {
+      const result = await pool.query(
+        "SELECT id, placement_type, payload, starts_at, ends_at FROM commerce_placements " +
+        "WHERE placement_type IN ('banner','premium_banner') AND status='active' " +
+        "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) " +
+        "ORDER BY CASE WHEN placement_type='premium_banner' THEN 0 ELSE 1 END, starts_at DESC LIMIT 20"
+      );
+      res.json(result.rows);
+    } catch { res.status(500).json({ error: "Unable to load active promotions" }); }
+  });
+
+  app.get("/api/promotions/boosted", async (req, res) => {
+    try {
+      const result = await pool.query(
+        "SELECT chain, token_address, payload, starts_at, ends_at FROM commerce_placements " +
+        "WHERE placement_type='token_booster' AND status='active' " +
+        "AND starts_at <= NOW() AND ends_at > NOW() ORDER BY starts_at DESC LIMIT 100"
+      );
+      res.json(result.rows);
+    } catch { res.status(500).json({ error: "Unable to load boosted tokens" }); }
+  });
+
+  app.get("/api/tokens/:chain/:address/premium-profile", async (req, res) => {
+    try {
+      const result = await pool.query(
+        "SELECT chain, token_address, payload, starts_at FROM commerce_placements " +
+        "WHERE placement_type='premium_information' AND status='active' " +
+        "AND lower(chain)=lower($1) AND lower(token_address)=lower($2) " +
+        "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) " +
+        "ORDER BY starts_at DESC LIMIT 1",
+        [String(req.params.chain).toLowerCase(), req.params.address]
+      );
+      res.json({ profile: result.rows[0] || null });
+    } catch { res.status(500).json({ error: "Unable to load approved project profile" }); }
+  });
+
   app.post("/api/commerce/orders", orderLimiter, requireWalletSession, async (req, res) => {
     try {
       const productCode = clean(req.body?.product_code, 50);
@@ -334,6 +422,11 @@ export function registerCommerceRoutes(app) {
         "UPDATE commerce_orders SET review_status=$2, review_note=$3, reviewed_by=$4, reviewed_at=NOW(), updated_at=NOW() WHERE id=$1",
         [req.params.id, decision, note, req.adminActor]
       );
+      if (decision === "approved") {
+        await activateOrderPlacements(client, order.rows[0]);
+      } else {
+        await client.query("UPDATE commerce_placements SET status='revoked' WHERE order_id=$1 AND status='active'", [req.params.id]);
+      }
       await client.query(
         "INSERT INTO moderation_events (actor, action, target_type, target_key, note) VALUES ($1,$2,'commerce_order',$3,$4)",
         [req.adminActor, decision, req.params.id, note]
