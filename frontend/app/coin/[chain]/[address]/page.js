@@ -21,7 +21,7 @@ export default function Coin(){
       .then(setData).catch(e=>setErr(e.message));
   },[chain,address]);
   const copy=async()=>{await navigator.clipboard.writeText(data?.pair_address||address);setCopied(true);setTimeout(()=>setCopied(false),1500);};
-  return <Shell chatChain={chain} chatAddress={data?.token0_address}><div className="page-wrap coin-page">
+  return <Shell chatChain={chain} chatAddress={data?.token0_address||address}><div className="page-wrap coin-page coin-detail-page">
     <div className="eyebrow">CDEX / COIN DETAILS</div>
     {err?<div className="notice warning">{err}. Return to <a href="/">All Pairs</a>.</div>:!data?<div className="panel empty">Loading pair details…</div>:<>
       <div className="coin-hero">
