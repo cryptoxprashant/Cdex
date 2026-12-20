@@ -37,7 +37,9 @@ test("only the five approved payment rails are configured", () => {
   assert.equal(PAYMENT_CHAINS.polygon.symbol, "USDT0");
   assert.equal(PAYMENT_CHAINS.solana.mint, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB");
   assert.equal(PAYMENT_CHAINS.avalanche.decimals, 6);
-  for (const chain of Object.values(PAYMENT_CHAINS)) {
-    assert.equal(chain.receiver, "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E");
+  for (const [name, chain] of Object.entries(PAYMENT_CHAINS)) {
+    assert.equal(chain.receiver, name === "solana"
+      ? "A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"
+      : "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E");
   }
 });
