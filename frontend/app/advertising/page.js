@@ -73,14 +73,12 @@ export default function Advertising(){
     <label>Project description<textarea rows="4" placeholder="Describe your project and the information users should know"/></label>
     <label className="upload-control"><span>Upload banner image / project artwork</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>setFileName(e.target.files?.[0]?.name||"")}/><small>{fileName||"PNG, JPG, WEBP or GIF — secure upload activates with backend storage."}</small></label>
     <div className="payment-panel">
-     <div className="eyebrow">PAYMENT METHOD</div><h3>Pay with the supported stablecoin</h3><p className="muted">Choose a network and send only the exact asset shown for that network. The advertised amount is the same on every network.</p>
+     <div className="eyebrow">PAYMENT METHOD</div><h3>Pay with the supported stablecoin</h3><p className="muted">Choose the network your wallet will use to sign in. Checkout is not active yet; do not send funds.</p>
      <div className="payment-network-grid">{paymentMethods.map(method=><button type="button" key={method.id} className={paymentNetwork===method.id?"payment-network selected":"payment-network"} onClick={()=>setPaymentNetwork(method.id)}><b>{method.name}</b><span>{method.standard}</span></button>)}</div>
-     <div className="wallet-address"><div><span className="muted">Receiving wallet · {selectedPayment.name}</span><code>{selectedPayment.address}</code></div><button type="button" className="copy-address" onClick={copyAddress}><Copy size={14}/> Copy</button></div>
-     <label>Transaction hash / signature<input value={txHash} onChange={e=>setTxHash(e.target.value)} placeholder="Paste your payment transaction ID after sending"/></label>
-     <p className="payment-warning">Important: send only {selectedPayment.asset} on the selected network. The amount shown is the advertised price, regardless of network. Sending another asset or using another network may result in lost funds.</p>
+     <p className="payment-warning">Payments are disabled during verification. Do not transfer USDT or BSC-USD to any receiving address yet. Your order can be submitted for review without making a payment.</p>
     </div>
     <div className="order-total"><span>{productLabel} · {selectedPayment.name}</span><strong>{price} USDT</strong></div>
-    <CommerceOrderButton productCode={productCode} formId="cdex-ad-order-form" label="Connect wallet and submit order"/> 
+    <CommerceOrderButton productCode={productCode} formId="cdex-ad-order-form" paymentNetwork={paymentNetwork} label="Connect wallet and submit order"/> 
     {submitted&&<div className="notice warning" role="status">Order preview only. Payment checkout remains disabled until verification is complete.</div>}
    </form>
   </section>
