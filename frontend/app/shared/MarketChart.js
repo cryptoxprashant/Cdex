@@ -7,7 +7,7 @@ function compactVolume(v){return new Intl.NumberFormat("en-US",{notation:"compac
 function average(values,n){return values.map((_,i)=>i<n-1?null:values.slice(i-n+1,i+1).reduce((a,b)=>a+b,0)/n)}
 function ema(values,n){const k=2/(n+1);let prev=null;return values.map(v=>{prev=prev===null?v:v*k+prev*(1-k);return prev})}
 function pathFor(values,xAt,yAt){let d="";values.forEach((v,i)=>{if(v==null||!Number.isFinite(v))return;d+=(d?"L":"M")+xAt(i)+","+yAt(v)});return d}
-const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-staging.onrender.com").replace(/\\/$/,"");\nexport default function MarketChart({chain,address,pairSymbol,apiBase=API}){
+const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
  const [timeframe,setTimeframe]=useState("1h"),[candles,setCandles]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState("");
  const [visibleBars,setVisibleBars]=useState(80),[panOffset,setPanOffset]=useState(0);
  const [active,setActive]=useState(["EMA 20","EMA 50"]),[showToolMenu,setShowToolMenu]=useState(false);
