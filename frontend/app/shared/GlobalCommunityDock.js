@@ -32,8 +32,9 @@ export default function GlobalCommunityDock({activeChain="",activeAddress=""}){
     return pairs.filter(p=>{const k=p.chain+":"+p.token0_address;if(seen.has(k))return false;seen.add(k);return true});
   },[pairs]);
   const current=options.find(p=>p.chain+":"+p.token0_address===selected);
-  return <aside className="community-dock" aria-label="Token community chat">
-    <div className="community-dock-head"><div><span className="eyebrow">CDEX COMMUNITY</span><h2><MessageCircle size={17}/> Token Chat</h2></div><span className="private-chip">PRIVATE</span></div>
+  return <aside className={`community-dock ${collapsed?"is-collapsed":""}`} aria-label="Token community chat">
+    <div className="community-dock-head"><div className="community-dock-title"><span className="eyebrow">CDEX COMMUNITY</span><h2><MessageCircle size={17}/> Token Chat</h2></div><div className="community-dock-actions"><span className="private-chip">PRIVATE</span><button type="button" className="community-dock-toggle" aria-label={collapsed?"Open Community Chat":"Hide Community Chat"} onClick={()=>setCollapsed(v=>!v)}>{collapsed?<ChevronRight size={15}/>:<ChevronLeft size={15}/>}<span>{collapsed?"Open":"Hide"}</span></button></div></div>
+    {!collapsed&&<>
     <p className="muted">Separate private rooms for each token. Active paid members only.</p>
     <label className="community-token-picker">SELECT TOKEN
       <select value={selected} onChange={e=>setSelected(e.target.value)} disabled={loading||!options.length}>
@@ -48,5 +49,6 @@ export default function GlobalCommunityDock({activeChain="",activeAddress=""}){
       <TokenCommunityChat key={selected} tokenChain={current.chain} tokenAddress={current.token0_address}/>
     </div>:<div className="community-dock-empty"><RefreshCw size={17}/><span>{loading?"Loading token rooms…":"Token rooms will appear when market pairs are available."}</span></div>}
     <p className="community-dock-foot">200 USDT / 30 days · Membership checked by the backend for every room request.</p>
+    </>}
   </aside>;
 }
