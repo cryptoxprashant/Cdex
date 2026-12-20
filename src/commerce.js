@@ -43,7 +43,7 @@ function adminOnly(req, res, next) {
   next();
 }
 
-function atomicAmount(amount, decimals) {
+export function atomicAmount(amount, decimals) {
   const [whole, fraction = ""] = String(amount).split(".");
   if (fraction.length > decimals) throw new Error("Unsupported payment precision");
   return (BigInt(whole) * (10n ** BigInt(decimals)) +
