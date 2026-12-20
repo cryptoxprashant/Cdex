@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { pool } from "./db.js";
+import { requireWalletSession } from "./payments.js";
 
 function requireAdmin(req, res, next) {
   const expected = process.env.CDEX_ADMIN_TOKEN;
@@ -15,6 +16,32 @@ function requireAdmin(req, res, next) {
 }
 
 export function registerModerationRoutes(app) {
+
+  app.post("/api/tokens/:chain/:address/submit", requireWalletSession, async (req, res) => {
+    const chain = String(req.params.chain || "").toLowerCase();
+    const address = String(req.params.address || "").trim();
+    const tokenName = String(req.body?.token_name || "").trim().slice(0, 120);
+    if (!/^[a-z0-9_-]{2,40}$/.test(chain) || !address || address.length > 128 || !tokenName) {
+      return res.status(400).json({ error: "Valid token network, contract address and token name are required" });
+    }
+    try {
+      const result = await pool.query(
+        `INSERT INTO approved_tokens (chain, token_address, status, token_name, submitted_by)
+         VALUES ($1,$2,'pending',$3,$4)
+         ON CONFLICT (chain, token_address) DO UPDATE SET
+           token_name=CASE WHEN approved_tokens.status IN ('pending','rejected') THEN EXCLUDED.token_name ELSE approved_tokens.token_name END,
+           status=CASE WHEN approved_tokens.status='rejected' THEN 'pending' ELSE approved_tokens.status END,
+           submitted_by=CASE WHEN approved_tokens.status IN ('pending','rejected') THEN EXCLUDED.submitted_by ELSE approved_tokens.submitted_by END,
+           updated_at=NOW()
+         RETURNING chain, token_address, status, token_name, created_at`,
+        [chain, address, tokenName, req.walletSession.wallet_address]
+      );
+      res.status(202).json({ token: result.rows[0], message: "Token submitted for manual review" });
+    } catch {
+      res.status(500).json({ error: "Unable to submit token for review" });
+    }
+  });
+
   app.get("/api/tokens/:chain/:address/eligibility", async (req, res) => {
     try {
       const result = await pool.query(
