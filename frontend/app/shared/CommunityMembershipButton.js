@@ -90,6 +90,7 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress }) 
       <b>Payment invoice</b>
       <div className="order-total"><span>Amount · {invoice.token}</span><strong>{invoice.amount} {invoice.token}</strong></div>
       <p className="muted">Network: {invoice.chain} · Invoice expires: {new Date(invoice.expires_at).toLocaleString()}</p>
+      <p className="muted">Stablecoin contract: <code>{invoice.asset_contract}</code> · Decimals: {invoice.decimals}</p>
       <div className="wallet-address"><code>{invoice.receiver}</code><button type="button" className="copy-address" onClick={copyAddress}><Copy size={14}/> Copy</button></div>
       <label>Transaction hash / signature<input value={txHash} onChange={e=>setTxHash(e.target.value)} placeholder="Paste your payment transaction ID"/></label>
       <button type="button" className="wallet-btn" disabled={busy || !txHash.trim()} onClick={verifyPayment}>Verify payment</button>
