@@ -408,7 +408,7 @@ export function registerCommerceRoutes(app) {
         ? "WHERE review_status=$1" : "WHERE payment_status=$1";
       const result = await pool.query(
         `SELECT id, wallet_address, wallet_chain, product_code, product_label, amount_usd,
-                payment_status, review_status, details, created_at, paid_at
+                payment_status, review_status, authorization_verified, details, created_at, paid_at
          FROM commerce_orders ${where} ORDER BY created_at DESC LIMIT 300`,
         status === "all" ? [] : [status]
       );
@@ -427,13 +427,18 @@ export function registerCommerceRoutes(app) {
       await client.query("BEGIN");
       const order = await client.query("SELECT * FROM commerce_orders WHERE id=$1 FOR UPDATE", [req.params.id]);
       if (!order.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Order not found" }); }
+      const authorizationVerified = req.body?.authorization_verified === true;
       if (decision === "approved" && order.rows[0].payment_status !== "paid") {
         await client.query("ROLLBACK");
         return res.status(409).json({ error: "Only paid orders can be approved" });
       }
+      if (decision === "approved" && order.rows[0].product_code.startsWith("premium_info_") && !authorizationVerified && !order.rows[0].authorization_verified) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: "Independent token-owner or authorized-representative verification is required before approval" });
+      }
       await client.query(
-        "UPDATE commerce_orders SET review_status=$2, review_note=$3, reviewed_by=$4, reviewed_at=NOW(), updated_at=NOW() WHERE id=$1",
-        [req.params.id, decision, note, req.adminActor]
+        "UPDATE commerce_orders SET review_status=$2, review_note=$3, reviewed_by=$4, reviewed_at=NOW(), updated_at=NOW(), authorization_verified=CASE WHEN $5 THEN TRUE WHEN $2='rejected' THEN FALSE ELSE authorization_verified END WHERE id=$1",
+        [req.params.id, decision, note, req.adminActor, authorizationVerified]
       );
       if (decision === "approved") {
         await client.query("UPDATE commerce_placements SET status='revoked' WHERE order_id=$1 AND status='active'", [req.params.id]);
