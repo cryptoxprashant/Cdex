@@ -88,3 +88,19 @@
 .coin-chat-column{display:none}
 @media(max-width:1180px){.community-dock{width:275px;flex-basis:275px}.coin-detail-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:720px){.layout{display:block}.community-dock{position:sticky;top:66px;width:auto;max-height:540px;max-width:none;border-right:0;border-bottom:1px solid var(--line);padding:14px}.community-dock .chat-messages{max-height:220px!important}.coin-detail-layout{grid-template-columns:1fr}}
+
+
+/* Community dock collapse / reopen control */
+.community-dock-actions{display:flex;align-items:center;gap:7px}
+.community-dock-toggle{display:inline-flex;align-items:center;gap:3px;padding:5px 7px;border:1px solid #294158;border-radius:5px;background:#0d1b29;color:#9bdcec;font-size:9px;cursor:pointer}
+.community-dock-toggle:hover{border-color:#58c7e8;background:#11283a}
+.community-dock.is-collapsed{width:54px;flex-basis:54px;padding:12px 6px;overflow:visible}
+.community-dock.is-collapsed .community-dock-head{flex-direction:column;gap:8px}
+.community-dock.is-collapsed .community-dock-title,.community-dock.is-collapsed .private-chip{display:none}
+.community-dock.is-collapsed .community-dock-actions{justify-content:center}
+.community-dock.is-collapsed .community-dock-toggle{flex-direction:column;gap:2px;padding:8px 5px}
+.community-dock.is-collapsed .community-dock-toggle span{font-size:8px}
+.coin-detail-page .coin-detail-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.coin-detail-page .coin-info-column{min-width:0}
+@media(max-width:1180px){.coin-detail-page .coin-detail-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){.community-dock.is-collapsed{width:auto;max-height:none;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line)}.community-dock.is-collapsed .community-dock-head{flex-direction:row;justify-content:flex-end}.community-dock.is-collapsed .community-dock-title{display:none}.coin-detail-page .coin-detail-layout{grid-template-columns:1fr}}
