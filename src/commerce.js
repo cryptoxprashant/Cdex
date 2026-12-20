@@ -43,10 +43,20 @@ function adminOnly(req, res, next) {
 }
 
 export function atomicAmount(amount, decimals) {
-  const [whole, fraction = ""] = String(amount).split(".");
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) {
+    throw new Error("Invalid token precision");
+  }
+  const value = String(amount).trim();
+  if (!/^\\d+(?:\\.\\d+)?$/.test(value)) {
+    throw new Error("Invalid payment amount");
+  }
+  const [whole, fraction = ""] = value.split(".");
   if (fraction.length > decimals) throw new Error("Unsupported payment precision");
-  return (BigInt(whole) * (10n ** BigInt(decimals)) +
-    BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0")).toString();
+  const scale = 10n ** BigInt(decimals);
+  const atomic = BigInt(whole) * scale +
+    BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0");
+  if (atomic <= 0n) throw new Error("Payment amount must be greater than zero");
+  return atomic.toString();
 }
 
 async function verifyEvm(chain, txHash, invoice) {
