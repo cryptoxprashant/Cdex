@@ -22,6 +22,10 @@ app.get("/", (req, res) => {
   res.json({ name: "CDEX API", status: "running" });
 });
 
+app.get("/api/wallet/session", requireWalletSession, (req, res) => {
+  res.json({ wallet_address: req.walletSession.wallet_address, chain: req.walletSession.chain });
+});
+
 
 registerPaymentRoutes(app);
 registerModerationRoutes(app);
