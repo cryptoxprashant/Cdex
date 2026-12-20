@@ -404,12 +404,16 @@ export function registerPaymentRoutes(app) {
     }
     if (!invoiceResult.rows.length) return res.status(404).json({ error: "Invoice not found" });
     const invoice = invoiceResult.rows[0];
-    if (invoice.status === "paid") return res.json({ status: "paid", expires_at: invoice.membership_expires_at });
-    if (new Date(invoice.expires_at) < new Date()) return res.status(410).json({ error: "Invoice expired" });
-
     const txHash = ["ethereum", "bsc", "polygon", "avalanche"].includes(invoice.chain)
       ? submittedTxHash.toLowerCase()
       : submittedTxHash;
+    if (invoice.status === "paid") {
+      if (invoice.tx_hash !== txHash) {
+        return res.status(409).json({ error: "Invoice was already paid with a different transaction" });
+      }
+      return res.json({ status: "paid", expires_at: invoice.membership_expires_at });
+    }
+    if (new Date(invoice.expires_at) < new Date()) return res.status(410).json({ error: "Invoice expired" });
 
     try {
       const event = await verifyChainPayment(invoice.chain, txHash, invoice);
