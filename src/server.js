@@ -7,6 +7,8 @@ import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 
 const app = express();
+// Render terminates TLS and forwards one trusted proxy hop; required for safe client IP rate limiting.
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 10000;
 
 app.use(helmet());
