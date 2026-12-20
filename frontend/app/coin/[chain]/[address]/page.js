@@ -5,6 +5,7 @@ import Shell from "../../../shared/Shell";
 import PremiumTokenProfile from "../../../shared/PremiumTokenProfile";
 import TokenBoosterBadge from "../../../shared/TokenBoosterBadge";
 import MarketChart from "../../../shared/MarketChart";
+import TransactionHistory from "../../../shared/TransactionHistory";
 import {Copy,ExternalLink} from "lucide-react";
 
 const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-y3zs.onrender.com").replace(/\/$/,"");
@@ -40,7 +41,7 @@ export default function Coin(){
           <section className="panel coin-chart-panel"><div className="coin-column-heading"><div><span className="eyebrow">MARKET</span><h2 className="coin-side-title">Price chart</h2></div><span className="live-data-chip">PAIR DATA</span></div><MarketChart chain={chain} address={data.pair_address} pairSymbol={(data.token0_symbol||"TOKEN")+"/"+(data.token1_symbol||"—")}/></section>
           <section className="panel transaction-panel">
             <div className="coin-column-heading"><div><span className="eyebrow">ON-CHAIN ACTIVITY</span><h2 className="coin-side-title">Transaction history</h2></div><span className="live-data-chip">SWAPS</span></div>
-            <div className="transaction-empty"><span className="transaction-empty-mark">↕</span><strong>Transaction feed connection pending</strong><p>Buy and sell swaps will be listed here with time, wallet, amount, USD value and an explorer link. No sample transactions are displayed as real activity.</p></div>
+            <TransactionHistory chain={chain} address={data.pair_address}/>
           </section>
           <section className="panel contract-panel"><h2>Pair & contract information</h2>
             <div className="contract-row"><span>Pair address</span><code>{data.pair_address}</code><button className="icon-btn" onClick={copy}><Copy size={15}/>{copied?"Copied":""}</button><a href={(explorers[chain]||"https://etherscan.io/address/")+data.pair_address} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Explorer</a></div>
