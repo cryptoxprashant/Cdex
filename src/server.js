@@ -308,8 +308,6 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
   if (!network) return res.status(400).json({ error: "Unsupported network" });
   if (!address || address.length > 128) return res.status(400).json({ error: "Invalid pool address" });
-  if (!process.env.COINGECKO_API_KEY) return res.status(503).json({ error: "Market data provider is not configured" });
-
   const cacheKey = chain + ":" + address.toLowerCase() + ":" + limit;
   const cached = tradeCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return res.json(cached.value);
@@ -317,9 +315,9 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
   try {
     const requestTrades = async token => {
       const query = new URLSearchParams({ per_page: String(limit), token });
-      const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/trades?${query}`;
+      const url = `https://api.geckoterminal.com/api/v2/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/trades?${query}`;
       const response = await fetch(url, {
-        headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
+        headers: { accept: "application/json;version=20230302" },
         signal: AbortSignal.timeout(15000)
       });
       const payload = await response.json().catch(() => ({}));
