@@ -71,7 +71,13 @@ export default function AdminOrdersPage() {
             <select value={filter} onChange={e => setFilter(e.target.value)} aria-label="Order filter">
               <option value="all">All orders</option><option value="unpaid">Unpaid</option><option value="paid">Paid</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
             </select>
-            <button className="outline-btn" disabled={busy} onClick={load}><RefreshCw size={14}/> Refresh</button>
+            <button className="outline-btn" disabled={busy} onClick={async () => {
+              setBusy(true); setError("");
+              try { await api("/api/admin/commerce/authorization-test-fixture", { method: "POST", body: JSON.stringify({}) }); await load(); }
+              catch (e) { setError(e.message); }
+              finally { setBusy(false); }
+            }}>Create unpaid authorization test</button>
+        <button className="outline-btn" disabled={busy} onClick={load}><RefreshCw size={14}/> Refresh</button>
           </div>
         </div>
         {orders.length === 0 ? <p className="muted">No orders in this filter.</p> : <div style={{ display: "grid", gap: 14, marginTop: 14 }}>
