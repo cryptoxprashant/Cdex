@@ -372,3 +372,25 @@
   .coin-detail-layout { grid-template-columns: minmax(0, 1fr); }
   .coin-info-column { grid-column: 1; }
 }
+
+
+/* FINAL Coin Details workspace: explicit sizing overrides replace conflicting legacy fixed heights */
+.coin-detail-page{width:100%;max-width:none;min-width:0}
+.coin-detail-page .coin-detail-layout{display:grid!important;grid-template-columns:minmax(0,1fr) 306px!important;gap:12px!important;align-items:start;width:100%;margin:0}
+.coin-detail-page .coin-chart-column{display:flex;flex-direction:column;min-width:0;width:100%;gap:10px}
+.coin-detail-page .coin-info-column{display:flex;flex-direction:column;gap:10px;min-width:0;width:100%}
+.coin-detail-page .coin-chart-panel{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;padding:0 8px 8px}
+.coin-detail-page .cdex-pro-chart{width:100%;min-width:0;overflow:visible}
+.coin-detail-page .pro-chart-workspace{display:flex!important;align-items:stretch!important;height:auto!important;min-height:0!important;max-height:none!important;width:100%;overflow:visible!important}
+.coin-detail-page .pro-chart-stack{display:flex!important;flex:1 1 0!important;flex-direction:column!important;width:auto!important;height:auto!important;min-width:0;min-height:0!important;max-height:none!important;overflow:visible!important}
+.coin-detail-page .pro-chart-plot{position:relative;display:block;flex:0 0 auto;width:100%;height:clamp(480px,60vh,700px)!important;min-height:480px!important;max-height:700px!important;overflow:hidden}
+.coin-detail-page .pro-lwc-host{display:block;width:100%;height:clamp(480px,60vh,700px)!important;min-height:480px!important;max-height:700px!important}
+.coin-detail-page .pro-drawing-overlay{height:clamp(480px,60vh,700px)!important;min-height:480px!important;max-height:700px!important}
+.coin-detail-page .pro-indicator-pane{position:relative;display:grid!important;grid-template-columns:120px minmax(0,1fr)!important;align-items:stretch;flex:0 0 170px!important;width:100%;height:170px!important;min-height:170px!important;max-height:none!important;overflow:visible!important;border-top:1px solid #26394d;background:#07111d}
+.coin-detail-page .pro-indicator-pane.expanded{flex-basis:250px!important;height:250px!important;min-height:250px!important}
+.coin-detail-page .pro-pane-chart{display:block;width:100%;height:170px!important;min-height:170px!important;overflow:hidden}
+.coin-detail-page .pro-indicator-pane.expanded .pro-pane-chart{height:250px!important;min-height:250px!important}
+.coin-detail-page .coin-transactions-wide{width:100%;min-width:0;margin-top:12px;padding:12px;background:#0a131f;border:1px solid #263548;border-radius:6px}
+.coin-detail-page .coin-transactions-wide .transaction-table-wrap{width:100%;overflow-x:auto}
+@media(max-width:1100px){.coin-detail-page .coin-detail-layout{grid-template-columns:minmax(0,1fr) 270px!important}}
+@media(max-width:820px){.coin-detail-page .coin-detail-layout{grid-template-columns:minmax(0,1fr)!important}.coin-detail-page .coin-info-column{grid-column:1;grid-row:2}.coin-detail-page .pro-chart-plot,.coin-detail-page .pro-lwc-host{height:clamp(400px,58vh,560px)!important;min-height:400px!important;max-height:560px!important}.coin-detail-page .pro-drawing-overlay{height:clamp(400px,58vh,560px)!important;min-height:400px!important;max-height:560px!important}.coin-detail-page .pro-indicator-pane{grid-template-columns:86px minmax(0,1fr)!important}}
