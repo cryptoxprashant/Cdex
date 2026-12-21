@@ -223,7 +223,7 @@ export async function initializeDatabase() {
       wallet_address TEXT NOT NULL,
       chain TEXT NOT NULL,
       pair_address TEXT NOT NULL,
-      created_at TIMESTAMPTZ DEFAULT NOW(),
+      created_at TIMESTAMPTZ DEFAULT NOW()
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS user_watchlist_identity_idx
