@@ -5,7 +5,7 @@ import Shell from "./Shell";
 import {Star,ArrowUpRight,RefreshCw} from "lucide-react";
 const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-y3zs.onrender.com").replace(/\/$/,"");
 const pct=n=>n==null?"—":(Number(n)>=0?"+":"")+Number(n).toFixed(2)+"%";
-const money=n=>{if(n==null||n==="")return "—";const value=Number(n);if(!Number.isFinite(value))return "—";return Math.abs(value)>=1000?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:2}).format(value):value.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:value<1?8:2)};};
+const money=n=>{if(n==null||n==="")return "—";const value=Number(n);if(!Number.isFinite(value))return "—";return Math.abs(value)>=1000?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:2}).format(value):value.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:value<1?8:2});};};
 export default function MarketRankings({direction="gainers"}){
  const [pairs,setPairs]=useState([]),[period,setPeriod]=useState("24h"),[network,setNetwork]=useState("all"),[loading,setLoading]=useState(true),[error,setError]=useState(""),[session,setSession]=useState("");
  useEffect(()=>{const read=()=>setSession(localStorage.getItem("cdex_wallet_session")||"");read();window.addEventListener("cdex-wallet-authenticated",read);return()=>window.removeEventListener("cdex-wallet-authenticated",read)},[]);
