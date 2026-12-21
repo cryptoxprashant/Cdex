@@ -182,16 +182,22 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
     <div className="eyebrow">SECURE ORDER SUBMISSION</div>
     <p className="muted">Selected wallet network: <b>{chain}</b></p>
     <button type="button" className="wallet-btn" disabled={busy || !productCode} onClick={createOrder}>
-      <Wallet size={15}/> {busy ? "Connecting wallet…" : label}
+      <Wallet size={15}/> {busy ? "Signing in and creating order…" : label}
     </button>
     <p className="muted" style={{ marginTop: 8 }}>Your wallet signs a login message only. This does not authorize a token transfer.</p>
     {error && <div className="notice warning" role="alert"><AlertTriangle size={15}/> {error}</div>}
     {result && <div className="notice" role="status">
       <CheckCircle2 size={16}/> Order created: <b>{result.order?.id}</b>.
       {result.payment_enabled
-        ? " Payment invoice created. Pay only the exact asset and amount shown below."
-        : " Checkout is still disabled while payment verification is tested. Do not send funds."}
-      <div className="muted">Wallet: {result.wallet} · Payment network: {result.chain}</div>
+        ? " Payment invoice created. Check the network, amount and receiving address below before paying."
+        : " Order draft created, but no payment invoice was issued because staging payments are disabled."}
+      <div className="muted">Wallet login: {result.wallet} · Selected network: {result.chain}</div>
+    </div>}
+    {result && !result.payment_enabled && <div className="payment-panel" style={{ marginTop: 12 }}>
+      <b>Invoice not issued</b>
+      <p className="muted">Your wallet connection only verified your identity. It did not create a USDT invoice or send funds.</p>
+      <p className="muted">CDEX staging payments are switched off while verification tests are completed. Do not transfer USDT to an old or manually copied address.</p>
+      <span className="notice warning">Status: order draft saved · payment not requested · no funds due</span>
     </div>}
     {result?.invoice && <div className="payment-panel" style={{ marginTop: 12 }}>
       <b>Payment invoice</b>
