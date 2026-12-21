@@ -191,3 +191,24 @@
 .trade-kind{display:inline-block;padding:4px 6px;border-radius:3px;font-size:8px;font-weight:700;letter-spacing:.5px}
 .trade-buy{background:#12372f;color:#48d7a4}
 .trade-sell{background:#3b2029;color:#f18a96}
+
+
+/* Coin detail trading-terminal rebuild: preserve the CDEX navigation/chat rail. */
+.coin-detail-page .stats-grid{display:none}
+.coin-detail-page .coin-detail-layout{display:grid;grid-template-columns:minmax(0,1fr) 286px;gap:12px;align-items:start;margin-top:10px}
+.coin-detail-page .coin-chart-column{min-width:0;grid-column:1;grid-row:1}
+.coin-detail-page .coin-info-column{min-width:0;grid-column:2;grid-row:1}
+.coin-detail-page .coin-chart-panel{padding:12px;background:#08121e;border:1px solid #1c2c3e}
+.coin-detail-page .coin-column-heading{margin-bottom:8px}
+.coin-detail-page .coin-side-title{font-size:13px}
+.coin-detail-page .coin-project-panel{position:sticky;top:78px;background:#0b1623;border:1px solid #1e3044}
+.coin-detail-page .coin-full-transactions{margin-top:12px;padding:13px;background:#08121e;border:1px solid #1c2c3e}
+.coin-detail-page .coin-hero{margin-bottom:8px;padding:10px 12px;background:#0a1521;border:1px solid #1d2d40;border-radius:6px}
+.coin-detail-page .pro-lwc-host{height:520px!important}
+.coin-detail-page .pro-drawing-overlay{height:520px!important}
+.coin-detail-page .pro-chart-plot{border:0;border-radius:0}
+.coin-detail-page .pro-chart-head{margin-top:2px}
+.coin-detail-page .pro-chart-footer{padding-top:7px;border-top:1px solid #1b2b3d}
+@media(max-width:1180px){.coin-detail-page .coin-detail-layout{grid-template-columns:minmax(0,1fr) 260px}}
+@media(max-width:900px){.coin-detail-page .coin-detail-layout{grid-template-columns:1fr}.coin-detail-page .coin-info-column{grid-column:1;grid-row:2}.coin-detail-page .coin-project-panel{position:static}}
+@media(max-width:720px){.coin-detail-page .pro-lwc-host{height:360px!important}.coin-detail-page .pro-drawing-overlay{height:360px!important}}
