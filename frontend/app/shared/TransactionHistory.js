@@ -31,7 +31,11 @@ export default function TransactionHistory({ chain, address, apiBase = API }) {
     try {
       const response = await fetch(`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/trades?limit=50`, { cache: "no-store", signal });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || "Unable to load swap history.");
+      if (!response.ok) {
+        const statuses = body.provider_status ? " [provider " + body.provider_status + (body.quote_provider_status ? " / " + body.quote_provider_status : "") + "]" : "";
+        const detail = body.provider_message ? " — " + body.provider_message : "";
+        throw new Error((body.error || "Unable to load swap history.") + statuses + detail);
+      }
       setTrades(Array.isArray(body.trades) ? body.trades : []);
     } catch (e) {
       if (e.name !== "AbortError") {
