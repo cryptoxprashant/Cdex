@@ -412,6 +412,169 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
   }
 });
 
+
+const personalDataLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+
+app.get("/api/user/watchlist", personalDataLimiter, requireWalletSession, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT w.id, w.chain, w.pair_address, w.created_at,
+              p.token0_symbol, p.token1_symbol, p.price_usd, p.price_change_24h,
+              p.liquidity_usd, p.volume_24h_usd
+       FROM user_watchlist w
+       LEFT JOIN pairs p ON p.chain=w.chain AND lower(p.pair_address)=lower(w.pair_address)
+       WHERE lower(w.wallet_address)=lower($1)
+       ORDER BY w.created_at DESC`,
+      [req.walletSession.wallet_address]
+    );
+    res.json(result.rows);
+  } catch { res.status(500).json({ error: "Unable to load your watchlist" }); }
+});
+
+app.post("/api/user/watchlist", personalDataLimiter, requireWalletSession, async (req, res) => {
+  try {
+    const chain=String(req.body?.chain||"").toLowerCase();
+    const pairAddress=String(req.body?.pair_address||"").trim();
+    if (!NETWORKS.some(n=>n.id===chain) || !pairAddress || pairAddress.length>128)
+      return res.status(400).json({ error: "A supported network and valid pair address are required" });
+    const pair=await pool.query("SELECT 1 FROM pairs WHERE chain=$1 AND lower(pair_address)=lower($2) LIMIT 1",[chain,pairAddress]);
+    if (!pair.rows.length) return res.status(404).json({ error: "Market pair not found" });
+    const result=await pool.query(
+      `INSERT INTO user_watchlist (wallet_address,chain,pair_address)
+       VALUES ($1,$2,$3) ON CONFLICT DO NOTHING
+       RETURNING id,chain,pair_address,created_at`,
+      [req.walletSession.wallet_address,chain,pairAddress]
+    );
+    res.status(201).json(result.rows[0] || { saved:true, already_exists:true, chain, pair_address:pairAddress });
+  } catch { res.status(500).json({ error: "Unable to save this market to your watchlist" }); }
+});
+
+app.delete("/api/user/watchlist/:id", personalDataLimiter, requireWalletSession, async (req, res) => {
+  try {
+    const id=Number(req.params.id);
+    if (!Number.isSafeInteger(id)||id<1) return res.status(400).json({error:"Invalid watchlist item"});
+    const result=await pool.query("DELETE FROM user_watchlist WHERE id=$1 AND lower(wallet_address)=lower($2) RETURNING id",[id,req.walletSession.wallet_address]);
+    if (!result.rows.length) return res.status(404).json({error:"Watchlist item not found"});
+    res.json({deleted:true});
+  } catch { res.status(500).json({error:"Unable to remove watchlist item"}); }
+});
+
+app.get("/api/user/alerts", personalDataLimiter, requireWalletSession, async (req,res)=>{
+  try {
+    const result=await pool.query(
+      `SELECT a.id,a.chain,a.pair_address,a.condition,a.target_price,a.status,a.triggered_at,a.created_at,
+              p.token0_symbol,p.token1_symbol,p.price_usd
+       FROM price_alerts a LEFT JOIN pairs p
+         ON p.chain=a.chain AND lower(p.pair_address)=lower(a.pair_address)
+       WHERE lower(a.wallet_address)=lower($1)
+       ORDER BY a.created_at DESC LIMIT 200`,
+      [req.walletSession.wallet_address]
+    );
+    res.json(result.rows);
+  } catch { res.status(500).json({error:"Unable to load your price alerts"}); }
+});
+
+app.post("/api/user/alerts", personalDataLimiter, requireWalletSession, async (req,res)=>{
+  try {
+    const chain=String(req.body?.chain||"").toLowerCase();
+    const pairAddress=String(req.body?.pair_address||"").trim();
+    const condition=String(req.body?.condition||"");
+    const target=Number(req.body?.target_price);
+    if (!NETWORKS.some(n=>n.id===chain)||!pairAddress||pairAddress.length>128||
+        !["above","below"].includes(condition)||!Number.isFinite(target)||target<=0)
+      return res.status(400).json({error:"Choose a valid market, above/below condition and positive target price"});
+    const pair=await pool.query("SELECT 1 FROM pairs WHERE chain=$1 AND lower(pair_address)=lower($2) LIMIT 1",[chain,pairAddress]);
+    if (!pair.rows.length) return res.status(404).json({error:"Market pair not found"});
+    const count=await pool.query("SELECT count(*)::int AS n FROM price_alerts WHERE lower(wallet_address)=lower($1) AND status='active'",[req.walletSession.wallet_address]);
+    if (count.rows[0].n>=100) return res.status(429).json({error:"You can have up to 100 active alerts"});
+    const result=await pool.query(
+      `INSERT INTO price_alerts (wallet_address,chain,pair_address,condition,target_price)
+       VALUES ($1,$2,$3,$4,$5)
+       RETURNING id,chain,pair_address,condition,target_price,status,created_at`,
+      [req.walletSession.wallet_address,chain,pairAddress,condition,target]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch { res.status(500).json({error:"Unable to create your price alert"}); }
+});
+
+app.delete("/api/user/alerts/:id", personalDataLimiter, requireWalletSession, async (req,res)=>{
+  try {
+    const id=Number(req.params.id);
+    if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Invalid alert"});
+    const result=await pool.query(
+      `UPDATE price_alerts SET status='cancelled'
+       WHERE id=$1 AND lower(wallet_address)=lower($2) AND status='active' RETURNING id`,
+      [id,req.walletSession.wallet_address]
+    );
+    if(!result.rows.length)return res.status(404).json({error:"Active alert not found"});
+    res.json({cancelled:true});
+  } catch { res.status(500).json({error:"Unable to cancel this alert"}); }
+});
+
+app.get("/api/user/notifications", personalDataLimiter, requireWalletSession, async(req,res)=>{
+  try {
+    const result=await pool.query(
+      `SELECT id,alert_id,title,body,read_at,created_at FROM user_notifications
+       WHERE lower(wallet_address)=lower($1) ORDER BY created_at DESC LIMIT 100`,
+      [req.walletSession.wallet_address]
+    );
+    res.json(result.rows);
+  } catch { res.status(500).json({error:"Unable to load notifications"}); }
+});
+
+app.post("/api/user/notifications/:id/read", personalDataLimiter, requireWalletSession, async(req,res)=>{
+  try {
+    const id=Number(req.params.id);
+    if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Invalid notification"});
+    const result=await pool.query(
+      "UPDATE user_notifications SET read_at=COALESCE(read_at,NOW()) WHERE id=$1 AND lower(wallet_address)=lower($2) RETURNING id",
+      [id,req.walletSession.wallet_address]
+    );
+    if(!result.rows.length)return res.status(404).json({error:"Notification not found"});
+    res.json({read:true});
+  } catch { res.status(500).json({error:"Unable to mark notification as read"}); }
+});
+
+// Poll stored pair prices and create in-site notifications only. No email delivery is configured.
+let alertCheckRunning=false;
+async function checkPriceAlerts(){
+  if(alertCheckRunning||!pool)return;
+  alertCheckRunning=true;
+  try {
+    const result=await pool.query(
+      `SELECT a.id,a.wallet_address,a.chain,a.pair_address,a.condition,a.target_price,p.price_usd,
+              p.token0_symbol,p.token1_symbol
+       FROM price_alerts a JOIN pairs p
+         ON p.chain=a.chain AND lower(p.pair_address)=lower(a.pair_address)
+       WHERE a.status='active' AND p.price_usd IS NOT NULL
+       ORDER BY a.id LIMIT 1000`
+    );
+    for(const a of result.rows){
+      const price=Number(a.price_usd),target=Number(a.target_price);
+      const crossed=a.condition==="above"?price>=target:price<=target;
+      if(!Number.isFinite(price)||!crossed)continue;
+      const client=await pool.connect();
+      try{
+        await client.query("BEGIN");
+        const updated=await client.query(
+          "UPDATE price_alerts SET status='triggered',triggered_at=NOW() WHERE id=$1 AND status='active' RETURNING id",
+          [a.id]
+        );
+        if(updated.rows.length){
+          const symbol=[a.token0_symbol,a.token1_symbol].filter(Boolean).join("/");
+          await client.query(
+            "INSERT INTO user_notifications (wallet_address,alert_id,title,body) VALUES ($1,$2,$3,$4)",
+            [a.wallet_address,a.id,"Price alert triggered",symbol+" reached $"+price+" ("+a.condition+" $"+target+")."]
+          );
+        }
+        await client.query("COMMIT");
+      }catch(error){await client.query("ROLLBACK");throw error;}
+      finally{client.release();}
+    }
+  }catch(error){console.error("[CDEX price alerts]",error.message);}
+  finally{alertCheckRunning=false;}
+}
+
 app.get("/health", async (req, res) => {
   try {
     await pool.query("SELECT 1");
