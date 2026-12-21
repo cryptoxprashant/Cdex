@@ -14,6 +14,7 @@ export default function AdminOrdersPage() {
   const [notes, setNotes] = useState({});
   const [authorization, setAuthorization] = useState({});
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
   const api = useCallback(async (path, options = {}) => {
@@ -40,14 +41,18 @@ export default function AdminOrdersPage() {
 
   async function review(order, status) {
     setBusy(true); setError("");
+    setNotice(status === "approved" ? `Sending approval for order ${order.id}…` : `Saving ${status} review for order ${order.id}…`);
     try {
-      await api(`/api/admin/commerce/orders/${encodeURIComponent(order.id)}/review`, {
+      const result = await api(`/api/admin/commerce/orders/${encodeURIComponent(order.id)}/review`, {
         method: "POST",
-        body: JSON.stringify({ status, note: notes[order.id] || "", authorization_verified: authorization[order.id] === true })
+        body: JSON.stringify({ status, note: notes[order.id] ?? order.review_note ?? "", authorization_verified: authorization[order.id] === true || order.authorization_verified === true })
       });
+      setNotice(`Order ${result.id} updated successfully. Review status: ${result.review_status}.`);
       await load();
-    } catch (e) { setError(e.message); }
-    finally { setBusy(false); }
+    } catch (e) {
+      setNotice("");
+      setError(e.message || "The review request failed. Check the connection and try again.");
+    } finally { setBusy(false); }
   }
 
   return <Shell active="admin"><div className="page-wrap">
@@ -63,6 +68,7 @@ export default function AdminOrdersPage() {
       <p className="muted" style={{ marginTop: 8 }}>The secret is kept in page memory only and is not saved in browser storage.</p>
     </section>
     {error && <div className="notice warning" role="alert">{error}</div>}
+    {notice && <div className="notice" role="status" aria-live="polite">{notice}</div>}
     {connected && <>
       <section className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
@@ -107,7 +113,7 @@ export default function AdminOrdersPage() {
             </label>}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
               <button className="outline-btn" disabled={busy || !order.product_code?.startsWith("premium_info_") || !(authorization[order.id] ?? order.authorization_verified)} onClick={() => review(order, "pending")}>Save authorization check</button>
-              <button className="wallet-btn" disabled={busy || order.payment_status !== "paid"} onClick={() => review(order, "approved")}><CheckCircle2 size={14}/> Approve</button>
+              <button className="wallet-btn" disabled={busy || order.payment_status !== "paid"} onClick={() => review(order, "approved")}><CheckCircle2 size={14}/> {busy ? "Processing…" : "Approve"}</button>
               <button className="outline-btn" disabled={busy} onClick={() => review(order, "rejected")}><XCircle size={14}/> Reject</button>
               <button className="outline-btn" disabled={busy} onClick={() => review(order, "pending")}>Return to pending</button>
             </div>
