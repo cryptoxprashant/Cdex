@@ -218,6 +218,46 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
 
+    CREATE TABLE IF NOT EXISTS user_watchlist (
+      id BIGSERIAL PRIMARY KEY,
+      wallet_address TEXT NOT NULL,
+      chain TEXT NOT NULL,
+      pair_address TEXT NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      UNIQUE (lower(wallet_address), chain, lower(pair_address))
+    );
+
+    CREATE INDEX IF NOT EXISTS user_watchlist_wallet_idx
+      ON user_watchlist (lower(wallet_address), created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS price_alerts (
+      id BIGSERIAL PRIMARY KEY,
+      wallet_address TEXT NOT NULL,
+      chain TEXT NOT NULL,
+      pair_address TEXT NOT NULL,
+      condition TEXT NOT NULL CHECK (condition IN ('above','below')),
+      target_price NUMERIC NOT NULL CHECK (target_price > 0),
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','triggered','cancelled')),
+      triggered_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS price_alerts_active_idx
+      ON price_alerts (status, chain, lower(pair_address));
+
+    CREATE TABLE IF NOT EXISTS user_notifications (
+      id BIGSERIAL PRIMARY KEY,
+      wallet_address TEXT NOT NULL,
+      alert_id BIGINT REFERENCES price_alerts(id) ON DELETE SET NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      read_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS user_notifications_wallet_idx
+      ON user_notifications (lower(wallet_address), created_at DESC);
+
     CREATE TABLE IF NOT EXISTS token_reports (
       id BIGSERIAL PRIMARY KEY,
       chain TEXT NOT NULL,
