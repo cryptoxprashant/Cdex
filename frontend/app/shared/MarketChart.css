@@ -73,3 +73,8 @@
 .cdex-pro-chart .pro-indicator-pane{position:relative;display:grid!important;flex:0 0 auto!important;width:100%;min-width:0;overflow:visible;background:#07111d;border-top:1px solid #26394d}
 .cdex-pro-chart .pro-pane-chart{display:block;width:100%;min-width:0;overflow:hidden}
 .cdex-pro-chart .pro-lwc-host{touch-action:pan-y}
+
+/* Ensure chart drawings render above the Lightweight Charts canvas. */
+.cdex-pro-chart .pro-chart-plot{isolation:isolate;}
+.cdex-pro-chart .pro-lwc-host{position:relative;z-index:1;}
+.cdex-pro-chart .pro-drawing-overlay{position:absolute;inset:0;z-index:5;display:block;}
