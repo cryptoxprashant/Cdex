@@ -28,16 +28,29 @@ async function evmCandidates(chain) {
   return [...new Set(logs.map(log => log.transactionHash))];
 }
 
-async function solanaCandidates() {
+async function solanaCandidates(earliestInvoiceTime) {
   const c = PAYMENT_CHAINS.solana;
   const connection = new Connection(c.rpc(), "confirmed");
   const owner = new PublicKey(c.receiver);
   const mint = new PublicKey(c.mint);
   const tokenAccounts = await connection.getTokenAccountsByOwner(owner, { mint });
   const signatures = [];
+  const earliestBlockTime = Math.floor(new Date(earliestInvoiceTime).getTime() / 1000);
+  const pageSize = 1000;
+  const maxPagesPerAccount = 20;
+
   for (const account of tokenAccounts.value) {
-    const rows = await connection.getSignaturesForAddress(account.pubkey, { limit: 50 });
-    signatures.push(...rows.filter(row => !row.err).map(row => row.signature));
+    let before;
+    for (let page = 0; page < maxPagesPerAccount; page++) {
+      const options = { limit: pageSize, ...(before ? { before } : {}) };
+      const rows = await connection.getSignaturesForAddress(account.pubkey, options);
+      if (!rows.length) break;
+      signatures.push(...rows.filter(row => !row.err).map(row => row.signature));
+      const oldest = rows[rows.length - 1];
+      if (oldest.blockTime !== null && oldest.blockTime < earliestBlockTime) break;
+      before = oldest.signature;
+      if (rows.length < pageSize) break;
+    }
   }
   return [...new Set(signatures)];
 }
@@ -134,11 +147,14 @@ export async function runAutomaticPaymentMonitor() {
     );
     if (!pending.rows.length) return;
     const chains = [...new Set(pending.rows.map(row => row.chain))];
+    const earliestSolanaInvoice = pending.rows
+      .filter(row => row.chain === "solana")
+      .reduce((earliest, row) => !earliest || new Date(row.created_at) < new Date(earliest) ? row.created_at : earliest, null);
     const candidates = {};
     for (const chain of chains) {
       try {
         if (["ethereum", "bsc", "polygon"].includes(chain)) candidates[chain] = await evmCandidates(chain);
-        else if (chain === "solana") candidates[chain] = await solanaCandidates();
+        else if (chain === "solana") candidates[chain] = await solanaCandidates(earliestSolanaInvoice);
         else if (chain === "tron") candidates[chain] = await tronCandidates();
       } catch (error) {
         console.error("[CDEX auto-payment scan]", chain, error.message);
