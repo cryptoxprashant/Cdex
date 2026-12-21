@@ -373,6 +373,7 @@ test("banner activation creates the correct placement types and campaign duratio
   for (const [product_code, placement_type, days] of cases) {
     const calls = [];
     const client = { query: async (sql, params) => { calls.push({ sql, params }); } };
+    const startedAt = Date.now();
     await activateOrderPlacements(client, {
       id: "order-test",
       product_code,
@@ -382,7 +383,8 @@ test("banner activation creates the correct placement types and campaign duratio
     assert.match(calls[0].sql, /INSERT INTO commerce_placements/);
     assert.equal(calls[0].params[1], "order-test");
     assert.equal(calls[0].params[2], placement_type);
-    assert.equal(calls[0].params[6].toISOString(), new Date(Date.now() + days * 86400000).toISOString());
+    assert.ok(calls[0].params[6].getTime() >= startedAt + days * 86400000);
+    assert.ok(calls[0].params[6].getTime() <= Date.now() + days * 86400000);
     assert.deepEqual(JSON.parse(calls[0].params[5]), {
       project_name: "Example", token_name: "", ad_text: "Launch", project_description: "",
       website_url: "https://example.com", destination_url: "", x_url: "", telegram_url: "",
