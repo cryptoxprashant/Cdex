@@ -397,6 +397,7 @@ test("booster activation creates one token placement with the configured duratio
   for (const [product_code, days] of [["booster_1d", 1], ["booster_3d", 3], ["booster_7d", 7], ["booster_30d", 30]]) {
     const calls = [];
     const client = { query: async (sql, params) => { calls.push({ sql, params }); } };
+    const startedAt = Date.now();
     await activateOrderPlacements(client, {
       id: "booster-order",
       product_code,
@@ -406,7 +407,8 @@ test("booster activation creates one token placement with the configured duratio
     assert.equal(calls[0].params[2], "token_booster");
     assert.equal(calls[0].params[3], "solana");
     assert.equal(calls[0].params[4], "TokenAddress123");
-    assert.equal(calls[0].params[6].toISOString(), new Date(Date.now() + days * 86400000).toISOString());
+    assert.ok(calls[0].params[6].getTime() >= startedAt + days * 86400000);
+    assert.ok(calls[0].params[6].getTime() <= Date.now() + days * 86400000);
   }
 });
 
