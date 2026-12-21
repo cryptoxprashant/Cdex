@@ -5,6 +5,8 @@ import bs58 from "bs58";
 import { pool } from "./db.js";
 import { requireWalletSession, findSolanaUsdtTransfer, findEvmUsdtTransfer, verifyChainPayment } from "./payments.js";
 import { PAYMENT_CHAINS, matchesPaymentConfig } from "./payment-config.js";
+
+const COMMERCE_PAYMENT_TOLERANCE_USD = "0.05";
 import rateLimit from "express-rate-limit";
 
 const orderLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
@@ -82,7 +84,8 @@ async function verifyEvm(chain, txHash, invoice) {
     throw new Error("Transaction sender does not match the signed-in wallet");
   }
   const match = findEvmUsdtTransfer(
-    receipt.logs, invoice, invoice.token_contract, invoice.receiver_address
+    receipt.logs, invoice, invoice.token_contract, invoice.receiver_address,
+    BigInt(atomicAmount(COMMERCE_PAYMENT_TOLERANCE_USD, cfg.decimals))
   );
   if (!match) throw new Error("No exact stablecoin transfer to the CDEX wallet was found");
   return match;
@@ -100,7 +103,9 @@ async function verifySolana(txHash, invoice) {
   if (invoice.token_contract !== cfg.mint || invoice.receiver_address !== cfg.receiver) {
     throw new Error("Solana invoice token or receiver does not match the approved payment configuration");
   }
-  const match = findSolanaUsdtTransfer(tx, invoice);
+  const match = findSolanaUsdtTransfer(
+    tx, invoice, BigInt(atomicAmount(COMMERCE_PAYMENT_TOLERANCE_USD, cfg.decimals))
+  );
   if (!match) throw new Error("No exact finalized USDT SPL transfer from this wallet to CDEX was found");
   return match;
 }
@@ -115,7 +120,13 @@ async function verifyTransfer(invoice, txHash) {
     catch { throw new Error("Invalid Solana transaction signature"); }
     return verifySolana(txHash, invoice);
   }
-  if (invoice.chain === "tron") return verifyChainPayment("tron", txHash, invoice);
+  if (invoice.chain === "tron") {
+    const cfg = PAYMENT_CHAINS.tron;
+    return verifyChainPayment(
+      "tron", txHash, invoice,
+      BigInt(atomicAmount(COMMERCE_PAYMENT_TOLERANCE_USD, cfg.decimals))
+    );
+  }
   throw new Error("Unsupported payment network");
 }
 
