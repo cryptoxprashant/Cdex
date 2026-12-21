@@ -430,3 +430,10 @@
 .notification-row .refresh-btn{flex:0 0 auto}
 .nav-list>a svg{flex:0 0 17px}
 @media(max-width:600px){.notification-row{align-items:flex-start;flex-direction:column}.notification-row .refresh-btn{align-self:flex-start}}
+
+/* Stable market-table geometry: sorting/filtering changes rows, never column widths. */
+.market-panel .cdex-fixed-table{table-layout:fixed;width:100%;}
+.market-panel .cdex-fixed-table th,.market-panel .cdex-fixed-table td{overflow:hidden;text-overflow:ellipsis;}
+.market-panel .cdex-fixed-table .pair-cell{min-width:0;overflow:hidden;}
+.market-panel .cdex-fixed-table .pair-cell>span{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+@media(max-width:1050px){.market-panel .cdex-fixed-table{min-width:1050px;}}
