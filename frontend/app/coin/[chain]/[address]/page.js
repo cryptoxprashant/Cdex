@@ -31,27 +31,30 @@ export default function Coin(){
         <div className="coin-name"><h1>{data.token0_symbol||"Token"} <span>/ {data.token1_symbol||"—"}</span> {data.token0_address&&<TokenBoosterBadge chain={chain} address={data.token0_address}/>}</h1><p>{data.dex_id||"Decentralized Exchange"} · {chain}</p></div>
         <a className="outline-btn" href={data.pair_url||"#"} target="_blank" rel="noreferrer">View market <ExternalLink size={14}/></a>
       </div>
-      <div className="stats-grid">
-        <div className="stat-card"><span>PRICE USD</span><strong>{fmt(data.price_usd)}</strong></div>
-        <div className="stat-card"><span>LIQUIDITY</span><strong>{fmt(data.liquidity_usd)}</strong></div>
-        <div className="stat-card"><span>24H VOLUME</span><strong>{fmt(data.volume_24h_usd)}</strong></div>
-        <div className="stat-card"><span>24H CHANGE</span><strong className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":Number(data.price_change_24h).toFixed(2)+"%"}</strong></div><div className="stat-card"><span>PAIR AGE</span><strong title={data.pair_created_at?new Date(data.pair_created_at).toLocaleString():"Creation date unavailable"}>{pairAge(data.pair_created_at)}</strong><small>Since pair first recorded</small></div>
-      </div>
       <div className="coin-detail-layout">
         <main className="coin-chart-column">
           <section className="panel coin-chart-panel"><div className="coin-column-heading"><div><span className="eyebrow">MARKET</span><h2 className="coin-side-title">Price chart</h2></div><span className="live-data-chip">PAIR DATA</span></div><MarketChart apiBase={API} chain={chain} address={data.pair_address} pairSymbol={(data.token0_symbol||"TOKEN")+"/"+(data.token1_symbol||"—")}/></section>
-          <section className="panel contract-panel"><h2>Pair & contract information</h2>
-            <div className="contract-row"><span>Pair address</span><code>{data.pair_address}</code><button className="icon-btn" onClick={copy}><Copy size={15}/>{copied?"Copied":""}</button><a href={(explorers[chain]||"https://etherscan.io/address/")+data.pair_address} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Explorer</a></div>
-            <div className="contract-row"><span>Token address</span><code>{data.token0_address||"Not provided"}</code></div>
-            <div className="contract-row"><span>Quote token</span><code>{data.token1_address||"Not provided"}</code></div>
+          <section className="panel transaction-panel coin-full-transactions">
+            <div className="coin-column-heading"><div><span className="eyebrow">ON-CHAIN ACTIVITY</span><h2 className="coin-side-title">Transactions</h2></div><span className="live-data-chip">SWAPS</span></div>
+            <TransactionHistory apiBase={API} chain={chain} address={data.pair_address}/>
           </section>
         </main>
-        <aside className="coin-info-column"><section className="panel coin-project-panel"><span className="eyebrow">PROJECT</span><h2 className="coin-side-title">Project information</h2>{data.token0_address?<PremiumTokenProfile chain={chain} address={data.token0_address}/>:<p className="muted">Token contract information is not available.</p>}</section></aside>
+        <aside className="coin-info-column">
+          <section className="panel coin-market-stats">
+            <div className="market-stat"><span>PRICE USD</span><strong>{fmt(data.price_usd)}</strong></div>
+            <div className="market-stat"><span>LIQUIDITY</span><strong>{fmt(data.liquidity_usd)}</strong></div>
+            <div className="market-stat"><span>24H VOLUME</span><strong>{fmt(data.volume_24h_usd)}</strong></div>
+            <div className="market-stat"><span>24H CHANGE</span><strong className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":Number(data.price_change_24h).toFixed(2)+"%"}</strong></div>
+            <div className="market-stat"><span>PAIR AGE</span><strong title={data.pair_created_at?new Date(data.pair_created_at).toLocaleString():"Creation date unavailable"}>{pairAge(data.pair_created_at)}</strong></div>
+          </section>
+          <section className="panel coin-project-panel"><span className="eyebrow">PROJECT</span><h2 className="coin-side-title">Project information</h2>{data.token0_address?<PremiumTokenProfile chain={chain} address={data.token0_address}/>:<p className="muted">Token contract information is not available.</p>}</section>
+          <section className="panel coin-contract-panel"><h2>Pair information</h2>
+            <div className="contract-row"><span>Pair</span><code>{data.pair_address}</code><button className="icon-btn" onClick={copy}><Copy size={13}/>{copied?"Copied":""}</button><a href={(explorers[chain]||"https://etherscan.io/address/")+data.pair_address} target="_blank" rel="noreferrer"><ExternalLink size={13}/></a></div>
+            <div className="contract-row"><span>Token</span><code>{data.token0_address||"—"}</code></div>
+            <div className="contract-row"><span>Quote</span><code>{data.token1_address||"—"}</code></div>
+          </section>
+        </aside>
       </div>
-      <section className="panel transaction-panel coin-full-transactions">
-        <div className="coin-column-heading"><div><span className="eyebrow">ON-CHAIN ACTIVITY</span><h2 className="coin-side-title">Transaction history</h2></div><span className="live-data-chip">SWAPS</span></div>
-        <TransactionHistory apiBase={API} chain={chain} address={data.pair_address}/>
-      </section>
     </>}
   </div></Shell>;
 }
