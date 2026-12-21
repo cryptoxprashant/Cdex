@@ -364,8 +364,9 @@ export function registerCommerceRoutes(app) {
          JOIN commerce_orders o ON o.id=i.commerce_order_id
          WHERE o.id=$1 AND o.wallet_address=$2 AND o.wallet_chain=$3
            AND i.status='pending' AND i.expires_at > NOW()
+           AND ($4::boolean = false OR o.product_code='test_checkout_10')
          ORDER BY i.created_at DESC LIMIT 1`,
-        [req.params.id, req.walletSession.wallet_address, req.walletSession.chain]
+        [req.params.id, req.walletSession.wallet_address, req.walletSession.chain, process.env.CDEX_TEST_CHECKOUT_ONLY === "true"]
       );
       if (!found.rows.length) return res.status(404).json({ error: "Active payment invoice not found" });
       const invoice = found.rows[0];
