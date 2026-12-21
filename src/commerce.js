@@ -408,7 +408,7 @@ export function registerCommerceRoutes(app) {
         ? "WHERE review_status=$1" : "WHERE payment_status=$1";
       const result = await pool.query(
         `SELECT id, wallet_address, wallet_chain, product_code, product_label, amount_usd,
-                payment_status, review_status, authorization_verified, details, created_at, paid_at
+                payment_status, review_status, review_note, authorization_verified, details, created_at, paid_at
          FROM commerce_orders ${where} ORDER BY created_at DESC LIMIT 300`,
         status === "all" ? [] : [status]
       );
