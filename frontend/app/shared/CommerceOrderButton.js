@@ -64,6 +64,12 @@ export async function connectAndAuthenticate(chain, selectedProvider = null) {
   const challenge = await post("/api/community/challenge", { chain, wallet });
   signature = await signer(challenge.message);
   const verified = await post("/api/community/verify-wallet", { chain, wallet, message: challenge.message, signature });
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem("cdex_wallet_session", verified.session_token);
+    window.localStorage.setItem("cdex_wallet_address", wallet);
+    window.localStorage.setItem("cdex_wallet_chain", chain);
+    window.dispatchEvent(new Event("cdex-wallet-authenticated"));
+  }
   return { wallet, session: verified.session_token };
 }
 
