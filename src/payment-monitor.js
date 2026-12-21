@@ -2,7 +2,7 @@ import { JsonRpcProvider, Interface, getAddress, id } from "ethers";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { pool } from "./db.js";
 import { PAYMENT_CHAINS } from "./payment-config.js";
-import { verifyChainPayment, activateMembership } from "./payments.js";
+import { verifyChainPayment, activateMembership, PRE_INVOICE_GRACE_MS } from "./payments.js";
 
 const TRANSFER_TOPIC = id("Transfer(address,address,uint256)");
 const TRANSFER_ABI = new Interface(["event Transfer(address indexed from,address indexed to,uint256 value)"]);
@@ -35,7 +35,7 @@ async function solanaCandidates(earliestInvoiceTime) {
   const mint = new PublicKey(c.mint);
   const tokenAccounts = await connection.getTokenAccountsByOwner(owner, { mint });
   const signatures = [];
-  const earliestBlockTime = Math.floor(new Date(earliestInvoiceTime).getTime() / 1000);
+  const earliestBlockTime = Math.floor((new Date(earliestInvoiceTime).getTime() - PRE_INVOICE_GRACE_MS) / 1000);
   const pageSize = 1000;
   const maxPagesPerAccount = 20;
 

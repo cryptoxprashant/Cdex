@@ -338,3 +338,13 @@ test("Solana matcher normalizes string account keys and accepts verified receive
   };
   assert.deepEqual(findSolanaUsdtTransfer(tx, invoice), { eventIndex: 0, amountAtomic: "10000000" });
 });
+
+
+test("invoice window permits a narrowly bounded 2-minute pre-creation transfer", async () => {
+  const { isWithinInvoiceWindow, PRE_INVOICE_GRACE_MS } = await import("../src/payments.js");
+  const invoice = { created_at: "2026-12-21T09:26:14.000Z", expires_at: "2026-12-21T09:56:14.000Z" };
+  assert.equal(PRE_INVOICE_GRACE_MS, 120000);
+  assert.equal(isWithinInvoiceWindow(Date.parse("2026-12-21T09:26:00.000Z"), invoice), true);
+  assert.equal(isWithinInvoiceWindow(Date.parse("2026-12-21T09:24:13.999Z"), invoice), false);
+  assert.equal(isWithinInvoiceWindow(Date.parse("2026-12-21T09:56:14.001Z"), invoice), false);
+});
