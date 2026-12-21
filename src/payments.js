@@ -323,6 +323,9 @@ export function registerPaymentRoutes(app) {
     if (process.env.CDEX_PAYMENTS_ENABLED !== "true") {
       return res.status(503).json({ error: "Community checkout is disabled pending payment verification tests" });
     }
+    if (process.env.CDEX_TEST_CHECKOUT_ONLY === "true") {
+      return res.status(503).json({ error: "Community checkout is paused during the isolated 10 USDT payment test" });
+    }
     next();
   });
   app.post("/api/community/challenge", walletAuthLimiter, async (req, res) => {
