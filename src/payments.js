@@ -18,6 +18,14 @@ const CHALLENGE_MINUTES = 5;
 const SESSION_HOURS = 12;
 const INVOICE_MINUTES = 30;
 const PAYMENT_AMOUNT_TOLERANCE_USD = "0.05";
+export const PRE_INVOICE_GRACE_MS = 2 * 60 * 1000;
+
+export function isWithinInvoiceWindow(timestampMs, invoice, graceMs = PRE_INVOICE_GRACE_MS) {
+  const createdAt = new Date(invoice.created_at).getTime();
+  const expiresAt = new Date(invoice.expires_at).getTime();
+  return Number.isFinite(timestampMs) && Number.isFinite(createdAt) && Number.isFinite(expiresAt) &&
+    timestampMs >= createdAt - graceMs && timestampMs <= expiresAt;
+}
 
 function paymentToleranceAtomic(chain) {
   const config = PAYMENT_CHAINS[chain];
@@ -146,8 +154,7 @@ async function verifyEvmPayment(chain, txHash, invoice, toleranceAtomic = 0n) {
   }
   const transaction = await provider.getTransaction(txHash);
   const minedBlock = await provider.getBlock(receipt.blockNumber);
-  if (!minedBlock || minedBlock.timestamp * 1000 < new Date(invoice.created_at).getTime() ||
-      minedBlock.timestamp * 1000 > new Date(invoice.expires_at).getTime()) {
+  if (!minedBlock || !isWithinInvoiceWindow(minedBlock.timestamp * 1000, invoice)) {
     throw new Error("Transaction was not made during this invoice validity window");
   }
   if (!transaction || getAddress(transaction.from) !== getAddress(invoice.wallet_address)) {
@@ -230,8 +237,7 @@ async function verifySolanaPayment(txHash, invoice, toleranceAtomic = 0n) {
     maxSupportedTransactionVersion: 0
   });
   if (!tx || !tx.meta || tx.meta.err) throw new Error("Solana transaction is not finalized successfully");
-  if (!tx.blockTime || tx.blockTime * 1000 < new Date(invoice.created_at).getTime() ||
-      tx.blockTime * 1000 > new Date(invoice.expires_at).getTime()) {
+  if (!tx.blockTime || !isWithinInvoiceWindow(tx.blockTime * 1000, invoice)) {
     throw new Error("Transaction was not made during this invoice validity window");
   }
   const match = findSolanaUsdtTransfer(tx, invoice, toleranceAtomic);
@@ -265,7 +271,7 @@ export async function verifyTronPayment(txHash, invoice, toleranceAtomic = 0n) {
     if (received < expected - toleranceAtomic || received > expected + toleranceAtomic) continue;
     if (!block || !Number.isFinite(latest) || latest - block + 1 < config.confirmations) throw new Error("Waiting for Tron confirmations");
     const timestamp = Number(event.block_timestamp || 0);
-    if (!timestamp || timestamp < new Date(invoice.created_at).getTime() || timestamp > new Date(invoice.expires_at).getTime()) {
+    if (!timestamp || !isWithinInvoiceWindow(timestamp, invoice)) {
       throw new Error("Transaction was not made during this invoice validity window");
     }
     return { eventIndex: index, amountAtomic: String(result.value) };
