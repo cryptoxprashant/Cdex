@@ -161,9 +161,12 @@ async function verifyEvmPayment(chain, txHash, invoice, toleranceAtomic = 0n) {
 
 export function findSolanaUsdtTransfer(tx, invoice, toleranceAtomic = 0n) {
   const tokenProgram = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
-  const keys = tx.transaction.message.accountKeys.map(item =>
-    item.pubkey ? item.pubkey.toBase58() : item.toBase58()
-  );
+  // Parsed RPC responses may expose account keys as PublicKey objects,
+  // { pubkey: PublicKey } entries, or base58 strings. Normalize all forms.
+  const keys = tx.transaction.message.accountKeys.map(item => {
+    const key = item?.pubkey ?? item;
+    return typeof key === "string" ? key : key?.toBase58 ? key.toBase58() : String(key);
+  });
   const pre = tx.meta.preTokenBalances || [];
   const post = tx.meta.postTokenBalances || [];
   const instructions = [
@@ -189,14 +192,24 @@ export function findSolanaUsdtTransfer(tx, invoice, toleranceAtomic = 0n) {
     const destinationBalance = post.find(item => item.accountIndex === destinationIndex);
     const mint = info.mint || destinationBalance?.mint;
     const rawAmount = info.amount ?? info.tokenAmount?.amount;
+    const sourceOwner = sourceBalance?.owner;
+    const destinationOwner = destinationBalance?.owner;
+    const authority = info.authority || info.multisigAuthority;
+
+    // The invoice receiver is a wallet owner; SPL transfers target its
+    // associated token account. Also accept a direct receiver token account
+    // if its address itself is the configured receiver. Never accept a
+    // destination merely because it is a token account controlled by another owner.
+    const destinationMatches = info.destination === PAYMENT_CHAINS.solana.receiver ||
+      destinationOwner === PAYMENT_CHAINS.solana.receiver;
 
     if (
       mint === PAYMENT_CHAINS.solana.mint &&
       sourceBalance?.mint === PAYMENT_CHAINS.solana.mint &&
       destinationBalance?.mint === PAYMENT_CHAINS.solana.mint &&
-      sourceBalance.owner === invoice.wallet_address &&
-      destinationBalance.owner === PAYMENT_CHAINS.solana.receiver &&
-      info.authority === invoice.wallet_address &&
+      sourceOwner === invoice.wallet_address &&
+      destinationMatches &&
+      authority === invoice.wallet_address &&
       rawAmount !== undefined &&
       BigInt(rawAmount) >= expected - toleranceAtomic &&
       BigInt(rawAmount) <= expected + toleranceAtomic
