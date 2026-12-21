@@ -55,7 +55,7 @@ function normalizeWallet(chain, wallet) {
   if (typeof wallet !== "string" || wallet.length > 100) {
     throw new Error("Invalid wallet address");
   }
-  if (["ethereum", "bsc", "polygon", "avalanche"].includes(chain)) {
+  if (["ethereum", "bsc", "polygon"].includes(chain)) {
     return getAddress(wallet);
   }
   if (chain === "solana") {
@@ -247,7 +247,7 @@ export async function verifyTronPayment(txHash, invoice) {
   throw new Error("No exact confirmed USDT TRC-20 transfer to the CDEX receiving wallet was found");
 }
 
-async function verifyChainPayment(chain, txHash, invoice) {
+export async function verifyChainPayment(chain, txHash, invoice) {
   if (["ethereum", "bsc", "polygon", "avalanche"].includes(chain)) {
     if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("Invalid EVM transaction hash");
     return verifyEvmPayment(chain, txHash, invoice);
@@ -267,7 +267,7 @@ async function verifyChainPayment(chain, txHash, invoice) {
   throw new Error("Unsupported payment network");
 }
 
-export async function activateMembership(client, invoice) {
+export export async function activateMembership(client, invoice) {
   await client.query("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", [
     invoice.wallet_address.toLowerCase(), invoice.token_chain + ":" + invoice.token_address.toLowerCase()
   ]);
