@@ -88,7 +88,7 @@ export default function AdminOrdersPage() {
               </div>}
               <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, color: "#b7c4d3" }}>{JSON.stringify(order.details || {}, null, 2)}</pre>
             </div>
-            <label style={{ marginTop: 10 }}>Review note<input value={notes[order.id] || ""} onChange={e => setNotes(prev => ({ ...prev, [order.id]: e.target.value }))} placeholder="Record authorization check or moderation reason" /></label>
+            <label style={{ marginTop: 10 }}>Review note<input value={notes[order.id] ?? order.review_note ?? ""} onChange={e => setNotes(prev => ({ ...prev, [order.id]: e.target.value }))} placeholder="Record authorization check or moderation reason" /></label>
             {order.product_code?.startsWith("premium_info_")&&<label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
               <input type="checkbox" checked={authorization[order.id] ?? order.authorization_verified ?? false} onChange={e=>setAuthorization(prev=>({ ...prev, [order.id]: e.target.checked }))}/>
               I independently verified the token owner or authorized representative for every token in this order.
