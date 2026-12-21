@@ -662,6 +662,9 @@ app.listen(PORT, "0.0.0.0", async () => {
     console.log("CDEX database is ready");
     startScanner();
     console.log("CDEX 20-network target scanner started; provider-supported networks only");
+    checkPriceAlerts();
+    setInterval(checkPriceAlerts, 15000).unref?.();
+    console.log("CDEX in-site price alert monitor started");
   } catch (error) {
     console.error("Startup error:", error.message);
   }
