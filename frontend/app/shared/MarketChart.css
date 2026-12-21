@@ -65,3 +65,11 @@
 .cdex-pro-chart .pro-indicator-pane.expanded,.cdex-pro-chart .pro-indicator-pane.expanded .pro-pane-chart{height:260px;min-height:260px;}
 .cdex-pro-chart .pro-chart-footer{min-height:30px;}
 @media(max-width:720px){.cdex-pro-chart .pro-chart-plot,.cdex-pro-chart .pro-lwc-host,.cdex-pro-chart .pro-drawing-overlay{height:58vh;min-height:420px;max-height:620px}.cdex-pro-chart .pro-indicator-pane{grid-template-columns:78px minmax(0,1fr)}}
+
+/* Explicit vertical stack: main price chart followed by independent indicator panes */
+.cdex-pro-chart .pro-chart-workspace{display:flex;align-items:stretch;min-width:0;overflow:visible}
+.cdex-pro-chart .pro-chart-stack{display:flex;flex:1 1 0;flex-direction:column;width:auto;min-width:0;overflow:visible}
+.cdex-pro-chart .pro-chart-plot{position:relative;display:block;flex:0 0 auto;width:100%;overflow:hidden}
+.cdex-pro-chart .pro-indicator-pane{position:relative;display:grid!important;flex:0 0 auto!important;width:100%;min-width:0;overflow:visible;background:#07111d;border-top:1px solid #26394d}
+.cdex-pro-chart .pro-pane-chart{display:block;width:100%;min-width:0;overflow:hidden}
+.cdex-pro-chart .pro-lwc-host{touch-action:pan-y}
