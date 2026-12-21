@@ -330,3 +330,45 @@
 @media(min-width:1500px){.coin-detail-page .coin-detail-layout{grid-template-columns:minmax(0,1fr) 320px}.coin-detail-page .pro-chart-workspace,.coin-detail-page .pro-lwc-host,.coin-detail-page .pro-chart-plot{height:500px;min-height:500px}.coin-detail-page .pro-chart-plot>svg{height:500px;min-height:500px}}
 @media(max-width:1050px){.coin-detail-page .coin-detail-layout{grid-template-columns:minmax(0,1fr) 270px}.coin-detail-page .coin-hero-price>strong{font-size:17px}}
 @media(max-width:780px){.coin-detail-page.page-wrap{padding:7px}.coin-detail-page .concept-two-hero{align-items:flex-start;flex-wrap:wrap;gap:10px}.coin-detail-page .coin-identity{min-width:100%;flex:1 1 100%}.coin-detail-page .coin-hero-price{padding-left:53px}.coin-detail-page .coin-hero-actions{margin-left:auto}.coin-detail-page .coin-detail-layout{grid-template-columns:1fr}.coin-detail-page .coin-info-column{grid-column:1;grid-row:2}.coin-detail-page .pro-chart-workspace,.coin-detail-page .pro-lwc-host,.coin-detail-page .pro-chart-plot{height:360px!important;min-height:360px}.coin-detail-page .pro-chart-plot>svg{height:360px;min-height:360px}}
+
+
+/* CDEX staging layout corrections: use the available content width */
+.main-area > .page-wrap {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+  min-width: 0;
+  padding-left: clamp(14px, 2vw, 30px);
+  padding-right: clamp(14px, 2vw, 30px);
+}
+.main-area > .page-wrap .market-panel,
+.main-area > .page-wrap .stats-grid,
+.main-area > .page-wrap .bottom-grid {
+  width: 100%;
+  min-width: 0;
+}
+.main-area > .page-wrap .table-scroll { width: 100%; min-width: 0; }
+.main-area > .page-wrap .table-scroll table { width: 100%; min-width: 1080px; }
+.coin-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 300px);
+  gap: 14px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+  margin-top: 15px;
+}
+.coin-chart-column, .coin-chart-panel, .coin-chart-panel .market-chart,
+.coin-chart-panel .pro-chart-workspace, .coin-chart-panel .pro-chart-plot {
+  min-width: 0;
+  width: 100%;
+}
+.coin-info-column { min-width: 0; }
+@media (max-width: 1050px) {
+  .coin-detail-layout { grid-template-columns: minmax(0, 1fr) 260px; }
+}
+@media (max-width: 760px) {
+  .coin-detail-layout { grid-template-columns: minmax(0, 1fr); }
+  .coin-info-column { grid-column: 1; }
+}
