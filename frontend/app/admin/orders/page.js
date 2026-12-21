@@ -73,6 +73,12 @@ export default function AdminOrdersPage() {
             </select>
             <button className="outline-btn" disabled={busy} onClick={async () => {
               setBusy(true); setError("");
+              try { await api("/api/admin/commerce/activation-test-fixture", { method: "POST", body: JSON.stringify({}) }); await load(); }
+              catch (e) { setError(e.message); }
+              finally { setBusy(false); }
+            }}>Create/reuse paid activation test</button>
+            <button className="outline-btn" disabled={busy} onClick={async () => {
+              setBusy(true); setError("");
               try { await api("/api/admin/commerce/authorization-test-fixture", { method: "POST", body: JSON.stringify({}) }); await load(); }
               catch (e) { setError(e.message); }
               finally { setBusy(false); }
