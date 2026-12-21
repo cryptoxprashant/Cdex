@@ -81,12 +81,24 @@ async function processInvoice(invoice, txHashes) {
            VALUES ($1,$2,$3,$4,$5,$6)`,
           [invoice.chain, txHash, event.eventIndex, invoice.id, invoice.wallet_address, event.amountAtomic]
         );
-        const membershipExpiresAt = await activateMembership(client, invoice);
-        await client.query(
-          `UPDATE payment_invoices SET status='paid',tx_hash=$2,paid_at=NOW(),membership_expires_at=$3
-           WHERE id=$1`,
-          [invoice.id, txHash, membershipExpiresAt]
-        );
+        if (invoice.purpose === "community_membership") {
+          const membershipExpiresAt = await activateMembership(client, invoice);
+          await client.query(
+            "UPDATE payment_invoices SET status='paid',tx_hash=$2,paid_at=NOW(),membership_expires_at=$3 WHERE id=$1",
+            [invoice.id, txHash, membershipExpiresAt]
+          );
+        } else if (invoice.purpose === "commerce_order" && invoice.commerce_order_id) {
+          await client.query(
+            "UPDATE payment_invoices SET status='paid',tx_hash=$2,paid_at=NOW() WHERE id=$1",
+            [invoice.id, txHash]
+          );
+          await client.query(
+            "UPDATE commerce_orders SET payment_status='paid',paid_at=NOW(),updated_at=NOW() WHERE id=$1 AND payment_status='unpaid'",
+            [invoice.commerce_order_id]
+          );
+        } else {
+          throw new Error("Unsupported payment invoice purpose");
+        }
         await client.query("COMMIT");
         console.log("[CDEX auto-payment] paid invoice", invoice.id, invoice.chain, txHash);
         return true;
