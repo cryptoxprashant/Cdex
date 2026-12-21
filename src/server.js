@@ -333,12 +333,9 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
   }
 
   const requestPromise = (async () => {
-    const query = new URLSearchParams({
-      token: "base",
-      per_page: String(limit),
-      trading_period: "1d"
-    });
-    const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/trades?${query}`;
+    // Demo API access supports the default recent-trades response. Optional
+    // per_page/trading_period parameters are plan-gated, so omit them here.
+    const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/trades`;
     const response = await fetch(url, {
       headers: {
         "x-cg-demo-api-key": process.env.COINGECKO_API_KEY,
