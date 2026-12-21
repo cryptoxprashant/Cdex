@@ -125,7 +125,7 @@ export async function runAutomaticPaymentMonitor() {
   busy = true;
   try {
     const pending = await pool.query(
-      "SELECT i.* FROM payment_invoices i LEFT JOIN commerce_orders o ON o.id=i.commerce_order_id WHERE i.status='pending' AND i.expires_at > NOW() AND ($1::boolean = false OR (i.purpose='commerce_order' AND o.product_code='test_checkout_5')) ORDER BY i.created_at ASC LIMIT 100",
+      "SELECT i.* FROM payment_invoices i LEFT JOIN commerce_orders o ON o.id=i.commerce_order_id WHERE i.status='pending' AND i.expires_at > NOW() AND ($1::boolean = false OR (i.purpose='commerce_order' AND o.product_code='test_checkout_10')) ORDER BY i.created_at ASC LIMIT 100",
       [process.env.CDEX_TEST_CHECKOUT_ONLY === "true"]
     );
     if (!pending.rows.length) return;
