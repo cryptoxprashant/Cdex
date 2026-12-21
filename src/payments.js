@@ -199,10 +199,47 @@ async function verifySolanaPayment(txHash, invoice) {
   return match;
 }
 
-export async function verifyChainPayment(chain, txHash, invoice) {
+export async function verifyTronPayment(txHash, invoice) {
+  const config = PAYMENT_CHAINS.tron;
+  if (!matchesPaymentConfig("tron", invoice)) throw new Error("Invoice token or receiver does not match the approved payment configuration");
+  const base = config.rpc().replace(/\/$/, "");
+  const headers = { "content-type": "application/json", accept: "application/json" };
+  if (process.env.TRONGRID_API_KEY) headers["TRON-PRO-API-KEY"] = process.env.TRONGRID_API_KEY;
+  const [eventsResponse, blockResponse] = await Promise.all([
+    fetch(base + "/v1/transactions/" + encodeURIComponent(txHash) + "/events?only_confirmed=true", { headers, signal: AbortSignal.timeout(12000) }),
+    fetch(base + "/wallet/getnowblock", { method: "POST", headers, body: "{}", signal: AbortSignal.timeout(12000) })
+  ]);
+  if (!eventsResponse.ok || !blockResponse.ok) throw new Error("TronGrid verification request failed");
+  const eventsBody = await eventsResponse.json();
+  const blockBody = await blockResponse.json();
+  const latest = Number(blockBody?.block_header?.raw_data?.number);
+  const events = eventsBody.data || [];
+  const expected = BigInt(invoice.amount_atomic);
+  for (let index = 0; index < events.length; index++) {
+    const event = events[index];
+    const result = event.result || {};
+    const block = Number(event.block_number || 0);
+    if (event.event_name !== "Transfer" || event.contract_address !== config.token) continue;
+    if (result.from !== invoice.wallet_address || result.to !== config.receiver) continue;
+    if (BigInt(result.value || "0") !== expected) continue;
+    if (!block || !Number.isFinite(latest) || latest - block + 1 < config.confirmations) throw new Error("Waiting for Tron confirmations");
+    const timestamp = Number(event.block_timestamp || 0);
+    if (!timestamp || timestamp < new Date(invoice.created_at).getTime() || timestamp > new Date(invoice.expires_at).getTime()) {
+      throw new Error("Transaction was not made during this invoice validity window");
+    }
+    return { eventIndex: index, amountAtomic: String(result.value) };
+  }
+  throw new Error("No exact confirmed USDT TRC-20 transfer to the CDEX receiving wallet was found");
+}
+
+async function verifyChainPayment(chain, txHash, invoice) {
   if (["ethereum", "bsc", "polygon", "avalanche"].includes(chain)) {
     if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("Invalid EVM transaction hash");
     return verifyEvmPayment(chain, txHash, invoice);
+  }
+  if (chain === "tron") {
+    if (!/^[A-Za-z0-9]{64,70}$/.test(txHash)) throw new Error("Invalid Tron transaction ID");
+    return verifyTronPayment(txHash, invoice);
   }
   if (chain === "solana") {
     try {
