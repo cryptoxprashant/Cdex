@@ -299,7 +299,8 @@ app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
 });
 
 const tradeCache = new Map();
-const tradeLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
+const tradeRequests = new Map();
+const tradeLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
 
 app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
   const chain = String(req.params.chain || "").toLowerCase();
@@ -308,51 +309,66 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
   if (!network) return res.status(400).json({ error: "Unsupported network" });
   if (!address || address.length > 128) return res.status(400).json({ error: "Invalid pool address" });
+  if (!process.env.COINGECKO_API_KEY) {
+    return res.status(503).json({ error: "Authenticated market data provider is not configured" });
+  }
+
   const cacheKey = chain + ":" + address.toLowerCase() + ":" + limit;
   const cached = tradeCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return res.json(cached.value);
+  if (cached && cached.expiresAt > Date.now()) {
+    res.set("X-CDEX-Cache", "HIT");
+    return res.json(cached.value);
+  }
 
-  try {
-    const requestTrades = async token => {
-      const query = new URLSearchParams({ per_page: String(limit), token });
-      const url = `https://api.geckoterminal.com/api/v2/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/trades?${query}`;
-      const response = await fetch(url, {
-        headers: { accept: "application/json;version=20230302" },
-        signal: AbortSignal.timeout(15000)
-      });
-      const payload = await response.json().catch(() => ({}));
-      return { response, payload };
-    };
-    let baseResult = await requestTrades("base");
-    let response = baseResult.response;
-    let body = baseResult.payload;
-    if (!response.ok || !Array.isArray(body?.data) || body.data.length === 0) {
-      const quoteResult = await requestTrades("quote");
-      if (quoteResult.response.ok && Array.isArray(quoteResult.payload?.data) && quoteResult.payload.data.length > 0) {
-        response = quoteResult.response;
-        body = quoteResult.payload;
-      } else if (!response.ok && quoteResult.response.ok) {
-        response = quoteResult.response;
-        body = quoteResult.payload;
-      } else if (!response.ok && !quoteResult.response.ok) {
-        const baseDetail = body?.errors?.[0]?.detail || body?.errors?.[0]?.title || body?.error || null;
-        const quoteDetail = quoteResult.payload?.errors?.[0]?.detail || quoteResult.payload?.errors?.[0]?.title || quoteResult.payload?.error || null;
-        console.error("[CDEX trades provider failure]", { chain, address, baseStatus: response.status, quoteStatus: quoteResult.response.status, baseDetail, quoteDetail });
-        return res.status(response.status === 429 || quoteResult.response.status === 429 ? 429 : 502).json({
-          error: "The market data provider rejected both pool trade queries.",
-          provider_status: response.status,
-          quote_provider_status: quoteResult.response.status,
-          provider_message: baseDetail || quoteDetail
-        });
-      }
+  // Coalesce concurrent requests for the same pool so a busy details page
+  // does not consume multiple provider calls for identical data.
+  if (tradeRequests.has(cacheKey)) {
+    try {
+      const value = await tradeRequests.get(cacheKey);
+      res.set("X-CDEX-Cache", "COALESCED");
+      return res.json(value);
+    } catch {
+      return res.status(502).json({ error: "Unable to load on-chain trade data." });
     }
+  }
+
+  const requestPromise = (async () => {
+    const query = new URLSearchParams({
+      token: "base",
+      per_page: String(limit),
+      trading_period: "1d"
+    });
+    const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/trades?${query}`;
+    const response = await fetch(url, {
+      headers: {
+        "x-cg-demo-api-key": process.env.COINGECKO_API_KEY,
+        accept: "application/json"
+      },
+      signal: AbortSignal.timeout(15000)
+    });
+    const body = await response.json().catch(() => ({}));
+
     if (!response.ok) {
-      return res.status(response.status === 404 ? 404 : response.status === 429 ? 429 : 502).json({
-        error: response.status === 404 ? "No trade data is available for this pool." : "Market trade provider request failed.",
-        provider_status: response.status
+      const detail = body?.errors?.[0]?.detail || body?.errors?.[0]?.title ||
+        body?.error || body?.status?.error_message || null;
+      console.error("[CDEX trades provider failure]", {
+        chain, address, providerStatus: response.status, detail
       });
+      const status = response.status === 404 ? 404 :
+        response.status === 429 ? 429 : response.status === 401 || response.status === 403 ? 502 : 502;
+      const message = response.status === 429
+        ? "The authenticated market data provider is rate-limiting trade requests. Retry shortly."
+        : response.status === 404
+          ? "No trade data is available for this pool."
+          : "The authenticated market data provider could not return pool trades.";
+      const error = new Error(message);
+      error.status = status;
+      error.providerStatus = response.status;
+      throw error;
     }
-    const trades = (Array.isArray(body?.data) ? body.data : []).map(item => {
+
+    const rawTrades = Array.isArray(body?.data) ? body.data : [];
+    const trades = rawTrades.map(item => {
       const a = item?.attributes || {};
       const txHash = a.tx_hash || a.transaction_hash || a.txHash || null;
       const rawKind = String(a.kind || a.trade_type || "").toLowerCase();
@@ -370,15 +386,32 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
         anomalous: Boolean(a.is_anomalous)
       };
     }).filter(t => t.tx_hash);
-    const value = { chain, address, provider: "GeckoTerminal", trades };
-    tradeCache.set(cacheKey, { value, expiresAt: Date.now() + 15000 });
+
+    const value = { chain, address, provider: "CoinGecko On-Chain API", trades };
+    // Cache empty results too: pools with no recent trades should not repeatedly
+    // hit the provider on every page refresh.
+    tradeCache.set(cacheKey, { value, expiresAt: Date.now() + 60 * 1000 });
     if (tradeCache.size > 500) {
-      for (const [key, entry] of tradeCache) if (entry.expiresAt <= Date.now()) tradeCache.delete(key);
+      for (const [key, entry] of tradeCache) {
+        if (entry.expiresAt <= Date.now()) tradeCache.delete(key);
+      }
       if (tradeCache.size > 500) tradeCache.delete(tradeCache.keys().next().value);
     }
-    res.json(value);
-  } catch {
-    res.status(502).json({ error: "Unable to load on-chain trade data." });
+    return value;
+  })();
+
+  tradeRequests.set(cacheKey, requestPromise);
+  try {
+    const value = await requestPromise;
+    res.set("X-CDEX-Cache", "MISS");
+    return res.json(value);
+  } catch (error) {
+    return res.status(error.status || 502).json({
+      error: error.message || "Unable to load on-chain trade data.",
+      ...(error.providerStatus ? { provider_status: error.providerStatus } : {})
+    });
+  } finally {
+    tradeRequests.delete(cacheKey);
   }
 });
 
