@@ -83,7 +83,7 @@ export default function AdminPage() {
       <div className="page-wrap">
         <div className="eyebrow">THE CDEX / CONTROL ROOM</div>
         <h1>Admin moderation</h1>
-        <p><a className="text-link" href="/admin/orders">Open commerce order management →</a></p>
+        <p><a className="text-link" href="/admin/payments">Open payment dashboard →</a> · <a className="text-link" href="/admin/orders">Open commerce order management →</a></p>
         <p className="subtitle">Private review tools. Never share your admin token or enter it on a public or untrusted device.</p>
 
         <section className="panel form-panel" style={{ maxWidth: 980, margin: "0 auto 16px" }}>
