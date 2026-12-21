@@ -41,3 +41,14 @@
 .cdex-pro-chart .pro-indicator-groups section{min-width:0}
 .cdex-pro-chart .pro-indicator-groups button{transition:background .15s,border-color .15s}
 .cdex-pro-chart .pro-indicator-groups button:hover{border-color:#4a8eaa;background:#122b3e;color:#d8f3fb}
+
+/* Responsive full-height chart workspace: price overlays stay on the candle plot; oscillators remain separate panes */
+.cdex-pro-chart .pro-chart-workspace{align-items:stretch;min-height:560px}
+.cdex-pro-chart .pro-chart-stack{min-width:0;width:100%;}
+.cdex-pro-chart .pro-chart-plot{height:560px;min-height:560px;overflow:hidden;}
+.cdex-pro-chart .pro-lwc-host{height:560px;min-height:560px;width:100%;}
+.cdex-pro-chart .pro-drawing-overlay{height:560px;min-height:560px;}
+.cdex-pro-chart .pro-indicator-pane{min-height:180px;grid-template-columns:120px minmax(0,1fr);}
+.cdex-pro-chart .pro-pane-chart{height:180px;min-height:180px;}
+.cdex-pro-chart .pro-indicator-pane.expanded,.cdex-pro-chart .pro-indicator-pane.expanded .pro-pane-chart{min-height:260px;height:260px;}
+@media(max-width:720px){.cdex-pro-chart .pro-chart-workspace{min-height:420px}.cdex-pro-chart .pro-chart-plot,.cdex-pro-chart .pro-lwc-host{height:420px;min-height:420px}.cdex-pro-chart .pro-drawing-overlay{height:420px;min-height:420px}}
