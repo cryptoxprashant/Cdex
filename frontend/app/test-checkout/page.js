@@ -23,7 +23,9 @@ export default function TestCheckoutPage() {
           I understand this is a real $10 USDT transfer on Solana mainnet, not a simulated payment.
         </label>
         <div style={{marginTop:14}}>
-          <CommerceOrderButton productCode="test_checkout_10" formId="cdex-test-checkout-form" paymentNetwork="solana" label="Connect Solana wallet and create $10 invoice"/>
+          {confirmed
+            ? <CommerceOrderButton productCode="test_checkout_10" formId="cdex-test-checkout-form" paymentNetwork="solana" label="Connect Solana wallet and create 10 USDT invoice"/>
+            : <button type="button" className="wallet-btn" disabled>Confirm the real 10 USDT test transfer to continue</button>}
         </div>
       </form>
       {!confirmed && <p className="payment-warning">Tick the confirmation box before creating the invoice.</p>}
