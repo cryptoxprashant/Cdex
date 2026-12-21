@@ -3,13 +3,13 @@ import { JsonRpcProvider, getAddress } from "ethers";
 import { Connection } from "@solana/web3.js";
 import bs58 from "bs58";
 import { pool } from "./db.js";
-import { requireWalletSession, findSolanaUsdtTransfer, findEvmUsdtTransfer } from "./payments.js";
+import { requireWalletSession, findSolanaUsdtTransfer, findEvmUsdtTransfer, verifyChainPayment } from "./payments.js";
 import { PAYMENT_CHAINS, matchesPaymentConfig } from "./payment-config.js";
 import rateLimit from "express-rate-limit";
 
 const orderLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
 const verifyLimiter = rateLimit({ windowMs: 60 * 1000, limit: 6, standardHeaders: true, legacyHeaders: false });
-const EVM = new Set(["ethereum", "bsc", "polygon", "avalanche"]);
+const EVM = new Set(["ethereum", "bsc", "polygon"]);
 
 export const COMMERCE_PRODUCTS = Object.freeze({
   banner_standard_1d: { amount: 99, purpose: "advertising", label: "Scrolling banner · 24 hours" },
@@ -114,6 +114,7 @@ async function verifyTransfer(invoice, txHash) {
     catch { throw new Error("Invalid Solana transaction signature"); }
     return verifySolana(txHash, invoice);
   }
+  if (invoice.chain === "tron") return verifyChainPayment("tron", txHash, invoice);
   throw new Error("Unsupported payment network");
 }
 
