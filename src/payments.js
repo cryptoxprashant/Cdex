@@ -61,6 +61,10 @@ function normalizeWallet(chain, wallet) {
   if (chain === "solana") {
     return new PublicKey(wallet).toBase58();
   }
+  if (chain === "tron") {
+    if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(wallet)) throw new Error("Invalid Tron address");
+    return wallet;
+  }
   throw new Error("Unsupported payment network");
 }
 
@@ -71,6 +75,17 @@ function amountAtomic(decimals) {
 async function verifyWalletSignature(chain, wallet, message, signature) {
   if (["ethereum", "bsc", "polygon", "avalanche"].includes(chain)) {
     return getAddress(verifyMessage(message, signature)) === getAddress(wallet);
+  }
+  if (chain === "tron") {
+    const decoded = bs58.decode(wallet);
+    if (decoded.length !== 25) return false;
+    const payload = decoded.slice(0, 21);
+    const checksum = crypto.createHash("sha256").update(
+      crypto.createHash("sha256").update(payload).digest()
+    ).digest().subarray(0, 4);
+    if (!crypto.timingSafeEqual(checksum, decoded.slice(21))) return false;
+    const tronAddress = "0x" + Buffer.from(payload.slice(1)).toString("hex");
+    return getAddress(verifyMessage(message, signature)) === getAddress(tronAddress);
   }
   if (chain === "solana") {
     const publicKey = new PublicKey(wallet);
