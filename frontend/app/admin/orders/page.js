@@ -14,6 +14,7 @@ export default function AdminOrdersPage() {
   const [notes, setNotes] = useState({});
   const [authorization, setAuthorization] = useState({});
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
   const api = useCallback(async (path, options = {}) => {
@@ -39,12 +40,18 @@ export default function AdminOrdersPage() {
   }, [api, filter, secret]);
 
   async function review(order, status) {
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setNotice("");
     try {
       await api(`/api/admin/commerce/orders/${encodeURIComponent(order.id)}/review`, {
         method: "POST",
-        body: JSON.stringify({ status, note: notes[order.id] || "", authorization_verified: authorization[order.id] === true })
+        body: JSON.stringify({ status, note: notes[order.id] ?? order.review_note ?? "", authorization_verified: authorization[order.id] === true || order.authorization_verified === true })
       });
+      if (status === "pending" && (authorization[order.id] === true || order.authorization_verified === true)) {
+        setAuthorization(prev => ({ ...prev, [order.id]: true }));
+        setNotice("Authorization check saved successfully. Payment remains unpaid and review remains pending.");
+      } else {
+        setNotice("Order review updated successfully.");
+      }
       await load();
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
@@ -63,6 +70,7 @@ export default function AdminOrdersPage() {
       <p className="muted" style={{ marginTop: 8 }}>The secret is kept in page memory only and is not saved in browser storage.</p>
     </section>
     {error && <div className="notice warning" role="alert">{error}</div>}
+    {notice && <div className="notice" role="status" aria-live="polite">{notice}</div>}
     {connected && <>
       <section className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
