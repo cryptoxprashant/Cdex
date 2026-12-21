@@ -5,6 +5,7 @@ import { NETWORKS, startScanner } from "./scanner.js";
 import { registerPaymentRoutes, requireWalletSession, requireActiveCommunityMember } from "./payments.js";
 import { registerModerationRoutes } from "./moderation.js";
 import { startAutomaticPaymentMonitor } from "./payment-monitor.js";
+import { registerAdminPaymentRoutes } from "./admin-payments.js";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 
@@ -35,6 +36,7 @@ app.get("/api/wallet/session", requireWalletSession, (req, res) => {
 
 registerPaymentRoutes(app);
 registerModerationRoutes(app);
+registerAdminPaymentRoutes(app);
 
 const communityPostLimiter = rateLimit({
   windowMs: 60 * 1000,
