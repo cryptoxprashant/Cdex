@@ -8,7 +8,7 @@ export default function Alerts(){
  const {session,wallet}=useWalletSession();const [pairs,setPairs]=useState([]),[alerts,setAlerts]=useState([]),[notes,setNotes]=useState([]),[chain,setChain]=useState("ethereum"),[pair,setPair]=useState(""),[condition,setCondition]=useState("above"),[target,setTarget]=useState(""),[loading,setLoading]=useState(false),[error,setError]=useState(""),[saving,setSaving]=useState(false);
  useEffect(()=>{fetch(CDEX_API+"/api/pairs/all",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Market data unavailable");return r.json()}).then(d=>setPairs(Array.isArray(d)?d:[])).catch(e=>setError(e.message))},[]);
  async function load(){if(!session){setAlerts([]);setNotes([]);return}setLoading(true);try{const [a,n]=await Promise.all([userApi("/api/user/alerts",session),userApi("/api/user/notifications",session)]);setAlerts(a);setNotes(n)}catch(e){setError(e.message)}finally{setLoading(false)}}
- useEffect(()=>{load()},[session]);
+ useEffect(()=>{load();if(!session)return;const timer=setInterval(load,15000);return()=>clearInterval(timer)},[session]);
  const networkPairs=pairs.filter(p=>p.chain===chain);const selected=networkPairs.find(p=>p.pair_address===pair);
  async function create(e){e.preventDefault();setSaving(true);setError("");try{await userApi("/api/user/alerts",session,{method:"POST",body:JSON.stringify({chain,pair_address:pair,condition,target_price:target})});setTarget("");await load()}catch(e){setError(e.message)}finally{setSaving(false)}}
  async function cancel(id){try{await userApi("/api/user/alerts/"+id,session,{method:"DELETE"});await load()}catch(e){setError(e.message)}}
