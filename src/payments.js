@@ -199,7 +199,7 @@ async function verifySolanaPayment(txHash, invoice) {
   return match;
 }
 
-async function verifyChainPayment(chain, txHash, invoice) {
+export async function verifyChainPayment(chain, txHash, invoice) {
   if (["ethereum", "bsc", "polygon", "avalanche"].includes(chain)) {
     if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("Invalid EVM transaction hash");
     return verifyEvmPayment(chain, txHash, invoice);
@@ -215,7 +215,7 @@ async function verifyChainPayment(chain, txHash, invoice) {
   throw new Error("Unsupported payment network");
 }
 
-async function activateMembership(client, invoice) {
+export async function activateMembership(client, invoice) {
   await client.query("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", [
     invoice.wallet_address.toLowerCase(), invoice.token_chain + ":" + invoice.token_address.toLowerCase()
   ]);
