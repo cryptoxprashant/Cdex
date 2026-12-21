@@ -46,7 +46,14 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress }) 
       const data = await post("/api/community/invoices", { token_chain: tokenChain, token_address: tokenAddress }, auth.session);
       setInvoice(data);
       setMessage("Invoice created. Only send the exact asset and amount shown.");
-    } catch (e) { setError(e.message); }
+    } catch (e) {
+      if (/checkout is disabled|payment verification tests/i.test(e.message || "")) {
+        setMessage("Wallet connected successfully, but no invoice was issued. CDEX staging payments are disabled during verification. Do not send funds.");
+        setInvoice(null);
+      } else {
+        setError(e.message);
+      }
+    }
     finally { setBusy(false); }
   }
 
@@ -97,6 +104,6 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress }) 
     </div>}
     {error && <div className="notice warning" role="alert">{error}</div>}
     {message && <div className="notice" role="status">{message}</div>}
-    <p className="muted" style={{ marginTop: 10 }}>Checkout remains disabled until all payment networks pass verification. Do not send funds if invoice creation is unavailable.</p>
+    <p className="muted" style={{ marginTop: 10 }}>Wallet connection is for sign-in only. While staging payments are disabled, this button cannot issue a payable invoice. Do not send funds until a live invoice with a fresh expiry is displayed here.</p>
   </div>;
 }
