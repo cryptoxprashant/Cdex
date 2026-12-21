@@ -243,11 +243,25 @@ app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
       token: "base"
     });
     const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/ohlcv/${config.timeframe}?${query}`;
-    const response = await fetch(url, {
-      headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
-      signal: AbortSignal.timeout(15000)
-    });
-    const body = await response.json().catch(() => ({}));
+    const requestCandles = async token => {
+      query.set("token", token);
+      const response = await fetch(url.replace(/([?&])token=[^&]*/, "$1token=" + token), {
+        headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
+        signal: AbortSignal.timeout(15000)
+      });
+      const body = await response.json().catch(() => ({}));
+      return { response, body };
+    };
+    let result = await requestCandles("base");
+    if (!result.response.ok || !Array.isArray(result.body?.data?.attributes?.ohlcv_list) || result.body.data.attributes.ohlcv_list.length === 0) {
+      const quoteResult = await requestCandles("quote");
+      if (quoteResult.response.ok && Array.isArray(quoteResult.body?.data?.attributes?.ohlcv_list) && quoteResult.body.data.attributes.ohlcv_list.length > 0) result = quoteResult;
+      else if (!result.response.ok && !quoteResult.response.ok) {
+        const status = result.response.status === 429 || quoteResult.response.status === 429 ? 429 : 502;
+        return res.status(status).json({ error: "The market data provider rejected both pool candle queries.", provider_status: result.response.status, quote_provider_status: quoteResult.response.status });
+      }
+    }
+    const { response, body } = result;
     if (!response.ok) {
       const status = response.status === 404 ? 404 : response.status === 429 ? 429 : 502;
       return res.status(status).json({
@@ -308,12 +322,23 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
       const payload = await response.json().catch(() => ({}));
       return { response, payload };
     };
-    let { response, payload: body } = await requestTrades("base");
-    if (response.ok && (!Array.isArray(body?.data) || body.data.length === 0)) {
+    let baseResult = await requestTrades("base");
+    let response = baseResult.response;
+    let body = baseResult.payload;
+    if (!response.ok || !Array.isArray(body?.data) || body.data.length === 0) {
       const quoteResult = await requestTrades("quote");
-      if (quoteResult.response.ok && Array.isArray(quoteResult.payload?.data) && quoteResult.payload.data.length) {
+      if (quoteResult.response.ok && Array.isArray(quoteResult.payload?.data) && quoteResult.payload.data.length > 0) {
         response = quoteResult.response;
         body = quoteResult.payload;
+      } else if (!response.ok && quoteResult.response.ok) {
+        response = quoteResult.response;
+        body = quoteResult.payload;
+      } else if (!response.ok && !quoteResult.response.ok) {
+        return res.status(response.status === 429 || quoteResult.response.status === 429 ? 429 : 502).json({
+          error: "The market data provider rejected both pool trade queries.",
+          provider_status: response.status,
+          quote_provider_status: quoteResult.response.status
+        });
       }
     }
     if (!response.ok) {
