@@ -4,6 +4,7 @@ import { initializeCommerceDatabase } from "./commerce-db.js";
 import { NETWORKS, startScanner } from "./scanner.js";
 import { registerPaymentRoutes, requireWalletSession, requireActiveCommunityMember } from "./payments.js";
 import { registerModerationRoutes } from "./moderation.js";
+import { startAutomaticPaymentMonitor } from "./payment-monitor.js";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 
@@ -660,6 +661,8 @@ app.listen(PORT, "0.0.0.0", async () => {
     await initializeDatabase();
     await initializeCommerceDatabase();
     console.log("CDEX database is ready");
+    startAutomaticPaymentMonitor();
+    console.log("CDEX automatic payment monitor started (when CDEX_PAYMENTS_ENABLED=true)");
     startScanner();
     console.log("CDEX 20-network target scanner started; provider-supported networks only");
     checkPriceAlerts();
