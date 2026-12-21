@@ -24,7 +24,8 @@ function paymentToleranceAtomic(chain) {
   if (!config || !Number.isInteger(config.decimals) || config.decimals < 2) {
     throw new Error("Unsupported payment precision for tolerance calculation");
   }
-  return 5n * (10n ** BigInt(config.decimals - 2));
+  const [whole, fraction = ""] = PAYMENT_AMOUNT_TOLERANCE_USD.split(".");
+  return (BigInt(whole + fraction) * (10n ** BigInt(config.decimals - fraction.length)));
 }
 const walletAuthLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
 const paymentVerifyLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
