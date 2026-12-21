@@ -405,6 +405,37 @@ export function registerCommerceRoutes(app) {
     }
   });
 
+  app.post("/api/admin/commerce/authorization-test-fixture", adminOnly, async (req, res) => {
+    if (process.env.CDEX_TEST_CHECKOUT_ONLY !== "true" || process.env.CDEX_AUTHORIZATION_TEST_FIXTURE_ENABLED !== "true") {
+      return res.status(404).json({ error: "Authorization test fixture is not enabled" });
+    }
+    try {
+      const existing = await pool.query(
+        "SELECT id, product_code, product_label, amount_usd, payment_status, review_status FROM commerce_orders WHERE details->>'authorization_test_fixture'='true' AND payment_status='unpaid' AND review_status='pending' ORDER BY created_at DESC LIMIT 1"
+      );
+      if (existing.rows.length) return res.json({ order: existing.rows[0], reused: true });
+      const id = crypto.randomUUID();
+      const details = {
+        authorization_test_fixture: "true",
+        project_name: "CDEX Authorization Workflow Test",
+        token_name: "Authorization Test Token",
+        contact_email: "test-only@invalid.example",
+        tokens: [{ chain: "solana", address: "AUTHORIZATION_TEST_FIXTURE_ONLY" }],
+        project_description: "Synthetic staging-only record. No payment invoice is created. Do not approve."
+      };
+      const result = await pool.query(
+        `INSERT INTO commerce_orders
+         (id, wallet_address, wallet_chain, product_code, product_label, amount_usd, payment_status, review_status, details)
+         VALUES ($1,'AUTHORIZATION_TEST_FIXTURE','solana','premium_info_1',$2,299,'unpaid','pending',$3::jsonb)
+         RETURNING id, product_code, product_label, amount_usd, payment_status, review_status, created_at`,
+        [id, COMMERCE_PRODUCTS.premium_info_1.label + " · TEST ONLY", JSON.stringify(details)]
+      );
+      res.status(201).json({ order: result.rows[0], reused: false, invoice_created: false });
+    } catch {
+      res.status(500).json({ error: "Unable to create authorization test fixture" });
+    }
+  });
+
   app.get("/api/admin/commerce/orders", adminOnly, async (req, res) => {
     try {
       const status = clean(req.query.status || "all", 20);
