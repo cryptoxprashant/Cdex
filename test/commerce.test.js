@@ -222,6 +222,80 @@ test("EVM payment matcher accepts only an exact Transfer from the invoice wallet
 });
 
 
+test("EVM commerce matcher accepts inclusive +/-0.05 USDT tolerance", () => {
+  const iface = new Interface(["event Transfer(address indexed from,address indexed to,uint256 value)"]);
+  const wallet = "0x0000000000000000000000000000000000000001";
+  const receiver = "0x0000000000000000000000000000000000000002";
+  const invoice = { wallet_address: wallet, amount_atomic: "10000000" };
+  const token = PAYMENT_CHAINS.ethereum.token;
+  const tolerance = atomicAmount("0.05", 6);
+  const makeLog = amount => ({
+    address: token,
+    ...iface.encodeEventLog(iface.getEvent("Transfer"), [wallet, receiver, BigInt(amount)])
+  });
+
+  for (const amount of ["9950000", "9990000", "10000000", "10050000"]) {
+    assert.ok(findEvmUsdtTransfer([makeLog(amount)], invoice, token, receiver, BigInt(tolerance)), amount);
+  }
+  for (const amount of ["9949999", "10050001"]) {
+    assert.equal(findEvmUsdtTransfer([makeLog(amount)], invoice, token, receiver, BigInt(tolerance)), null, amount);
+  }
+  assert.ok(findEvmUsdtTransfer([makeLog("10000000")], invoice, token, receiver));
+});
+
+test("Solana commerce matcher accepts inclusive +/-0.05 USDT tolerance", () => {
+  const key = value => ({ toBase58: () => value });
+  const invoice = {
+    wallet_address: "SourceWallet111111111111111111111111111111",
+    amount_atomic: "10000000"
+  };
+  const tolerance = BigInt(atomicAmount("0.05", 6));
+  const makeTx = amount => ({
+    transaction: {
+      message: {
+        accountKeys: [
+          key(invoice.wallet_address),
+          key("SourceTokenAccount"),
+          key("CDEXTokenAccount")
+        ],
+        instructions: [{
+          programId: key("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"),
+          parsed: {
+            type: "transfer",
+            info: {
+              source: "SourceTokenAccount",
+              destination: "CDEXTokenAccount",
+              authority: invoice.wallet_address,
+              amount
+            }
+          }
+        }]
+      }
+    },
+    meta: {
+      preTokenBalances: [{
+        accountIndex: 1,
+        mint: PAYMENT_CHAINS.solana.mint,
+        owner: invoice.wallet_address
+      }],
+      postTokenBalances: [{
+        accountIndex: 2,
+        mint: PAYMENT_CHAINS.solana.mint,
+        owner: PAYMENT_CHAINS.solana.receiver
+      }],
+      innerInstructions: []
+    }
+  });
+
+  for (const amount of ["9950000", "9990000", "10000000", "10050000"]) {
+    assert.ok(findSolanaUsdtTransfer(makeTx(amount), invoice, tolerance), amount);
+  }
+  for (const amount of ["9949999", "10050001"]) {
+    assert.equal(findSolanaUsdtTransfer(makeTx(amount), invoice, tolerance), null, amount);
+  }
+  assert.ok(findSolanaUsdtTransfer(makeTx("10000000"), invoice));
+});
+
 test("payment invoices must retain the configured token and receiver", async () => {
   const { matchesPaymentConfig } = await import("../src/payment-config.js");
   for (const [chain, config] of Object.entries(PAYMENT_CHAINS)) {
