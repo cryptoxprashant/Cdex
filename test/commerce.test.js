@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { COMMERCE_PRODUCTS, atomicAmount, placementDuration } from "../src/commerce.js";
+import { COMMERCE_PRODUCTS, atomicAmount, placementDuration, approvalGuardError } from "../src/commerce.js";
 import { PAYMENT_CHAINS } from "../src/payment-config.js";
 import { findSolanaUsdtTransfer, findEvmUsdtTransfer } from "../src/payments.js";
 import { Interface } from "ethers";
@@ -347,4 +347,18 @@ test("invoice window permits a narrowly bounded 2-minute pre-creation transfer",
   assert.equal(isWithinInvoiceWindow(Date.parse("2026-12-21T09:26:00.000Z"), invoice), true);
   assert.equal(isWithinInvoiceWindow(Date.parse("2026-12-21T09:24:13.999Z"), invoice), false);
   assert.equal(isWithinInvoiceWindow(Date.parse("2026-12-21T09:56:14.001Z"), invoice), false);
+});
+
+
+test("unpaid commerce orders cannot be approved", () => {
+  const unpaidOrder = { payment_status: "unpaid" };
+  const paidOrder = { payment_status: "paid" };
+
+  assert.equal(
+    approvalGuardError(unpaidOrder, "approved"),
+    "Only paid orders can be approved"
+  );
+  assert.equal(approvalGuardError(paidOrder, "approved"), null);
+  assert.equal(approvalGuardError(unpaidOrder, "rejected"), null);
+  assert.equal(approvalGuardError(unpaidOrder, "pending"), null);
 });
