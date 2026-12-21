@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { COMMERCE_PRODUCTS, atomicAmount, placementDuration, approvalGuardError } from "../src/commerce.js";
+import { COMMERCE_PRODUCTS, atomicAmount, placementDuration, approvalGuardError, activateOrderPlacements } from "../src/commerce.js";
 import { PAYMENT_CHAINS } from "../src/payment-config.js";
 import { findSolanaUsdtTransfer, findEvmUsdtTransfer } from "../src/payments.js";
 import { Interface } from "ethers";
@@ -361,4 +361,95 @@ test("unpaid commerce orders cannot be approved", () => {
   assert.equal(approvalGuardError(paidOrder, "approved"), null);
   assert.equal(approvalGuardError(unpaidOrder, "rejected"), null);
   assert.equal(approvalGuardError(unpaidOrder, "pending"), null);
+});
+
+
+test("banner activation creates the correct placement types and campaign durations", async () => {
+  const cases = [
+    ["banner_standard_1d", "banner", 1],
+    ["banner_standard_3d", "banner", 3],
+    ["banner_premium_15d", "premium_banner", 15]
+  ];
+  for (const [product_code, placement_type, days] of cases) {
+    const calls = [];
+    const client = { query: async (sql, params) => { calls.push({ sql, params }); } };
+    const startedAt = Date.now();
+    await activateOrderPlacements(client, {
+      id: "order-test",
+      product_code,
+      details: { project_name: "Example", ad_text: "Launch", website_url: "https://example.com" }
+    });
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].sql, /INSERT INTO commerce_placements/);
+    assert.equal(calls[0].params[1], "order-test");
+    assert.equal(calls[0].params[2], placement_type);
+    assert.ok(calls[0].params[6].getTime() >= startedAt + days * 86400000);
+    assert.ok(calls[0].params[6].getTime() <= Date.now() + days * 86400000);
+    assert.deepEqual(JSON.parse(calls[0].params[5]), {
+      project_name: "Example", token_name: "", ad_text: "Launch", project_description: "",
+      website_url: "https://example.com", destination_url: "", x_url: "", telegram_url: "",
+      discord_url: "", other_links: "", artwork_url: ""
+    });
+  }
+});
+
+test("booster activation creates one token placement with the configured duration", async () => {
+  for (const [product_code, days] of [["booster_1d", 1], ["booster_3d", 3], ["booster_7d", 7], ["booster_30d", 30]]) {
+    const calls = [];
+    const client = { query: async (sql, params) => { calls.push({ sql, params }); } };
+    await activateOrderPlacements(client, {
+      id: "booster-order",
+      product_code,
+      details: { tokens: [{ chain: "solana", address: "TokenAddress123" }] }
+    });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].params[2], "token_booster");
+    assert.equal(calls[0].params[3], "solana");
+    assert.equal(calls[0].params[4], "TokenAddress123");
+    assert.equal(calls[0].params[6].toISOString(), new Date(Date.now() + days * 86400000).toISOString());
+  }
+});
+
+test("premium information activation creates one permanent placement per submitted token", async () => {
+  const calls = [];
+  const client = { query: async (sql, params) => { calls.push({ sql, params }); } };
+  await activateOrderPlacements(client, {
+    id: "premium-order",
+    product_code: "premium_info_3",
+    details: { project_name: "Project", tokens: [
+      { chain: "solana", address: "TokenOne" },
+      { chain: "ethereum", address: "0xTokenTwo" },
+      { chain: "base", address: "0xTokenThree" }
+    ] }
+  });
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls.map(call => [call.params[2], call.params[3], call.params[4]]), [
+    ["premium_information", "solana", "TokenOne"],
+    ["premium_information", "ethereum", "0xTokenTwo"],
+    ["premium_information", "base", "0xTokenThree"]
+  ]);
+  assert.ok(calls.every(call => call.params[6] === null));
+});
+
+test("temporary payment test checkout creates no advertising or token placement", async () => {
+  const calls = [];
+  const client = { query: async (sql, params) => { calls.push({ sql, params }); } };
+  await activateOrderPlacements(client, {
+    id: "test-payment-order",
+    product_code: "test_checkout_10",
+    details: {}
+  });
+  assert.equal(calls.length, 0);
+});
+
+test("booster and premium activation reject missing token references", async () => {
+  const client = { query: async () => { throw new Error("Should not insert"); } };
+  await assert.rejects(
+    activateOrderPlacements(client, { id: "x", product_code: "booster_7d", details: {} }),
+    /missing its token reference/
+  );
+  await assert.rejects(
+    activateOrderPlacements(client, { id: "y", product_code: "premium_info_1", details: { tokens: [] } }),
+    /missing token references/
+  );
 });

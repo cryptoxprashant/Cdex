@@ -151,7 +151,7 @@ export function placementDuration(productCode) {
   return null;
 }
 
-async function activateOrderPlacements(client, order) {
+export async function activateOrderPlacements(client, order) {
   const details = order.details || {};
   const code = order.product_code;
   const duration = placementDuration(code);
