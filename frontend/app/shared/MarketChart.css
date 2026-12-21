@@ -34,3 +34,10 @@
 .cdex-pro-chart .pro-indicator-pane.expanded .pro-pane-chart{height:240px;}
 .cdex-pro-chart .pro-pane-label button{min-height:20px;}
 @media(max-width:720px){.cdex-pro-chart .pro-lwc-host{height:360px;min-height:360px}.cdex-pro-chart .pro-chart-plot{height:360px;min-height:360px}.cdex-pro-chart .pro-drawing-overlay{height:360px}}
+
+/* Searchable professional indicator library */
+.cdex-pro-chart .pro-indicator-search{display:block;width:min(100%,520px);margin:0 0 12px;padding:10px 12px;border:1px solid #2b4057;border-radius:5px;background:#07111d;color:#dce7f3;font-size:11px;outline:none}
+.cdex-pro-chart .pro-indicator-search:focus{border-color:#56b9d9;box-shadow:0 0 0 2px #56b9d922}
+.cdex-pro-chart .pro-indicator-groups section{min-width:0}
+.cdex-pro-chart .pro-indicator-groups button{transition:background .15s,border-color .15s}
+.cdex-pro-chart .pro-indicator-groups button:hover{border-color:#4a8eaa;background:#122b3e;color:#d8f3fb}
