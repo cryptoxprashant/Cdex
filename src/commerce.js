@@ -3,7 +3,7 @@ import { JsonRpcProvider, getAddress } from "ethers";
 import { Connection } from "@solana/web3.js";
 import bs58 from "bs58";
 import { pool } from "./db.js";
-import { requireWalletSession, findSolanaUsdtTransfer, findEvmUsdtTransfer, verifyChainPayment } from "./payments.js";
+import { requireWalletSession, findSolanaUsdtTransfer, findEvmUsdtTransfer, verifyChainPayment, isWithinInvoiceWindow } from "./payments.js";
 import { PAYMENT_CHAINS, matchesPaymentConfig } from "./payment-config.js";
 
 const COMMERCE_PAYMENT_TOLERANCE_USD = "0.05";
@@ -76,8 +76,7 @@ async function verifyEvm(chain, txHash, invoice) {
   if (confirmations < cfg.confirmations) throw new Error(`Waiting for confirmations (${confirmations}/${cfg.confirmations})`);
   const tx = await provider.getTransaction(txHash);
   const block = await provider.getBlock(receipt.blockNumber);
-  if (!block || block.timestamp * 1000 < new Date(invoice.created_at).getTime() ||
-      block.timestamp * 1000 > new Date(invoice.expires_at).getTime()) {
+  if (!block || !isWithinInvoiceWindow(block.timestamp * 1000, invoice)) {
     throw new Error("Transaction is outside this invoice validity window");
   }
   if (!tx || getAddress(tx.from) !== getAddress(invoice.wallet_address)) {
@@ -96,8 +95,7 @@ async function verifySolana(txHash, invoice) {
   const connection = new Connection(cfg.rpc(), "finalized");
   const tx = await connection.getParsedTransaction(txHash, { commitment: "finalized", maxSupportedTransactionVersion: 0 });
   if (!tx || !tx.meta || tx.meta.err) throw new Error("Solana transaction is not finalized successfully");
-  if (!tx.blockTime || tx.blockTime * 1000 < new Date(invoice.created_at).getTime() ||
-      tx.blockTime * 1000 > new Date(invoice.expires_at).getTime()) {
+  if (!tx.blockTime || !isWithinInvoiceWindow(tx.blockTime * 1000, invoice)) {
     throw new Error("Transaction is outside this invoice validity window");
   }
   if (invoice.token_contract !== cfg.mint || invoice.receiver_address !== cfg.receiver) {
