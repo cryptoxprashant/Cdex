@@ -65,7 +65,7 @@ async function processInvoice(invoice, txHashes) {
     if (invoice.status !== "pending") return false;
     try {
       const config = PAYMENT_CHAINS[invoice.chain];
-      const toleranceAtomic = invoice.purpose === "commerce_order"
+      const toleranceAtomic = ["commerce_order", "community_membership"].includes(invoice.purpose)
         ? 5n * (10n ** BigInt(config.decimals - 2))
         : 0n;
       const event = await verifyChainPayment(invoice.chain, txHash, invoice, toleranceAtomic);
