@@ -267,7 +267,7 @@ export async function verifyChainPayment(chain, txHash, invoice) {
   throw new Error("Unsupported payment network");
 }
 
-export export async function activateMembership(client, invoice) {
+export async function activateMembership(client, invoice) {
   await client.query("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", [
     invoice.wallet_address.toLowerCase(), invoice.token_chain + ":" + invoice.token_address.toLowerCase()
   ]);
