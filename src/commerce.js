@@ -244,7 +244,7 @@ export function registerCommerceRoutes(app) {
       const productCode = clean(req.body?.product_code, 50);
       const product = COMMERCE_PRODUCTS[productCode];
       if (!product) return res.status(400).json({ error: "Unknown product or package" });
-      if (process.env.CDEX_TEST_CHECKOUT_ONLY === "true" && productCode !== "test_checkout_10") return res.status(403).json({ error: "Staging is restricted to the temporary $5 payment test." });
+      if (process.env.CDEX_TEST_CHECKOUT_ONLY === "true" && productCode !== "test_checkout_10") return res.status(403).json({ error: "Staging is restricted to the temporary 10 USDT payment test." });
       const metadata = req.body?.details && typeof req.body.details === "object" ? req.body.details : {};
       const details = {
         project_name: clean(metadata.project_name, 120),
@@ -326,7 +326,7 @@ export function registerCommerceRoutes(app) {
       );
       if (!orderResult.rows.length) return res.status(404).json({ error: "Order not found" });
       const order = orderResult.rows[0];
-      if (process.env.CDEX_TEST_CHECKOUT_ONLY === "true" && order.product_code !== "test_checkout_10") return res.status(403).json({ error: "Staging is restricted to the temporary $5 payment test." });
+      if (process.env.CDEX_TEST_CHECKOUT_ONLY === "true" && order.product_code !== "test_checkout_10") return res.status(403).json({ error: "Staging is restricted to the temporary 10 USDT payment test." });
       if (order.payment_status === "paid") return res.status(409).json({ error: "Order is already paid" });
       const cfg = PAYMENT_CHAINS[order.wallet_chain];
       if (!cfg) return res.status(400).json({ error: "Unsupported payment network" });
@@ -369,7 +369,7 @@ export function registerCommerceRoutes(app) {
       );
       if (!found.rows.length) return res.status(404).json({ error: "Active payment invoice not found" });
       const invoice = found.rows[0];
-      if (process.env.CDEX_TEST_CHECKOUT_ONLY === "true" && invoice.purpose !== "commerce_order") return res.status(403).json({ error: "Staging is restricted to the temporary $5 payment test." });
+      if (process.env.CDEX_TEST_CHECKOUT_ONLY === "true" && invoice.purpose !== "commerce_order") return res.status(403).json({ error: "Staging is restricted to the temporary 10 USDT payment test." });
       const normalizedHash = EVM.has(invoice.chain) ? txHash.toLowerCase() : txHash;
       const event = await verifyTransfer(invoice, normalizedHash);
       const client = await pool.connect();
