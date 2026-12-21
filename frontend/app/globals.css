@@ -212,3 +212,54 @@
 @media(max-width:1180px){.coin-detail-page .coin-detail-layout{grid-template-columns:minmax(0,1fr) 260px}}
 @media(max-width:900px){.coin-detail-page .coin-detail-layout{grid-template-columns:1fr}.coin-detail-page .coin-info-column{grid-column:1;grid-row:2}.coin-detail-page .coin-project-panel{position:static}}
 @media(max-width:720px){.coin-detail-page .pro-lwc-host{height:360px!important}.coin-detail-page .pro-drawing-overlay{height:360px!important}}
+
+/* CDEX trading terminal — full viewport layout, scoped to coin details */
+.coin-detail-page.page-wrap{width:100%;max-width:none;margin:0;padding:10px 12px 24px;flex:1;min-width:0}
+.coin-detail-page>.eyebrow{margin:0 0 7px;font-size:8px}
+.coin-detail-page .coin-hero{margin:0 0 8px;padding:7px 10px;min-height:52px;border-radius:3px;background:#0b111b;border-color:#202a37}
+.coin-detail-page .coin-avatar{width:34px;height:34px;font-size:12px}
+.coin-detail-page .coin-name h1{font-size:17px;margin:0 0 3px}
+.coin-detail-page .coin-name p{font-size:9px}
+.coin-detail-page .outline-btn{padding:6px 9px;font-size:9px}
+.coin-detail-page .coin-detail-layout{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:9px;align-items:start;margin:0;width:100%}
+.coin-detail-page .coin-chart-column{display:flex;flex-direction:column;gap:8px;min-width:0}
+.coin-detail-page .coin-chart-panel{padding:0 8px 7px;border-radius:3px;background:#0b111b;border-color:#202a37}
+.coin-detail-page .coin-column-heading{display:none}
+.coin-detail-page .cdex-pro-chart{margin-top:0;border:0;border-radius:0;background:#0b111b}
+.coin-detail-page .pro-chart-head{padding:7px 8px;border-bottom:1px solid #202a37}
+.coin-detail-page .pro-chart-symbol b{font-size:12px}
+.coin-detail-page .pro-chart-symbol small{font-size:9px}
+.coin-detail-page .pro-chart-controls{min-height:34px;padding:3px 6px;gap:5px}
+.coin-detail-page .pro-timeframes button{padding:5px 7px;font-size:10px}
+.coin-detail-page .pro-chart-workspace{min-height:460px}
+.coin-detail-page .pro-lwc-host{height:460px!important}
+.coin-detail-page .pro-chart-plot{height:460px}
+.coin-detail-page .pro-chart-plot>svg{height:460px;min-height:460px}
+.coin-detail-page .pro-drawing-toolbar{flex-basis:34px;padding:5px 3px}
+.coin-detail-page .pro-drawing-toolbar button{width:26px;height:26px}
+.coin-detail-page .pro-chart-footer{padding:5px 8px;font-size:8px}
+.coin-detail-page .coin-info-column{display:flex;flex-direction:column;gap:8px;min-width:0}
+.coin-detail-page .coin-market-stats{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:5px 9px;border-radius:3px;background:#0b111b}
+.coin-detail-page .market-stat{min-width:0;padding:9px 6px;border-bottom:1px solid #202a37}
+.coin-detail-page .market-stat:nth-child(odd){border-right:1px solid #202a37}
+.coin-detail-page .market-stat span{display:block;color:#7f8da0;font-size:8px;letter-spacing:.7px;margin-bottom:5px}
+.coin-detail-page .market-stat strong{display:block;color:#e4ebf5;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.coin-detail-page .coin-project-panel,.coin-detail-page .coin-contract-panel{position:static;padding:11px;border-radius:3px;background:#0b111b;border-color:#202a37}
+.coin-detail-page .coin-project-panel .eyebrow{margin-bottom:5px}
+.coin-detail-page .coin-project-panel .coin-side-title,.coin-detail-page .coin-contract-panel h2{font-size:11px;margin:0 0 8px}
+.coin-detail-page .coin-contract-panel .contract-row{gap:6px;min-width:0;padding:7px 0;border-top:1px solid #202a37}
+.coin-detail-page .coin-contract-panel .contract-row span{font-size:8px;color:#7f8da0;flex:0 0 35px}
+.coin-detail-page .coin-contract-panel .contract-row code{font-size:8px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.coin-detail-page .coin-contract-panel .contract-row a,.coin-detail-page .coin-contract-panel .icon-btn{font-size:8px;padding:3px}
+.coin-detail-page .coin-full-transactions{margin:0;padding:9px;border-radius:3px;background:#0b111b;border-color:#202a37}
+.coin-detail-page .coin-full-transactions .coin-column-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}
+.coin-detail-page .coin-full-transactions .eyebrow{font-size:8px;margin:0 0 3px}
+.coin-detail-page .coin-full-transactions .coin-side-title{font-size:12px;margin:0}
+.coin-detail-page .transaction-feed{margin-top:0}
+.coin-detail-page .transaction-feed-toolbar{margin:0 0 6px;font-size:9px}
+.coin-detail-page .transaction-table{min-width:680px}
+.coin-detail-page .transaction-table th{padding:8px 9px;font-size:8px}
+.coin-detail-page .transaction-table td{padding:8px 9px;font-size:9px}
+@media(min-width:1500px){.coin-detail-page .coin-detail-layout{grid-template-columns:minmax(0,1fr) 310px}.coin-detail-page .pro-chart-workspace,.coin-detail-page .pro-lwc-host,.coin-detail-page .pro-chart-plot{height:540px;min-height:540px}.coin-detail-page .pro-chart-plot>svg{height:540px;min-height:540px}}
+@media(max-width:1050px){.coin-detail-page .coin-detail-layout{grid-template-columns:minmax(0,1fr) 260px}}
+@media(max-width:780px){.coin-detail-page.page-wrap{padding:8px}.coin-detail-page .coin-detail-layout{grid-template-columns:1fr}.coin-detail-page .coin-info-column{grid-row:2}.coin-detail-page .pro-chart-workspace,.coin-detail-page .pro-lwc-host,.coin-detail-page .pro-chart-plot{height:360px!important;min-height:360px}.coin-detail-page .pro-chart-plot>svg{height:360px;min-height:360px}.coin-detail-page .coin-hero{gap:8px}.coin-detail-page .coin-name h1{font-size:14px}}
