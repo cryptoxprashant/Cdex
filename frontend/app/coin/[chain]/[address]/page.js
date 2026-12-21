@@ -40,10 +40,6 @@ export default function Coin(){
       <div className="coin-detail-layout">
         <main className="coin-chart-column">
           <section className="panel coin-chart-panel"><div className="coin-column-heading"><div><span className="eyebrow">MARKET</span><h2 className="coin-side-title">Price chart</h2></div><span className="live-data-chip">PAIR DATA</span></div><MarketChart apiBase={API} chain={chain} address={data.pair_address} pairSymbol={(data.token0_symbol||"TOKEN")+"/"+(data.token1_symbol||"—")}/></section>
-          <section className="panel transaction-panel">
-            <div className="coin-column-heading"><div><span className="eyebrow">ON-CHAIN ACTIVITY</span><h2 className="coin-side-title">Transaction history</h2></div><span className="live-data-chip">SWAPS</span></div>
-            <TransactionHistory apiBase={API} chain={chain} address={data.pair_address}/>
-          </section>
           <section className="panel contract-panel"><h2>Pair & contract information</h2>
             <div className="contract-row"><span>Pair address</span><code>{data.pair_address}</code><button className="icon-btn" onClick={copy}><Copy size={15}/>{copied?"Copied":""}</button><a href={(explorers[chain]||"https://etherscan.io/address/")+data.pair_address} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Explorer</a></div>
             <div className="contract-row"><span>Token address</span><code>{data.token0_address||"Not provided"}</code></div>
@@ -52,6 +48,10 @@ export default function Coin(){
         </main>
         <aside className="coin-info-column"><section className="panel coin-project-panel"><span className="eyebrow">PROJECT</span><h2 className="coin-side-title">Project information</h2>{data.token0_address?<PremiumTokenProfile chain={chain} address={data.token0_address}/>:<p className="muted">Token contract information is not available.</p>}</section></aside>
       </div>
+      <section className="panel transaction-panel coin-full-transactions">
+        <div className="coin-column-heading"><div><span className="eyebrow">ON-CHAIN ACTIVITY</span><h2 className="coin-side-title">Transaction history</h2></div><span className="live-data-chip">SWAPS</span></div>
+        <TransactionHistory apiBase={API} chain={chain} address={data.pair_address}/>
+      </section>
     </>}
   </div></Shell>;
 }
