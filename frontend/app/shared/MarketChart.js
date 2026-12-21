@@ -65,11 +65,11 @@ export default function MarketChart({chain,address,pairSymbol,apiBase=API}){
  const add=(vals,color,width=2.8,dash=0)=>{const s=c.addSeries(LineSeries,{color,lineWidth:width,lineStyle:dash,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});s.setData(points(rows,vals));seriesRef.current.push(s)};
  emaItems.filter(x=>x.visible).forEach(x=>add(ema(rows.map(r=>r.close),x.period),x.color,x.width));
  overlays.forEach(name=>calcOverlay(name,rows).forEach((vals,i)=>add(vals,name==="Bollinger Bands"?"#399de0":name==="VWAP"?"#24d6a4":COLORS[OVERLAYS.indexOf(name)%COLORS.length],name==="Bollinger Bands"?2.2:2.8,name==="Bollinger Bands"?2:0)));
- if(rows.length>1&&!c.__fit){c.timeScale().fitContent();c.timeScale().applyOptions({barSpacing:7,minBarSpacing:2});c.__fit=true}
+ if(rows.length>1){c.timeScale().fitContent();}
  },[rows,overlays,emaItems]);
  const toggleOverlay=n=>setOverlays(a=>a.includes(n)?a.filter(x=>x!==n):[...a,n]);
  const togglePane=n=>setPanes(a=>a.includes(n)?a.filter(x=>x!==n):[...a,n]);
- useEffect(()=>{setIndicatorOpen(false);setOverlays([]);setPanes([]);setDrawings([]);setPending(null);setSelected(-1);setEmaItems([{id:1,period:9,color:"#f6c85f",width:3,visible:true},{id:2,period:20,color:"#42a5f5",width:3,visible:true}]);setNextEma(3)},[chain,address]);
+ useEffect(()=>{setIndicatorOpen(false);setOverlays([]);setPanes([]);setDrawings([]);setPending(null);setSelected(-1);setEmaItems([{id:1,period:9,color:"#f6c85f",width:3,visible:false},{id:2,period:20,color:"#42a5f5",width:3,visible:false}]);setNextEma(3)},[chain,address]);
  useEffect(()=>{chartRef.current?.applyOptions({handleScroll:{mouseWheel:true,pressedMouseMove:tool==="cursor"||tool==="crosshair",horzTouchDrag:tool==="cursor"||tool==="crosshair"},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:tool==="cursor"||tool==="crosshair"}})},[tool]);
  const timePrice=(e)=>{const rect=host.current.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;const t=chartRef.current?.timeScale().coordinateToTime(x),p=candleRef.current?.coordinateToPrice(y);return t&&Number.isFinite(p)?{time:t,price:p,x,y}:null};
  const startDraw=e=>{if(tool==="cursor"||tool==="crosshair")return;e.preventDefault();e.stopPropagation();const pt=timePrice(e);if(!pt)return;if(tool==="text"){const label=window.prompt("Label for chart");if(label)setDrawings(a=>[...a,{tool,points:[pt],label}]);return}if(!pending){setPending(pt);return}const pts=[pending,pt];if(tool==="fib"){setDrawings(a=>[...a,{tool,points:pts}])}else if(tool==="horizontal"||tool==="vertical"){setDrawings(a=>[...a,{tool,points:[pending]}])}else setDrawings(a=>[...a,{tool,points:pts}]);setPending(null);setTool("cursor")};
