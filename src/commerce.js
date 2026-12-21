@@ -33,6 +33,12 @@ const isUrl = value => {
 };
 const clean = (value, max = 500) => String(value ?? "").trim().slice(0, max);
 
+export function approvalGuardError(order, decision) {
+  return decision === "approved" && order?.payment_status !== "paid"
+    ? "Only paid orders can be approved"
+    : null;
+}
+
 function adminOnly(req, res, next) {
   const expected = process.env.CDEX_ADMIN_TOKEN;
   if (!expected) return res.status(503).json({ error: "Admin access is not configured" });
@@ -428,9 +434,10 @@ export function registerCommerceRoutes(app) {
       const order = await client.query("SELECT * FROM commerce_orders WHERE id=$1 FOR UPDATE", [req.params.id]);
       if (!order.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Order not found" }); }
       const authorizationVerified = req.body?.authorization_verified === true;
-      if (decision === "approved" && order.rows[0].payment_status !== "paid") {
+      const approvalError = approvalGuardError(order.rows[0], decision);
+      if (approvalError) {
         await client.query("ROLLBACK");
-        return res.status(409).json({ error: "Only paid orders can be approved" });
+        return res.status(409).json({ error: approvalError });
       }
       if (decision === "approved" && order.rows[0].product_code.startsWith("premium_info_") && !authorizationVerified && !order.rows[0].authorization_verified) {
         await client.query("ROLLBACK");
