@@ -306,3 +306,35 @@ test("payment invoices must retain the configured token and receiver", async () 
     assert.equal(matchesPaymentConfig(chain, { ...invoice, token_contract: "wrong token" }), false);
   }
 });
+
+
+test("Solana matcher normalizes string account keys and accepts verified receiver token account", () => {
+  const wallet = "SourceWallet111111111111111111111111111111";
+  const receiver = PAYMENT_CHAINS.solana.receiver;
+  const invoice = { wallet_address: wallet, amount_atomic: "10000000" };
+  const tx = {
+    transaction: {
+      message: {
+        accountKeys: [wallet, "SourceTokenAccount", receiver],
+        instructions: [{
+          programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          parsed: {
+            type: "transfer",
+            info: {
+              source: "SourceTokenAccount",
+              destination: receiver,
+              authority: wallet,
+              amount: "10000000"
+            }
+          }
+        }]
+      }
+    },
+    meta: {
+      preTokenBalances: [{ accountIndex: 1, mint: PAYMENT_CHAINS.solana.mint, owner: wallet }],
+      postTokenBalances: [{ accountIndex: 2, mint: PAYMENT_CHAINS.solana.mint, owner: receiver }],
+      innerInstructions: []
+    }
+  };
+  assert.deepEqual(findSolanaUsdtTransfer(tx, invoice), { eventIndex: 0, amountAtomic: "10000000" });
+});
