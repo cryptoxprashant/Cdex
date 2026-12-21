@@ -26,10 +26,13 @@ export default function Coin(){
   return <Shell chatChain={chain} chatAddress={data?.token0_address||address}><div className="page-wrap coin-page coin-detail-page">
     <div className="eyebrow">CDEX / COIN DETAILS</div>
     {err?<div className="notice warning">{err}. Return to <a href="/">All Pairs</a>.</div>:!data?<div className="panel empty">Loading pair details…</div>:<>
-      <div className="coin-hero">
-        <div className="coin-avatar">{data.token0_image_url?<img src={data.token0_image_url} alt=""/>:(data.token0_symbol||"T").slice(0,2)}</div>
-        <div className="coin-name"><h1>{data.token0_symbol||"Token"} <span>/ {data.token1_symbol||"—"}</span> {data.token0_address&&<TokenBoosterBadge chain={chain} address={data.token0_address}/>}</h1><p>{data.dex_id||"Decentralized Exchange"} · {chain}</p></div>
-        <a className="outline-btn" href={data.pair_url||"#"} target="_blank" rel="noreferrer">View market <ExternalLink size={14}/></a>
+      <div className="coin-hero concept-two-hero">
+        <div className="coin-identity">
+          <div className="coin-avatar">{data.token0_image_url?<img src={data.token0_image_url} alt=""/>:(data.token0_symbol||"T").slice(0,2)}</div>
+          <div className="coin-name"><h1>{data.token0_symbol||"Token"} <span>/ {data.token1_symbol||"—"}</span> {data.token0_address&&<TokenBoosterBadge chain={chain} address={data.token0_address}/>}</h1><p>{data.dex_id||"Decentralized Exchange"} <span className="coin-chain-dot">●</span> {chain}</p></div>
+        </div>
+        <div className="coin-hero-price"><strong>{fmt(data.price_usd)}</strong><span className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":(Number(data.price_change_24h)>=0?"+":"")+Number(data.price_change_24h).toFixed(2)+"%"} <small>24H</small></span></div>
+        <div className="coin-hero-actions"><a className="outline-btn" href={data.pair_url||"#"} target="_blank" rel="noreferrer">View market <ExternalLink size={13}/></a></div>
       </div>
       <div className="coin-detail-layout">
         <main className="coin-chart-column">
