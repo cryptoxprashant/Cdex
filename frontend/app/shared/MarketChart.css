@@ -23,3 +23,14 @@
 .cdex-pro-chart .pro-indicator-options button.selected{background:#15334a;border-color:#59c9e7;color:#b9f0fb}
 .cdex-pro-chart .pro-drawing-overlay{pointer-events:none}
 @media(max-width:600px){.cdex-pro-chart .pro-ema-row{grid-template-columns:18px 25px 1fr 65px 60px 25px;gap:5px}}
+
+/* Chart sizing and usable indicator panes */
+.cdex-pro-chart .pro-lwc-host{height:430px;min-height:430px;width:100%;}
+.cdex-pro-chart .pro-chart-plot{height:430px;min-height:430px;}
+.cdex-pro-chart .pro-drawing-overlay{height:430px;}
+.cdex-pro-chart .pro-indicator-pane{min-height:150px;grid-template-columns:112px minmax(0,1fr);}
+.cdex-pro-chart .pro-indicator-pane.expanded{min-height:240px;}
+.cdex-pro-chart .pro-pane-chart{height:150px;min-width:0;}
+.cdex-pro-chart .pro-indicator-pane.expanded .pro-pane-chart{height:240px;}
+.cdex-pro-chart .pro-pane-label button{min-height:20px;}
+@media(max-width:720px){.cdex-pro-chart .pro-lwc-host{height:360px;min-height:360px}.cdex-pro-chart .pro-chart-plot{height:360px;min-height:360px}.cdex-pro-chart .pro-drawing-overlay{height:360px}}
