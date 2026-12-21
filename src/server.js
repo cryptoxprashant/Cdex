@@ -298,13 +298,24 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
   if (cached && cached.expiresAt > Date.now()) return res.json(cached.value);
 
   try {
-    const query = new URLSearchParams({ per_page: String(limit), token: "base" });
-    const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/trades?${query}`;
-    const response = await fetch(url, {
-      headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
-      signal: AbortSignal.timeout(15000)
-    });
-    const body = await response.json().catch(() => ({}));
+    const requestTrades = async token => {
+      const query = new URLSearchParams({ per_page: String(limit), token });
+      const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/trades?${query}`;
+      const response = await fetch(url, {
+        headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
+        signal: AbortSignal.timeout(15000)
+      });
+      const payload = await response.json().catch(() => ({}));
+      return { response, payload };
+    };
+    let { response, payload: body } = await requestTrades("base");
+    if (response.ok && (!Array.isArray(body?.data) || body.data.length === 0)) {
+      const quoteResult = await requestTrades("quote");
+      if (quoteResult.response.ok && Array.isArray(quoteResult.payload?.data) && quoteResult.payload.data.length) {
+        response = quoteResult.response;
+        body = quoteResult.payload;
+      }
+    }
     if (!response.ok) {
       return res.status(response.status === 404 ? 404 : response.status === 429 ? 429 : 502).json({
         error: response.status === 404 ? "No trade data is available for this pool." : "Market trade provider request failed.",
