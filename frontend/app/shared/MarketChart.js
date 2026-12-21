@@ -71,7 +71,7 @@ function IndicatorPane({name,rows,onRemove,mainChartRef}){
  return <div className={"pro-indicator-pane"+(expanded?" expanded":"")} style={{display:"grid",gridTemplateColumns:"120px minmax(0,1fr)",width:"100%",minHeight:paneHeight,flex:"0 0 auto",overflow:"visible"}}><div className="pro-pane-label"><b>{name}</b><span>{name.startsWith("MACD")?"12, 26, 9":name.startsWith("RSI")?"14":name.startsWith("Stochastic")?"14, 3, 3":""}</span><button onClick={()=>setExpanded(v=>!v)} aria-label={expanded?"Shrink "+name:"Expand "+name}>{expanded?"−":"↕"}</button><button onClick={onRemove} aria-label={"Remove "+name}>×</button></div><div ref={host} className="pro-pane-chart" style={{height:paneHeight}}/></div>
 }
 export default function MarketChart({chain,address,pairSymbol,apiBase=API}){
- const host=useRef(null),chartRef=useRef(null),candleRef=useRef(null),seriesRef=useRef([]),overlayRef=useRef(null),rowsCountRef=useRef(0);
+ const host=useRef(null),chartRef=useRef(null),candleRef=useRef(null),seriesRef=useRef([]),overlayRef=useRef(null),rowsCountRef=useRef(0),fitKeyRef=useRef("");
  const [tf,setTf]=useState("5m"),[candles,setCandles]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState("");
  const [overlays,setOverlays]=useState([]),[panes,setPanes]=useState([]),[indicatorOpen,setIndicatorOpen]=useState(false),[indicatorSearch,setIndicatorSearch]=useState(""),[tool,setTool]=useState("cursor"),[drawings,setDrawings]=useState([]),[pending,setPending]=useState(null),[selected,setSelected]=useState(-1),[drawLabel,setDrawLabel]=useState("");
  const [emaItems,setEmaItems]=useState([{id:1,period:9,color:"#f6c85f",width:3,visible:false},{id:2,period:20,color:"#42a5f5",width:3,visible:false}]),[nextEma,setNextEma]=useState(3),[emaSettings,setEmaSettings]=useState(false),[plotWidth,setPlotWidth]=useState(1000);
@@ -88,8 +88,8 @@ export default function MarketChart({chain,address,pairSymbol,apiBase=API}){
  const add=(vals,color,width=2.2,dash=0)=>{const s=c.addSeries(LineSeries,{color,lineWidth:width,lineStyle:dash,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});s.setData(points(rows,vals));seriesRef.current.push(s)};
  emaItems.filter(x=>x.visible).forEach(x=>add(ema(rows.map(r=>r.close),x.period),x.color,x.width));
  overlays.forEach(name=>calcOverlay(name,rows).forEach((vals,i)=>{const color=name==="Bollinger Bands"?["#3b9ee8","#8ab9e8","#3b9ee8"][i]:name==="Ichimoku Cloud"?["#31c48d","#e879f9","#f6c85f"][i]:name.startsWith("Supertrend")?"#20c997":name==="VWAP"?"#24d6a4":COLORS[OVERLAYS.indexOf(name)%COLORS.length];add(vals,color,name==="Bollinger Bands"?1.8:2.2,name==="Bollinger Bands"&&i!==1?2:0)}));
- if(rows.length>1){c.timeScale().fitContent();c.timeScale().applyOptions({barSpacing:8,minBarSpacing:3,rightOffset:2});}
- },[rows,overlays,emaItems]);
+ if(rows.length>1){const fitKey=`${chain}:${address}:${tf}`;if(fitKeyRef.current!==fitKey){c.timeScale().fitContent();fitKeyRef.current=fitKey;}c.timeScale().applyOptions({barSpacing:8,minBarSpacing:3,rightOffset:2});}
+ },[rows,overlays,emaItems,chain,address,tf]);
  const toggleOverlay=n=>setOverlays(a=>a.includes(n)?a.filter(x=>x!==n):[...a,n]);
  const togglePane=n=>setPanes(a=>a.includes(n)?a.filter(x=>x!==n):[...a,n]);
  useEffect(()=>{setIndicatorOpen(false);setOverlays([]);setPanes([]);setDrawings([]);setPending(null);setSelected(-1);setEmaItems([{id:1,period:9,color:"#f6c85f",width:3,visible:false},{id:2,period:20,color:"#42a5f5",width:3,visible:false}]);setNextEma(3)},[chain,address]);
