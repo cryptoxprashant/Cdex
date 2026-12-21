@@ -45,16 +45,17 @@ test("USDT invoice amounts convert to exact base units", () => {
 });
 
 test("only the five approved payment rails are configured", () => {
-  assert.deepEqual(Object.keys(PAYMENT_CHAINS).sort(), ["avalanche", "bsc", "ethereum", "polygon", "solana"]);
+  assert.deepEqual(Object.keys(PAYMENT_CHAINS).sort(), ["bsc", "ethereum", "polygon", "solana", "tron"]);
   assert.equal(PAYMENT_CHAINS.ethereum.token, "0xdAC17F958D2ee523a2206206994597C13D831ec7");
   assert.equal(PAYMENT_CHAINS.bsc.symbol, "BSC-USD");
   assert.equal(PAYMENT_CHAINS.polygon.symbol, "USDT0");
   assert.equal(PAYMENT_CHAINS.solana.mint, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB");
-  assert.equal(PAYMENT_CHAINS.avalanche.decimals, 6);
+  assert.equal(PAYMENT_CHAINS.tron.decimals, 6);
+  assert.equal(PAYMENT_CHAINS.tron.receiver, "TYU6y6NLK47q72RDjx8R8u1Rq2bqA4Muw8");
   for (const [name, chain] of Object.entries(PAYMENT_CHAINS)) {
     assert.equal(chain.receiver, name === "solana"
       ? "A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"
-      : "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E");
+      : name === "tron" ? "TYU6y6NLK47q72RDjx8R8u1Rq2bqA4Muw8" : "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E");
   }
 });
 
