@@ -258,7 +258,10 @@ app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
       if (quoteResult.response.ok && Array.isArray(quoteResult.body?.data?.attributes?.ohlcv_list) && quoteResult.body.data.attributes.ohlcv_list.length > 0) result = quoteResult;
       else if (!result.response.ok && !quoteResult.response.ok) {
         const status = result.response.status === 429 || quoteResult.response.status === 429 ? 429 : 502;
-        return res.status(status).json({ error: "The market data provider rejected both pool candle queries.", provider_status: result.response.status, quote_provider_status: quoteResult.response.status });
+        const baseDetail = result.body?.errors?.[0]?.detail || result.body?.errors?.[0]?.title || result.body?.error || null;
+        const quoteDetail = quoteResult.body?.errors?.[0]?.detail || quoteResult.body?.errors?.[0]?.title || quoteResult.body?.error || null;
+        console.error("[CDEX OHLCV provider failure]", { chain, address, timeframe, baseStatus: result.response.status, quoteStatus: quoteResult.response.status, baseDetail, quoteDetail });
+        return res.status(status).json({ error: "The market data provider rejected both pool candle queries.", provider_status: result.response.status, quote_provider_status: quoteResult.response.status, provider_message: baseDetail || quoteDetail });
       }
     }
     const { response, body } = result;
@@ -334,10 +337,14 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
         response = quoteResult.response;
         body = quoteResult.payload;
       } else if (!response.ok && !quoteResult.response.ok) {
+        const baseDetail = body?.errors?.[0]?.detail || body?.errors?.[0]?.title || body?.error || null;
+        const quoteDetail = quoteResult.payload?.errors?.[0]?.detail || quoteResult.payload?.errors?.[0]?.title || quoteResult.payload?.error || null;
+        console.error("[CDEX trades provider failure]", { chain, address, baseStatus: response.status, quoteStatus: quoteResult.response.status, baseDetail, quoteDetail });
         return res.status(response.status === 429 || quoteResult.response.status === 429 ? 429 : 502).json({
           error: "The market data provider rejected both pool trade queries.",
           provider_status: response.status,
-          quote_provider_status: quoteResult.response.status
+          quote_provider_status: quoteResult.response.status,
+          provider_message: baseDetail || quoteDetail
         });
       }
     }
