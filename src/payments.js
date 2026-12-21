@@ -119,7 +119,7 @@ export async function requireWalletSession(req, res, next) {
   }
 }
 
-async function verifyEvmPayment(chain, txHash, invoice) {
+async function verifyEvmPayment(chain, txHash, invoice, toleranceAtomic = 0n) {
   const config = PAYMENT_CHAINS[chain];
   if (!matchesPaymentConfig(chain, invoice)) throw new Error("Invoice token or receiver does not match the approved payment configuration");
   const rpc = config.rpc();
@@ -144,8 +144,8 @@ async function verifyEvmPayment(chain, txHash, invoice) {
     throw new Error("Transaction sender does not match the verified wallet");
   }
 
-  const match = findEvmUsdtTransfer(receipt.logs, invoice, config.token, config.receiver);
-  if (!match) throw new Error("No exact USDT transfer to the CDEX receiving wallet was found");
+  const match = findEvmUsdtTransfer(receipt.logs, invoice, config.token, config.receiver, toleranceAtomic);
+  if (!match) throw new Error("No matching USDT transfer to the CDEX receiving wallet was found");
   return match;
 }
 
@@ -197,7 +197,7 @@ export function findSolanaUsdtTransfer(tx, invoice, toleranceAtomic = 0n) {
   return null;
 }
 
-async function verifySolanaPayment(txHash, invoice) {
+async function verifySolanaPayment(txHash, invoice, toleranceAtomic = 0n) {
   if (!matchesPaymentConfig("solana", invoice)) {
     throw new Error("Invoice token or receiver does not match the approved payment configuration");
   }
@@ -211,7 +211,7 @@ async function verifySolanaPayment(txHash, invoice) {
       tx.blockTime * 1000 > new Date(invoice.expires_at).getTime()) {
     throw new Error("Transaction was not made during this invoice validity window");
   }
-  const match = findSolanaUsdtTransfer(tx, invoice);
+  const match = findSolanaUsdtTransfer(tx, invoice, toleranceAtomic);
   if (!match) throw new Error("No exact finalized USDT SPL transfer from this wallet to CDEX was found");
   return match;
 }
@@ -253,7 +253,7 @@ export async function verifyTronPayment(txHash, invoice, toleranceAtomic = 0n) {
 export async function verifyChainPayment(chain, txHash, invoice, toleranceAtomic = 0n) {
   if (["ethereum", "bsc", "polygon", "avalanche"].includes(chain)) {
     if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("Invalid EVM transaction hash");
-    return verifyEvmPayment(chain, txHash, invoice);
+    return verifyEvmPayment(chain, txHash, invoice, toleranceAtomic);
   }
   if (chain === "tron") {
     if (!/^[A-Za-z0-9]{64,70}$/.test(txHash)) throw new Error("Invalid Tron transaction ID");
@@ -265,7 +265,7 @@ export async function verifyChainPayment(chain, txHash, invoice, toleranceAtomic
     } catch {
       throw new Error("Invalid Solana transaction signature");
     }
-    return verifySolanaPayment(txHash, invoice);
+    return verifySolanaPayment(txHash, invoice, toleranceAtomic);
   }
   throw new Error("Unsupported payment network");
 }
