@@ -17,6 +17,15 @@ const MEMBERSHIP_DAYS = 30;
 const CHALLENGE_MINUTES = 5;
 const SESSION_HOURS = 12;
 const INVOICE_MINUTES = 30;
+const PAYMENT_AMOUNT_TOLERANCE_USD = "0.05";
+
+function paymentToleranceAtomic(chain) {
+  const config = PAYMENT_CHAINS[chain];
+  if (!config || !Number.isInteger(config.decimals) || config.decimals < 2) {
+    throw new Error("Unsupported payment precision for tolerance calculation");
+  }
+  return 5n * (10n ** BigInt(config.decimals - 2));
+}
 const walletAuthLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
 const paymentVerifyLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
 
@@ -471,7 +480,7 @@ export function registerPaymentRoutes(app) {
     if (new Date(invoice.expires_at) < new Date()) return res.status(410).json({ error: "Invoice expired" });
 
     try {
-      const event = await verifyChainPayment(invoice.chain, txHash, invoice);
+      const event = await verifyChainPayment(invoice.chain, txHash, invoice, paymentToleranceAtomic(invoice.chain));
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
