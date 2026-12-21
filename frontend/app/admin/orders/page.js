@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import Shell from "../../shared/Shell";
 import { RefreshCw, CheckCircle2, XCircle, ClipboardList } from "lucide-react";
 
-const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
+const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 
 export default function AdminOrdersPage() {
   const [secret, setSecret] = useState("");
