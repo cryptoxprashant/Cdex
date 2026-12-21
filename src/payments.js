@@ -24,7 +24,7 @@ const TRANSFER_INTERFACE = new Interface([
   "event Transfer(address indexed from,address indexed to,uint256 value)"
 ]);
 
-export function findEvmUsdtTransfer(logs, invoice, expectedToken, expectedReceiver) {
+export function findEvmUsdtTransfer(logs, invoice, expectedToken, expectedReceiver, toleranceAtomic = 0n) {
   const token = getAddress(expectedToken);
   const receiver = getAddress(expectedReceiver);
   const expectedAmount = BigInt(invoice.amount_atomic);
@@ -37,7 +37,8 @@ export function findEvmUsdtTransfer(logs, invoice, expectedToken, expectedReceiv
         parsed &&
         getAddress(parsed.args.from) === getAddress(invoice.wallet_address) &&
         getAddress(parsed.args.to) === receiver &&
-        parsed.args.value === expectedAmount
+        parsed.args.value >= expectedAmount - toleranceAtomic &&
+        parsed.args.value <= expectedAmount + toleranceAtomic
       ) {
         return { eventIndex: index, amountAtomic: parsed.args.value.toString() };
       }
@@ -148,7 +149,7 @@ async function verifyEvmPayment(chain, txHash, invoice) {
   return match;
 }
 
-export function findSolanaUsdtTransfer(tx, invoice) {
+export function findSolanaUsdtTransfer(tx, invoice, toleranceAtomic = 0n) {
   const tokenProgram = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
   const keys = tx.transaction.message.accountKeys.map(item =>
     item.pubkey ? item.pubkey.toBase58() : item.toBase58()
@@ -187,7 +188,8 @@ export function findSolanaUsdtTransfer(tx, invoice) {
       destinationBalance.owner === PAYMENT_CHAINS.solana.receiver &&
       info.authority === invoice.wallet_address &&
       rawAmount !== undefined &&
-      BigInt(rawAmount) === expected
+      BigInt(rawAmount) >= expected - toleranceAtomic &&
+      BigInt(rawAmount) <= expected + toleranceAtomic
     ) {
       return { eventIndex: index, amountAtomic: String(rawAmount) };
     }
@@ -214,7 +216,7 @@ async function verifySolanaPayment(txHash, invoice) {
   return match;
 }
 
-export async function verifyTronPayment(txHash, invoice) {
+export async function verifyTronPayment(txHash, invoice, toleranceAtomic = 0n) {
   const config = PAYMENT_CHAINS.tron;
   if (!matchesPaymentConfig("tron", invoice)) throw new Error("Invoice token or receiver does not match the approved payment configuration");
   const base = config.rpc().replace(/\/$/, "");
@@ -236,7 +238,8 @@ export async function verifyTronPayment(txHash, invoice) {
     const block = Number(event.block_number || 0);
     if (event.event_name !== "Transfer" || event.contract_address !== config.token) continue;
     if (result.from !== invoice.wallet_address || result.to !== config.receiver) continue;
-    if (BigInt(result.value || "0") !== expected) continue;
+    const received = BigInt(result.value || "0");
+    if (received < expected - toleranceAtomic || received > expected + toleranceAtomic) continue;
     if (!block || !Number.isFinite(latest) || latest - block + 1 < config.confirmations) throw new Error("Waiting for Tron confirmations");
     const timestamp = Number(event.block_timestamp || 0);
     if (!timestamp || timestamp < new Date(invoice.created_at).getTime() || timestamp > new Date(invoice.expires_at).getTime()) {
@@ -247,14 +250,14 @@ export async function verifyTronPayment(txHash, invoice) {
   throw new Error("No exact confirmed USDT TRC-20 transfer to the CDEX receiving wallet was found");
 }
 
-export async function verifyChainPayment(chain, txHash, invoice) {
+export async function verifyChainPayment(chain, txHash, invoice, toleranceAtomic = 0n) {
   if (["ethereum", "bsc", "polygon", "avalanche"].includes(chain)) {
     if (!/^0x[0-9a-f]{64}$/i.test(txHash)) throw new Error("Invalid EVM transaction hash");
     return verifyEvmPayment(chain, txHash, invoice);
   }
   if (chain === "tron") {
     if (!/^[A-Za-z0-9]{64,70}$/.test(txHash)) throw new Error("Invalid Tron transaction ID");
-    return verifyTronPayment(txHash, invoice);
+    return verifyTronPayment(txHash, invoice, toleranceAtomic);
   }
   if (chain === "solana") {
     try {
