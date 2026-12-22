@@ -1060,3 +1060,25 @@
 .coin-detail-page .coin-boost-panel{display:flex;flex-direction:column;gap:8px}
 .coin-detail-page .coin-boost-panel p{font-size:8px;color:#91a0b3;margin:0}
 .coin-detail-page .coin-boost-link{width:100%;box-sizing:border-box;background:#10243a;color:#d6ecff}
+
+
+/* Non-coin pages use the main workspace as the vertical scroll container.
+   Coin Details keeps its deliberate fixed-height chart workspace. */
+@media (min-width:1101px) {
+  .main-area:has(> .page-wrap:not(.coin-detail-page)) {
+    height:100%!important;
+    min-height:0!important;
+    max-height:100%!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    overscroll-behavior-y:contain;
+    scrollbar-width:thin;
+  }
+  .main-area:has(> .page-wrap:not(.coin-detail-page)) > .page-wrap {
+    flex:0 0 auto!important;
+    min-height:min-content!important;
+  }
+  .main-area:has(> .page-wrap:not(.coin-detail-page)) > .footer {
+    flex:0 0 28px!important;
+  }
+}
