@@ -103,11 +103,12 @@ export default function WalletConnectButton() {
       setConnected(null);
       setError("Wallet account or network changed. Reconnect to refresh your secure CDEX session.");
     };
+    // Account changes invalidate the authenticated wallet session. A chainChanged
+    // event is expected during an intentional network switch and must not be treated
+    // as a wallet disconnect; switchNetwork() refreshes the chain-specific session.
     provider.on("accountsChanged", clearIfChanged);
-    if (connected.chain !== "solana") provider.on("chainChanged", clearIfChanged);
     return () => {
       provider.removeListener?.("accountsChanged", clearIfChanged);
-      if (connected.chain !== "solana") provider.removeListener?.("chainChanged", clearIfChanged);
     };
   }, [connected?.wallet, connected?.chain, connected?.name]);
 
