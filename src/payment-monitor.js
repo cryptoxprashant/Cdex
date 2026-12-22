@@ -93,11 +93,24 @@ async function processInvoice(invoice, txHashes) {
           await client.query("ROLLBACK");
           return false;
         }
+        // Make monitor retries safe while preserving the unique event constraint.
         await client.query(
           `INSERT INTO payment_events (chain,tx_hash,event_index,invoice_id,wallet_address,amount_atomic)
-           VALUES ($1,$2,$3,$4,$5,$6)`,
+           VALUES ($1,$2,$3,$4,$5,$6)
+           ON CONFLICT DO NOTHING`,
           [invoice.chain, txHash, event.eventIndex, invoice.id, invoice.wallet_address, event.amountAtomic]
         );
+        const recorded = await client.query(
+          `SELECT invoice_id, wallet_address, amount_atomic
+           FROM payment_events WHERE chain=$1 AND tx_hash=$2 AND event_index=$3 FOR UPDATE`,
+          [invoice.chain, txHash, event.eventIndex]
+        );
+        const existing = recorded.rows[0];
+        if (!existing || existing.invoice_id !== invoice.id ||
+            existing.wallet_address !== invoice.wallet_address ||
+            String(existing.amount_atomic) !== String(event.amountAtomic)) {
+          throw new Error("Blockchain transfer already belongs to another invoice");
+        }
         if (invoice.purpose === "community_membership") {
           const membershipExpiresAt = await activateMembership(client, invoice);
           await client.query(
