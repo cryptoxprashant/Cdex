@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { connectAndAuthenticate, post } from "./CommerceOrderButton";
 import { MessageCircle, RefreshCw, Send, Reply, Wallet } from "lucide-react";
 
@@ -16,6 +16,44 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
+
+  // Reuse the signed wallet session across token-room changes.
+  useEffect(() => {
+    let cancelled = false;
+    async function restoreSession() {
+      const savedSession = window.localStorage.getItem("cdex_wallet_session") || "";
+      const savedWallet = window.localStorage.getItem("cdex_wallet_address") || "";
+      if (!savedSession || !savedWallet) {
+        setSession(""); setWallet(""); setConnected(false); setMessages([]);
+        return;
+      }
+      setSession(savedSession); setWallet(savedWallet); setBusy(true); setError("");
+      try {
+        const url = API + "/api/community/" + encodeURIComponent(tokenChain) + "/" + encodeURIComponent(tokenAddress) + "/messages?limit=50";
+        const response = await fetch(url, { headers: { Authorization: "Bearer " + savedSession }, cache: "no-store" });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Private community access denied");
+        if (cancelled) return;
+        setMessages(Array.isArray(data) ? data : []); setConnected(true); onAccessGranted?.();
+      } catch (e) {
+        if (cancelled) return;
+        setConnected(false); setMessages([]); setError(e.message || "Wallet session expired. Reconnect to continue.");
+        if (/session expired|session required|invalid/i.test(e.message || "")) {
+          window.localStorage.removeItem("cdex_wallet_session");
+          window.localStorage.removeItem("cdex_wallet_address");
+          setSession(""); setWallet("");
+        }
+      } finally { if (!cancelled) setBusy(false); }
+    }
+    restoreSession();
+    return () => { cancelled = true; };
+  }, [tokenChain, tokenAddress]);
+
+  useEffect(() => {
+    const clearSession = () => { setSession(""); setWallet(""); setConnected(false); setMessages([]); setError("Wallet disconnected. Reconnect to access Community."); };
+    window.addEventListener("cdex-wallet-disconnected", clearSession);
+    return () => window.removeEventListener("cdex-wallet-disconnected", clearSession);
+  }, []);
 
   async function signIn() {
     const auth = await connectAndAuthenticate(paymentNetwork);
