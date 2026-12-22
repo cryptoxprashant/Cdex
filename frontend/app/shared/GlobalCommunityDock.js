@@ -13,6 +13,8 @@ export default function GlobalCommunityDock({activeChain="",activeAddress=""}){
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
   const [collapsed,setCollapsed]=useState(false);
+  const [memberActive,setMemberActive]=useState(false);
+  useEffect(()=>{const reset=()=>setMemberActive(false);window.addEventListener("cdex-wallet-disconnected",reset);return()=>window.removeEventListener("cdex-wallet-disconnected",reset);},[]);
   useEffect(()=>{
     let alive=true;
     fetch(API+"/api/pairs/all",{cache:"no-store"})
@@ -46,8 +48,8 @@ export default function GlobalCommunityDock({activeChain="",activeAddress=""}){
     {error&&<div className="notice warning">{error}</div>}
     {current?<div key={selected} className="community-dock-room">
       <div className="community-room-title"><strong>{current.token0_symbol||"Token"} Room</strong><span>{current.chain}</span></div>
-      <CommunityMembershipButton tokenChain={current.chain} tokenAddress={current.token0_address}/>
-      <TokenCommunityChat key={selected} tokenChain={current.chain} tokenAddress={current.token0_address}/>
+      {!memberActive&&<CommunityMembershipButton tokenChain={current.chain} tokenAddress={current.token0_address} onMembershipActive={()=>setMemberActive(true)}/>}
+      <TokenCommunityChat key={selected} tokenChain={current.chain} tokenAddress={current.token0_address} onAccessGranted={()=>setMemberActive(true)}/>
     </div>:<div className="community-dock-empty"><RefreshCw size={17}/><span>{loading?"Loading token rooms…":"Token rooms will appear when market pairs are available."}</span></div>}
     <p className="community-dock-foot">{MEMBERSHIP_USD} USDT / 30 days · Membership checked by the backend for every room request.</p>
     </>}
