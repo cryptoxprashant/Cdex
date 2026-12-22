@@ -437,7 +437,7 @@ test("unknown legacy test checkout product creates no placement", async () => {
   const client = { query: async (sql, params) => { calls.push({ sql, params }); } };
   await activateOrderPlacements(client, {
     id: "test-payment-order",
-    product_code: "test_checkout_10",
+    product_code: "unknown_legacy_product",
     details: {}
   });
   assert.equal(calls.length, 0);
