@@ -72,6 +72,11 @@ export default function Coin(){
       <div className="coin-detail-layout">
         <main className="coin-chart-column">
           <section className="panel coin-chart-panel"><div className="coin-column-heading"><div><span className="eyebrow">MARKET</span><h2 className="coin-side-title">Price chart</h2></div><span className="live-data-chip">PAIR DATA</span></div><MarketChart apiBase={API} chain={chain} address={data.pair_address} pairSymbol={(data.token0_symbol||"TOKEN")+"/"+(data.token1_symbol||"—")}/></section>
+      <section className="panel transaction-panel coin-full-transactions coin-transactions-wide">
+        <div className="coin-column-heading"><div><span className="eyebrow">ON-CHAIN ACTIVITY</span><h2 className="coin-side-title">Transactions</h2></div><span className="live-data-chip">SWAPS</span></div>
+        <TransactionHistory apiBase={API} chain={chain} address={data.pair_address}/>
+      </section>
+
         </main>
         <aside className="coin-info-column">
           <section className="panel coin-market-stats">
@@ -89,10 +94,6 @@ export default function Coin(){
           </section>
         </aside>
       </div>
-      <section className="panel transaction-panel coin-full-transactions coin-transactions-wide">
-        <div className="coin-column-heading"><div><span className="eyebrow">ON-CHAIN ACTIVITY</span><h2 className="coin-side-title">Transactions</h2></div><span className="live-data-chip">SWAPS</span></div>
-        <TransactionHistory apiBase={API} chain={chain} address={data.pair_address}/>
-      </section>
     </>}
   </div></Shell>;
 }
