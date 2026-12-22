@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { connectAndAuthenticate, post } from "./CommerceOrderButton";
 import { Wallet, LockKeyhole, CheckCircle2, Copy } from "lucide-react";
 
@@ -16,6 +16,12 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    const clearSession = () => { setSession(""); setWallet(""); setInvoice(null); setMembership(null); setMessage("Wallet disconnected. Reconnect to check access or create a membership invoice."); };
+    window.addEventListener("cdex-wallet-disconnected", clearSession);
+    return () => window.removeEventListener("cdex-wallet-disconnected", clearSession);
+  }, []);
 
   async function signIn() {
     const auth = await connectAndAuthenticate(network);
