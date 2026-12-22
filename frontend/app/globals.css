@@ -559,3 +559,26 @@
   .coin-detail-page .coin-detail-layout{grid-template-columns:minmax(0,1fr)!important}
   .coin-detail-page .coin-info-column{grid-column:1!important;width:100%!important;min-width:0!important;max-width:none!important}
 }
+
+/* One unified right-hand Coin Information panel */
+.coin-detail-page .coin-info-column{min-width:0!important;width:100%!important}
+.coin-detail-page .coin-info-rail{
+  width:100%;min-width:0;box-sizing:border-box;
+  display:flex;flex-direction:column;gap:0;
+  padding:10px;background:#0b1420;
+  border:1px solid #26384c;border-radius:7px;
+  box-shadow:0 5px 18px rgba(0,0,0,.18)
+}
+.coin-detail-page .coin-info-rail>.coin-market-stats,
+.coin-detail-page .coin-info-rail>.coin-project-panel,
+.coin-detail-page .coin-info-rail>.coin-contract-panel{
+  width:100%!important;min-width:0!important;margin:0!important;
+  background:transparent!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important
+}
+.coin-detail-page .coin-info-rail>.coin-market-stats{padding:0 0 8px!important}
+.coin-detail-page .coin-info-rail>.coin-project-panel,
+.coin-detail-page .coin-info-rail>.coin-contract-panel{
+  padding:10px 0 0!important;margin-top:9px!important;
+  border-top:1px solid #26384c!important
+}
