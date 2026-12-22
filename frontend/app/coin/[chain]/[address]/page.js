@@ -88,6 +88,9 @@ export default function Coin(){
             <div className="market-stat"><span>LIQUIDITY</span><strong>{fmt(data.liquidity_usd)}</strong></div>
             <div className="market-stat"><span>24H VOLUME</span><strong>{fmt(data.volume_24h_usd)}</strong></div>
             <div className="market-stat"><span>24H CHANGE</span><strong className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":Number(data.price_change_24h).toFixed(2)+"%"}</strong></div>
+            <div className="market-stat"><span>MARKET CAP</span><strong>{fmt(data.market_cap_usd)}</strong></div>
+            <div className="market-stat"><span>FDV</span><strong>{fmt(data.fdv_usd)}</strong></div>
+            <div className="market-stat"><span>24H BUYS / SELLS</span><strong>{data.buys_24h==null&&data.sells_24h==null?"—":Number(data.buys_24h||0).toLocaleString()+" / "+Number(data.sells_24h||0).toLocaleString()}</strong></div>
             <div className="market-stat"><span>PAIR AGE</span><strong title={data.pair_created_at?new Date(data.pair_created_at).toLocaleString():"Creation date unavailable"}>{pairAge(data.pair_created_at)}</strong></div>
           </section>
           <section className="coin-contract-panel"><h2>Pair information</h2>
