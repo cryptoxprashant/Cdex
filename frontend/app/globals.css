@@ -450,16 +450,18 @@
   }
 }
 
-/* Coin Details featured ticker: full content width, compact and sticky below the top navigation. */
-.coin-detail-page{width:calc(100% + 68px)!important;max-width:none!important;margin-left:-34px!important;padding-left:34px!important;padding-right:34px!important}
+/* Coin Details featured ticker: viewport-wide fixed banner directly below the top navigation. */
+.coin-detail-page{width:calc(100% + 68px)!important;max-width:none!important;margin-left:-34px!important;padding:34px 34px 45px!important}
 .coin-detail-page .coin-featured-strip{
-  position:sticky;top:66px;z-index:18;
-  width:calc(100% + 68px);height:34px;margin:0 -34px 12px;padding:0 34px;
-  display:flex;align-items:center;gap:10px;overflow:hidden;
-  background:rgba(9,16,27,.97);border-top:1px solid #263547;border-bottom:1px solid #263547;
-  box-shadow:0 5px 14px rgba(0,0,0,.24);backdrop-filter:blur(12px)
+  position:fixed!important;top:66px!important;left:0!important;right:0!important;z-index:30!important;
+  width:100vw!important;height:30px!important;margin:0!important;padding:0 16px!important;
+  display:flex;align-items:center;gap:12px;overflow:hidden;
+  background:rgba(9,16,27,.98);border-top:1px solid #263547;border-bottom:1px solid #263547;
+  box-shadow:0 4px 12px rgba(0,0,0,.28);backdrop-filter:blur(12px)
 }
+.coin-detail-page .coin-featured-strip>div:nth-child(2){gap:22px!important}
+.coin-detail-page .coin-featured-strip .outline-btn{height:22px!important}
 @media(max-width:720px){
-  .coin-detail-page{width:100%!important;margin-left:0!important;padding-left:14px!important;padding-right:14px!important}
-  .coin-detail-page .coin-featured-strip{top:66px;width:calc(100% + 28px);margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px;height:32px}
+  .coin-detail-page{width:100%!important;margin-left:0!important;padding:34px 14px 45px!important}
+  .coin-detail-page .coin-featured-strip{top:66px!important;width:100vw!important;height:30px!important;padding:0 10px!important}
 }
