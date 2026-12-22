@@ -6,7 +6,7 @@ import PremiumTokenProfile from "../../../shared/PremiumTokenProfile";
 import TokenBoosterBadge from "../../../shared/TokenBoosterBadge";
 import MarketChart from "../../../shared/MarketChart";
 import TransactionHistory from "../../../shared/TransactionHistory";
-import {Copy,ExternalLink} from "lucide-react";
+import {Copy,ExternalLink,ChevronDown} from "lucide-react";
 
 const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-staging.onrender.com").replace(/\/$/,"");
 const explorers={ethereum:"https://etherscan.io/address/",bsc:"https://bscscan.com/address/",solana:"https://solscan.io/account/",base:"https://basescan.org/address/",polygon:"https://polygonscan.com/address/",arbitrum:"https://arbiscan.io/address/",avalanche:"https://snowtrace.io/address/",optimism:"https://optimistic.etherscan.io/address/",fantom:"https://sonicscan.org/address/",tron:"https://tronscan.org/#/address/"};
@@ -15,7 +15,7 @@ const pairAge=value=>{if(!value)return "—";const ms=Date.now()-new Date(value)
 
 export default function Coin(){
   const {chain,address}=useParams();
-  const [data,setData]=useState(null),[err,setErr]=useState(""),[copied,setCopied]=useState(false);
+  const [data,setData]=useState(null),[err,setErr]=useState(""),[copied,setCopied]=useState(false),[featured,setFeatured]=useState([]),[featuredOpen,setFeaturedOpen]=useState(false);
   useEffect(()=>{
     if(!chain||!address)return;
     fetch(API+"/api/pairs/"+encodeURIComponent(chain)+"/"+encodeURIComponent(address),{cache:"no-store"})
@@ -23,9 +23,9 @@ export default function Coin(){
       .then(setData).catch(e=>setErr(e.message));
   },[chain,address]);
   const copy=async()=>{await navigator.clipboard.writeText(data?.pair_address||address);setCopied(true);setTimeout(()=>setCopied(false),1500);};
-  return <Shell chatChain={chain} chatAddress={data?.token0_address||address}><div className="page-wrap coin-page coin-detail-page">
+  return <Shell chatChain={chain} chatAddress={data?.token0_address||address} hidePromotion><div className="page-wrap coin-page coin-detail-page">
     <div className="eyebrow">CDEX / COIN DETAILS</div>
-    {err?<div className="notice warning">{err}. Return to <a href="/">All Pairs</a>.</div>:!data?<div className="panel empty">Loading pair details…</div>:<>
+    {featured.length>0&&<section className="panel" style={{marginBottom:14,padding:"10px 14px"}}><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}><div><span className="eyebrow">PAID & VERIFIED</span><strong style={{display:"block",fontSize:13}}>Featured Tokens</strong></div><button className="outline-btn" type="button" onClick={()=>setFeaturedOpen(v=>!v)} aria-expanded={featuredOpen}>{featuredOpen?"Hide":"View"} <ChevronDown size={14}/></button></div><div style={{display:"flex",gap:8,overflowX:"auto",paddingTop:9}}>{featured.slice(0,8).map(item=><a key={item.chain+":"+item.token_address} href={"/coin/"+encodeURIComponent(item.chain)+"/"+encodeURIComponent(item.token_address)} className="outline-btn" style={{whiteSpace:"nowrap",textDecoration:"none",display:"inline-flex",alignItems:"center",gap:6}}>{item.token_name||item.project_name||"Featured token"} <ExternalLink size={12}/></a>)}</div>{featuredOpen&&<p className="muted" style={{marginTop:8}}>Approved paid token information. Select a token to open its details.</p>}</section>}\n    {err?<div className="notice warning">{err}. Return to <a href="/">All Pairs</a>.</div>:!data?<div className="panel empty">Loading pair details…</div>:<>
       <div className="coin-hero concept-two-hero">
         <div className="coin-identity">
           <div className="coin-avatar">{data.token0_image_url?<img src={data.token0_image_url} alt=""/>:(data.token0_symbol||"T").slice(0,2)}</div>
