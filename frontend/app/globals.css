@@ -962,9 +962,9 @@
    The hero summary sits above the chart; the right rail begins beside the hero. */
 @media (min-width:1101px) {
   .layout {
-    height:calc(100vh - 122px)!important;
+    height:calc(100vh - 130px)!important;
     min-height:0!important;
-    margin-top:22px!important;
+    margin-top:30px!important;
     overflow:hidden!important;
     align-items:stretch!important;
   }
