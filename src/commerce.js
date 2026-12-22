@@ -192,6 +192,20 @@ export async function activateOrderPlacements(client, order) {
 }
 
 export function registerCommerceRoutes(app) {
+  app.get("/api/promotions/featured-tokens", async (req, res) => {
+    try {
+      const result = await pool.query(
+        "SELECT DISTINCT ON (lower(chain), lower(token_address)) chain, token_address, " +
+        "payload->>'project_name' AS project_name, payload->>'token_name' AS token_name, starts_at " +
+        "FROM commerce_placements WHERE placement_type='premium_information' AND status='active' " +
+        "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) " +
+        "AND chain IS NOT NULL AND token_address IS NOT NULL " +
+        "ORDER BY lower(chain), lower(token_address), starts_at DESC LIMIT 30"
+      );
+      res.json(result.rows);
+    } catch { res.status(500).json({ error: "Unable to load featured tokens" }); }
+  });
+
   app.get("/api/promotions/banner", async (req, res) => {
     try {
       const result = await pool.query(
