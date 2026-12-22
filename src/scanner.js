@@ -159,8 +159,11 @@ async function savePool(network, resource, included = []) {
         WHEN EXCLUDED.liquidity_usd > 0 THEN 0
         WHEN EXCLUDED.liquidity_usd = 0 AND (
           pairs.last_zero_liquidity_check_at IS NULL OR
+          pairs.last_zero_liquidity_check_at <= NOW() - INTERVAL '36 hours'
+        ) THEN 1
+        WHEN EXCLUDED.liquidity_usd = 0 AND
           pairs.last_zero_liquidity_check_at <= NOW() - INTERVAL '20 hours'
-        ) THEN pairs.zero_liquidity_checks + 1
+        THEN pairs.zero_liquidity_checks + 1
         ELSE pairs.zero_liquidity_checks
       END,
       last_zero_liquidity_check_at = CASE
@@ -173,6 +176,10 @@ async function savePool(network, resource, included = []) {
       END,
       zero_liquidity_since = CASE
         WHEN EXCLUDED.liquidity_usd > 0 THEN NULL
+        WHEN EXCLUDED.liquidity_usd = 0 AND (
+          pairs.last_zero_liquidity_check_at IS NULL OR
+          pairs.last_zero_liquidity_check_at <= NOW() - INTERVAL '36 hours'
+        ) THEN NOW()
         WHEN EXCLUDED.liquidity_usd = 0 THEN COALESCE(pairs.zero_liquidity_since, NOW())
         ELSE pairs.zero_liquidity_since
       END,
@@ -181,7 +188,9 @@ async function savePool(network, resource, included = []) {
         WHEN EXCLUDED.liquidity_usd = 0 AND (
           CASE
             WHEN pairs.last_zero_liquidity_check_at IS NULL OR
-                 pairs.last_zero_liquidity_check_at <= NOW() - INTERVAL '20 hours'
+                 pairs.last_zero_liquidity_check_at <= NOW() - INTERVAL '36 hours'
+            THEN 1
+            WHEN pairs.last_zero_liquidity_check_at <= NOW() - INTERVAL '20 hours'
             THEN pairs.zero_liquidity_checks + 1
             ELSE pairs.zero_liquidity_checks
           END
