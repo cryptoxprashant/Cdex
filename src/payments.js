@@ -513,6 +513,7 @@ export function registerPaymentRoutes(app) {
     const txHash = ["ethereum", "bsc", "polygon", "avalanche"].includes(invoice.chain)
       ? submittedTxHash.toLowerCase()
       : submittedTxHash;
+    if (invoice.tx_hash && invoice.tx_hash !== txHash) return res.status(409).json({ error: "A transaction has already been submitted for this invoice. Contact CDEX admin if it needs correction." });
     if (invoice.status === "paid") {
       if (invoice.tx_hash !== txHash) {
         return res.status(409).json({ error: "Invoice was already paid with a different transaction" });
