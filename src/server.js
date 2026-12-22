@@ -261,9 +261,35 @@ app.get("/api/security/:chain/:address", shieldLimiter, async (req, res) => {
       owner_address: token.owner_address || null,
       creator_address: token.creator_address || null,
       holder_count: token.holder_count ?? null,
-      holders: Array.isArray(token.holders) ? token.holders.slice(0, 10) : [],
+      total_supply: token.total_supply ?? null,
+      owner_percent: token.owner_percent ?? null,
+      creator_percent: token.creator_percent ?? null,
+      holders: Array.isArray(token.holders) ? token.holders.slice(0, 10).map(holder => ({
+        address: holder.address || null,
+        percent: holder.percent ?? null,
+        tag: holder.tag || null,
+        is_contract: holder.is_contract ?? null,
+        is_locked: holder.is_locked ?? null,
+        locked_detail: Array.isArray(holder.locked_detail) ? holder.locked_detail : []
+      })) : [],
       lp_holder_count: token.lp_holder_count ?? null,
-      lp_holders: Array.isArray(token.lp_holders) ? token.lp_holders.slice(0, 10) : [],
+      lp_total_supply: token.lp_total_supply ?? null,
+      lp_holders: Array.isArray(token.lp_holders) ? token.lp_holders.slice(0, 10).map(holder => ({
+        address: holder.address || null,
+        percent: holder.percent ?? null,
+        tag: holder.tag || null,
+        is_contract: holder.is_contract ?? null,
+        is_locked: holder.is_locked ?? null,
+        locked_detail: Array.isArray(holder.locked_detail) ? holder.locked_detail : [],
+        nft_list: Array.isArray(holder.NFT_list) ? holder.NFT_list : []
+      })) : [],
+      dex: Array.isArray(token.dex) ? token.dex.slice(0, 10).map(pool => ({
+        name: pool.name || null,
+        pair: pool.pair || null,
+        liquidity: pool.liquidity ?? null,
+        liquidity_type: pool.liquidity_type || null,
+        pool_fee: pool.pool_fee ?? null
+      })) : [],
       note: token.note || null
     };
     shieldCache.set(cacheKey, { value, expiresAt: Date.now() + 5 * 60 * 1000 });
