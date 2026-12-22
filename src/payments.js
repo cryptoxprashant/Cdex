@@ -353,15 +353,14 @@ export function registerPaymentRoutes(app) {
   // Revoke the current signed wallet session so every browser using this token loses access.
   app.post("/api/community/logout", requireWalletSession, async (req, res) => {
     try {
-      const bearer = String(req.headers.authorization || "").match(/^Bearer\\s+(.+)$/i);
-      if (!bearer) return res.status(401).json({ error: "Wallet session required" });
-      // A wallet disconnect is a wallet-wide logout: revoke every active browser session
-      // for this verified wallet, not only the token from the browser that clicked disconnect.
-      await pool.query(
-        "UPDATE wallet_sessions SET revoked_at=NOW() WHERE lower(wallet_address)=lower($1) AND lower(chain)=lower($2) AND revoked_at IS NULL",
+      // requireWalletSession has already validated the bearer token and attached
+      // the verified wallet identity. Do not parse the Authorization header twice.
+      // Revoke every active browser session for this wallet and network.
+      const result = await pool.query(
+        "UPDATE wallet_sessions SET revoked_at=NOW() WHERE lower(wallet_address)=lower($1) AND lower(chain)=lower($2) AND revoked_at IS NULL RETURNING token_hash",
         [req.walletSession.wallet_address, req.walletSession.chain]
       );
-      res.json({ revoked: true });
+      res.json({ revoked: true, sessions_revoked: result.rowCount });
     } catch {
       res.status(500).json({ error: "Unable to revoke wallet session" });
     }
