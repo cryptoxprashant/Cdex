@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { connectAndAuthenticate, post } from "./CommerceOrderButton";
 import { Wallet, LockKeyhole, CheckCircle2, Copy } from "lucide-react";
 
-const MEMBERSHIP_USD = process.env.NEXT_PUBLIC_CDEX_COMMUNITY_MEMBERSHIP_USD === "10" ? "10" : "200";
+const MEMBERSHIP_USD = "200";
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 
 export default function CommunityMembershipButton({ tokenChain, tokenAddress, onMembershipActive }) {
@@ -99,11 +99,8 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
     setBusy(true); setError(""); setMessage("");
     try {
       const data = await post(`/api/community/invoices/${invoice.invoice_id}/verify`, { tx_hash: txHash.trim() }, session);
-      setMessage(data.status === "paid" ? "Payment verified. Community membership activated." : "Payment is still pending.");
-      if (data.status === "paid") {
-        setInvoice(null);
-        await checkAccess();
-      }
+      setMessage(data.status === "paid" ? "Payment verified. Membership is awaiting admin approval. Community access will unlock after approval." : "Payment is still pending.");
+      if (data.status === "paid") setInvoice(null);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
