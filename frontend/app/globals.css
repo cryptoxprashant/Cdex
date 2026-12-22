@@ -1090,3 +1090,28 @@
   .main-area > .coin-detail-page {height:auto!important;max-height:none!important;overflow:visible!important;display:block!important}
   .coin-detail-page .coin-detail-layout {position:static!important;inset:auto!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important}
 }
+
+
+/* Fine alignment pass requested from staging screenshot:
+   right rail begins level with the token summary; centre workspace sits
+   slightly lower beneath the summary bar. */
+@media (min-width:1101px) {
+  .main-area > .coin-detail-page .coin-detail-layout {
+    overflow:visible!important;
+  }
+  .main-area > .coin-detail-page .coin-chart-column {
+    position:relative!important;
+    top:9px!important;
+    height:calc(100% - 9px)!important;
+    min-height:0!important;
+    align-self:start!important;
+  }
+  .main-area > .coin-detail-page .coin-info-column {
+    position:relative!important;
+    top:-42px!important;
+    height:calc(100% + 42px)!important;
+    min-height:0!important;
+    max-height:none!important;
+    align-self:start!important;
+  }
+}
