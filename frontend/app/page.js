@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Shell from "./shared/Shell";
@@ -12,7 +12,7 @@ const compact = n => n == null ? "—" : Number(n).toLocaleString("en-US",{notat
 const pct = n => n == null ? "—" : (Number(n)>=0?"+":"")+Number(n).toFixed(2)+"%";
 const pairAge = value => { if (!value) return "—"; const ms = Date.now() - new Date(value).getTime(); if (!Number.isFinite(ms) || ms < 0) return "—"; const days = Math.floor(ms / 86400000); if (days < 1) return Math.max(1, Math.floor(ms / 3600000)) + "h"; const years = Math.floor(days / 365); const months = Math.floor((days % 365) / 30); const rest = days % 30; return years ? `${years}y ${months}mo` : months ? `${months}mo ${rest}d` : `${days}d`; };
 function Logo({pair}) { const src=pair?.token0_image_url; return src ? <img className="coin-logo" src={src} alt="" onError={e=>{e.currentTarget.style.display="none"}}/> : <span className="coin-fallback">{(pair?.token0_symbol||"?").slice(0,2).toUpperCase()}</span>; }
-export default function Home(){
+function HomeContent(){
  const searchParams = useSearchParams();
  const routeNetwork = searchParams.get("network") || "all";
  const routeQuery = searchParams.get("q") || "";
@@ -36,4 +36,8 @@ export default function Home(){
   </section>
   <div className="bottom-grid"><div className="panel mini-panel"><div className="mini-icon"><Globe2 size={18}/></div><div><h3>Multi-chain discovery</h3><p>Browse new pairs across twenty configured blockchain networks.</p></div><Link href="/liquidity">Explore liquidity <ArrowUpRight size={14}/></Link></div><div className="panel mini-panel"><div className="mini-icon"><ShieldCheck size={18}/></div><div><h3>Project verification</h3><p>Project promotion and token information updates require authorization review.</p></div><Link href="/advertising">Project services <ArrowUpRight size={14}/></Link></div></div>
  </div></Shell>
+}
+
+export default function Home(){
+ return <Suspense fallback={<div className="page-wrap"><div className="panel">Loading markets…</div></div>}><HomeContent/></Suspense>;
 }
