@@ -1030,3 +1030,33 @@
   .coin-detail-page .coin-detail-layout {position:static!important;inset:auto!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important}
   .coin-detail-page .coin-info-column {height:auto!important;margin:0!important}
 }
+
+
+/* DexScreener-inspired right-rail additions; no trading controls or fabricated audit claims. */
+.coin-detail-page .coin-pool-panel,
+.coin-detail-page .coin-audit-panel,
+.coin-detail-page .coin-discovery-panel,
+.coin-detail-page .coin-boost-panel{
+  width:100%;box-sizing:border-box;margin:8px 0;padding:11px 10px;
+  background:#0b1420;border:1px solid #1c2a3c;border-radius:7px;color:#dbe5f2;
+}
+.coin-detail-page .coin-pool-panel h2,
+.coin-detail-page .coin-audit-panel h2,
+.coin-detail-page .coin-discovery-panel h2,
+.coin-detail-page .coin-boost-panel h2{font-size:11px;font-weight:700;margin:0 0 9px;color:#eef4fb}
+.coin-detail-page .coin-detail-facts{display:grid;grid-template-columns:1fr 1fr;gap:9px 8px}
+.coin-detail-page .coin-detail-facts div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.coin-detail-page .coin-detail-facts span{font-size:8px;color:#8393a8;text-transform:uppercase}
+.coin-detail-page .coin-detail-facts strong{font-size:10px;color:#e4edf8;overflow-wrap:anywhere}
+.coin-detail-page .coin-data-note{font-size:8px;line-height:1.45;color:#8292a6;margin:9px 0 0}
+.coin-detail-page .coin-audit-status{display:flex;align-items:center;gap:7px;font-size:9px;color:#e2c58a}
+.coin-detail-page .coin-status-dot{width:7px;height:7px;border-radius:50%;background:#d4a64f;flex:0 0 7px}
+.coin-detail-page .coin-audit-panel p{font-size:8px;line-height:1.5;color:#91a0b3;margin:7px 0 0}
+.coin-detail-page .coin-discovery-links{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.coin-detail-page .coin-discovery-links a,
+.coin-detail-page .coin-boost-link{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;padding:7px 6px;border:1px solid #2a4058;border-radius:5px;color:#b9d9f4;text-decoration:none;font-size:8px}
+.coin-detail-page .coin-discovery-links a:hover,
+.coin-detail-page .coin-boost-link:hover{background:#13243a;border-color:#3d668c}
+.coin-detail-page .coin-boost-panel{display:flex;flex-direction:column;gap:8px}
+.coin-detail-page .coin-boost-panel p{font-size:8px;color:#91a0b3;margin:0}
+.coin-detail-page .coin-boost-link{width:100%;box-sizing:border-box;background:#10243a;color:#d6ecff}
