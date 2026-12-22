@@ -17,24 +17,30 @@ export default function PremiumTokenProfile({ chain, address }) {
       .finally(() => setLoaded(true));
   }, [chain, address]);
 
-  if (!loaded) return <p className="muted">Loading verified project information…</p>;
-  if (!profile) return <>
-    <p className="muted">Verified project links will appear here after owner authorization and admin approval.</p>
-    <div className="verify-empty">No approved project profile yet</div>
-    <a className="text-link" href="/premium">Update Coin Information <ExternalLink size={14}/></a>
-  </>;
+  if (!loaded) return <section className="premium-profile-empty"><div className="premium-logo-placeholder">LOGO</div><div><strong>Project profile</strong><p className="muted">Loading approved project information…</p></div></section>;
 
-  const data = profile.payload || {};
+  const data = profile?.payload || {};
+  const logo = data.project_logo_url || data.logo_url || data.logo || "";
   const links = [
-    ["Website", data.website_url], ["X / Twitter", data.x_url],
-    ["Telegram", data.telegram_url], ["Discord", data.discord_url]
-  ].filter(([,url]) => url);
-  return <div className="premium-profile">
-    <div className="tier-label">VERIFIED PROJECT INFORMATION</div>
-    <h3>{data.project_name || data.token_name || "Verified project"}</h3>
-    {data.project_description && <p>{data.project_description}</p>}
-    {links.map(([label,url]) => <a className="text-link" key={label} href={url} target="_blank" rel="noreferrer"><Globe size={14}/> {label} <ExternalLink size={12}/></a>)}
-    {data.other_links && <p className="muted">{data.other_links}</p>}
-    <p className="muted">Approved project information · {new Date(profile.starts_at).toLocaleDateString()}</p>
-  </div>;
-}
+    ["Website", data.website_url],
+    ["X / Twitter", data.x_url],
+    ["Telegram", data.telegram_url],
+    ["Discord", data.discord_url]
+  ];
+  return <div className="premium-profile showcase-profile">
+    <div className="premium-profile-main">
+      <div className="premium-project-logo">{logo ? <img src={logo} alt="Verified project logo"/> : <span>LOGO</span>}</div>
+      <div className="premium-project-copy">
+        <div className="tier-label">{profile ? "VERIFIED PROJECT INFORMATION" : "MEMBERSHIP PROFILE"}</div>
+        <h3>{profile ? (data.project_name || data.token_name || "Verified project") : "Project details not added"}</h3>
+        <p>{profile?.payload?.project_description || "Logo, website and social links will appear here after an authorized project representative submits them through membership and CDEX approves the information."}</p>
+      </div>
+    </div>
+    <div className="premium-project-links">
+      {links.map(([label,url]) => url
+        ? <a className="premium-project-link" key={label} href={url} target="_blank" rel="noreferrer"><span>{label}</span><strong>Visit <ExternalLink size={12}/></strong></a>
+        : <div className="premium-project-link is-empty" key={label}><span>{label}</span><strong>Not added</strong></div>)}
+    </div>
+    {profile && <p className="muted premium-approved-note">Approved project information · {profile.starts_at ? new Date(profile.starts_at).toLocaleDateString() : "Verified"}</p>}
+    {!profile && <a className="outline-btn premium-add-link" href="/premium">Add project information through membership <ExternalLink size={13}/></a>}
+  </div>;}
