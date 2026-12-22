@@ -86,7 +86,7 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress }) 
   return <div className="panel" style={{ marginTop: 14 }}>
     <div className="eyebrow">PRIVATE TOKEN ROOM / MEMBERSHIP</div>
     <h3><LockKeyhole size={16} style={{ verticalAlign: "middle" }}/> Community membership · {MEMBERSHIP_USD} USDT / 30 days</h3>
-    <p className="muted">Membership is specific to this token. Your wallet signs a login message only; it does not approve a transfer.</p>
+    <p className="muted">One membership unlocks every token's private Community chat for 30 days. Your wallet signs a login message only; it does not approve a transfer.</p>
     <label>Payment network
       <select value={network} onChange={e=>{setNetwork(e.target.value);setSession("");setWallet("");setInvoice(null);}}>
         <option value="ethereum">Ethereum · USDT</option><option value="bsc">BNB Smart Chain · BSC-USD</option>
