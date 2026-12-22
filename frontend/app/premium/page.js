@@ -20,13 +20,6 @@ export default function Premium() {
       <ul>{["Project information submission","Website and social links","Owner / authorized representative verification","Approved links displayed on relevant Coin Details pages"].map(x=><li key={x}><Check size={15}/>{x}</li>)}</ul>
     </div>)}</div>
 
-    <section className="panel form-panel" style={{ marginTop: 16, borderColor: "#d69b36" }}>
-      <div className="eyebrow">STAGING ONLY · PAYMENT VERIFICATION</div>
-      <h2>Temporary 10 USDT checkout test</h2>
-      <p className="muted">Use this separate Solana checkout only for the current payment-verification test. It does not buy Premium membership or change the 299 / 499 / 699 USDT plans.</p>
-      <a className="wallet-btn" href="/test-checkout" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Open 10 USDT Solana test checkout</a>
-    </section>
-
     <section className="panel form-panel" style={{ marginTop: 16 }}>
       <h2>Submit Premium Token Information order</h2>
       <p className="muted">Only the token owner or a verified authorized representative may publish project information. Authorization is checked separately from payment, and payment alone does not guarantee publication.</p>
