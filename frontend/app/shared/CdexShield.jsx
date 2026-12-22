@@ -54,7 +54,18 @@ export default function CdexShield({apiBase,chain,address,liquidity,volume,buys,
     const holders=Array.isArray(report.holders)?report.holders:[];
     const topFive=holders.slice(0,5).map(h=>percent(h.percent)).filter(v=>v!==null);
     const topFiveShare=topFive.length?topFive.reduce((a,b)=>a+b,0):null;
-    return {findings,unknown,sourceUnverified,status,tone,topFiveShare,holders};
+    const lpHolders=Array.isArray(report.lp_holders)?report.lp_holders:[];
+    const lockedLp=lpHolders.filter(h=>enabled(h.is_locked));
+    const unlockedLp=lpHolders.filter(h=>disabled(h.is_locked));
+    const lockedLpShare=lockedLp.map(h=>percent(h.percent)).filter(v=>v!==null);
+    const lockedShare=lockedLpShare.length?lockedLpShare.reduce((a,b)=>a+b,0):null;
+    const dex=Array.isArray(report.dex)?report.dex:[];
+    const sellability=enabled(c.honeypot)||enabled(c.cannot_buy)||enabled(c.cannot_sell_all)
+      ? "Provider flagged a buy/sell restriction"
+      : disabled(c.honeypot)&&disabled(c.cannot_buy)&&disabled(c.cannot_sell_all)
+        ? "No restriction flagged by provider"
+        : "Sellability checks incomplete";
+    return {findings,unknown,sourceUnverified,status,tone,topFiveShare,holders,lpHolders,lockedLp,unlockedLp,lockedShare,dex,sellability};
   },[report]);
 
   const value=key=>{
@@ -85,16 +96,42 @@ export default function CdexShield({apiBase,chain,address,liquidity,volume,buys,
         <div><span>LP holder count</span><strong>{report.lp_holder_count??"Unavailable"}</strong></div>
       </div>
       <div className="coin-data-note">
+        <strong>Sellability screen · provider-reported</strong>
+        <p>{analysis.sellability}. This uses GoPlus honeypot and buy/sell restriction flags; it is not a simulated swap or a guarantee that a real sale will execute.</p>
+      </div>
+      <div className="coin-data-note">
+        <strong>Liquidity pool &amp; lock analysis · provider-reported</strong>
+        {analysis.dex.length>0?analysis.dex.map((pool,i)=><div key={pool.pair||i} style={{marginTop:6}}>
+          <div>{pool.name||"DEX pool"} · {pool.liquidity_type||"pool type unavailable"}</div>
+          <div>Pool: <code>{pool.pair?String(pool.pair).slice(0,9)+"…"+String(pool.pair).slice(-7):"Unavailable"}</code> · Reported liquidity: {known(pool.liquidity)?"$"+Number(pool.liquidity).toLocaleString("en-US"):"Unavailable"}</div>
+        </div>):<p>No DEX pool details were returned by the security provider.</p>}
+        {analysis.lpHolders.length>0?<>
+          <p>LP holders returned: {analysis.lpHolders.length}. Flagged locked: {analysis.lockedLp.length}; flagged unlocked: {analysis.unlockedLp.length}.</p>
+          <p>Combined share of reported locked LP holders: {analysis.lockedShare===null?"Unavailable":analysis.lockedShare.toFixed(2)+"%"} of the LP supply represented by these returned holders.</p>
+          {analysis.lpHolders.slice(0,5).map((h,i)=><div key={h.address||i} style={{marginTop:5}}>
+            <div style={{display:"flex",justifyContent:"space-between",gap:8}}><code>{h.address?String(h.address).slice(0,8)+"…"+String(h.address).slice(-6):"LP holder "+(i+1)}</code><span>{enabled(h.is_locked)?"Locked":disabled(h.is_locked)?"Not locked":"Lock status unavailable"} · {showPercent(h.percent)}</span></div>
+            {h.tag?<div>{h.tag}</div>:null}
+            {Array.isArray(h.locked_detail)&&h.locked_detail.map((d,j)=><div key={j}>Unlock: {d.end_time?new Date(Number(d.end_time)*1000).toLocaleString():"date unavailable"}</div>)}
+          </div>)}
+          <p>These are only the LP holders returned by the provider; this is not proof that all pool liquidity is locked. Concentrated-liquidity NFT positions may require separate verification.</p>
+        </>:<p>LP holder or lock details were not returned. Liquidity lock status is unverified, not unlocked.</p>}
+      </div>
+      <div className="coin-data-note">
         <strong>Holder concentration · provider-reported</strong>
         {analysis.holders.length>0?<>
           <p>Top {Math.min(5,analysis.holders.length)} reported holders: {analysis.topFiveShare===null?"share unavailable":analysis.topFiveShare.toFixed(2)+"% combined"}.</p>
-          {analysis.holders.slice(0,5).map((h,i)=><div key={h.address||i} style={{display:"flex",justifyContent:"space-between",gap:8,marginTop:4}}><code>{h.address?String(h.address).slice(0,8)+"…"+String(h.address).slice(-6):"Holder "+(i+1)}</code><span>{showPercent(h.percent)}</span></div>)}
+          {analysis.holders.slice(0,5).map((h,i)=><div key={h.address||i} style={{marginTop:5}}>
+            <div style={{display:"flex",justifyContent:"space-between",gap:8}}><code>{h.address?String(h.address).slice(0,8)+"…"+String(h.address).slice(-6):"Holder "+(i+1)}</code><span>{showPercent(h.percent)}</span></div>
+            {h.tag?<div>{h.tag}</div>:null}
+            {enabled(h.is_contract)?<div>Contract wallet</div>:null}
+            {enabled(h.is_locked)?<div>Provider marks this holder as locked</div>:null}
+          </div>)}
           <p>These are the largest holders returned by the provider, not necessarily beneficial owners. LP, burn, exchange and bridge wallets may affect interpretation.</p>
         </>:<p>No holder breakdown was returned. Concentration is unverified, not zero.</p>}
       </div>
       {analysis.unknown.length>0&&<p className="coin-data-note">Unverified checks ({analysis.unknown.length}): {analysis.unknown.map(k=>k.replaceAll("_"," ")).join(", ")}. Missing data is not counted as a clean result.</p>}
       <p className="coin-data-note">Market context: liquidity {liquidity==null?"unavailable":"$"+Number(liquidity).toLocaleString("en-US")} · 24H volume {volume==null?"unavailable":"$"+Number(volume).toLocaleString("en-US")} · buys/sells {buys==null&&sells==null?"unavailable":Number(buys||0)+" / "+Number(sells||0)}. Last market update: {checkedAt?new Date(checkedAt).toLocaleString():"unavailable"}.</p>
-      <p className="coin-data-note">Automated screening is informational, not a full audit or guarantee. LP lock verification, independent sell simulation and related-wallet clustering are not included yet.</p>
+      <p className="coin-data-note">Automated screening is informational, not a full audit or guarantee. Provider-reported LP lock details are displayed when available. Independent on-chain locker verification, a live DEX sell simulation and related-wallet clustering are not included yet.</p>
     </>}
   </section>;
 }
