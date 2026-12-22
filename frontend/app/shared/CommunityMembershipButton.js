@@ -7,7 +7,7 @@ import { Wallet, LockKeyhole, CheckCircle2, Copy } from "lucide-react";
 const MEMBERSHIP_USD = process.env.NEXT_PUBLIC_CDEX_COMMUNITY_MEMBERSHIP_USD === "10" ? "10" : "200";
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 
-export default function CommunityMembershipButton({ tokenChain, tokenAddress }) {
+export default function CommunityMembershipButton({ tokenChain, tokenAddress, onMembershipActive }) {
   const [network, setNetwork] = useState("ethereum");
   const [session, setSession] = useState("");
   const [wallet, setWallet] = useState("");
@@ -40,7 +40,7 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress }) 
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Unable to check membership");
-      setMembership(data);
+      setMembership(data);\n      if (data.active) onMembershipActive?.();
       setMessage(data.active ? "Your membership is active for this token room." : "No active membership found for this token room.");
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
@@ -83,8 +83,8 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress }) 
     catch { setError("Copy failed. Select and copy the receiving address manually."); }
   }
 
-  return <div className="panel" style={{ marginTop: 14 }}>
-    <div className="eyebrow">PRIVATE TOKEN ROOM / MEMBERSHIP</div>
+  if (membership?.active) return null;\n\n  return <div className="panel" style={{ marginTop: 10, padding: 16 }}>
+    <div className="eyebrow">COMMUNITY MEMBERSHIP</div>
     <h3><LockKeyhole size={16} style={{ verticalAlign: "middle" }}/> Community membership · {MEMBERSHIP_USD} USDT / 30 days</h3>
     <p className="muted">One membership unlocks every token's private Community chat for 30 days. Your wallet signs a login message only; it does not approve a transfer.</p>
     <label>Payment network
