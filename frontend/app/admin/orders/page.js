@@ -60,6 +60,37 @@ export default function AdminOrdersPage() {
     finally { setBusy(false); }
   }
 
+  async function createPremiumAuthorizationFixture() {
+    setBusy(true); setError(""); setNotice("Creating or reusing a synthetic paid Premium authorization fixture…");
+    try {
+      const result = await api("/api/admin/commerce/authorization-paid-test-fixture", { method: "POST", body: JSON.stringify({}) });
+      setNotice(result.reused ? "Existing synthetic authorization fixture loaded; no payment or invoice was created." : "Synthetic paid authorization fixture created; no payment or invoice was created.");
+      await load();
+    } catch (e) { setNotice(""); setError(e.message || "Unable to create authorization fixture."); }
+    finally { setBusy(false); }
+  }
+
+  async function testPremiumAuthorizationGuard(order) {
+    setBusy(true); setError(""); setNotice("Testing the backend Premium authorization safeguard…");
+    try {
+      const response = await fetch(API + `/api/admin/commerce/orders/${encodeURIComponent(order.id)}/review?authorization_test=true`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+        body: JSON.stringify({ status: "approved", authorization_verified: false }),
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 409 && data.authorization_test === true && data.order_unchanged === true) {
+        setNotice("PASS: backend returned HTTP 409 because owner/representative authorization was unverified; the synthetic order was left unchanged.");
+      } else {
+        setNotice("");
+        setError(`Premium authorization test did not pass as expected (HTTP ${response.status}): ${data.error || "Unexpected response"}`);
+      }
+      await load();
+    } catch (e) { setNotice(""); setError(e.message || "Premium authorization test failed."); }
+    finally { setBusy(false); }
+  }
+
   async function review(order, status) {
     setBusy(true); setError("");
     setNotice(status === "approved" ? `Sending approval for order ${order.id}…` : `Saving ${status} review for order ${order.id}…`);
@@ -110,6 +141,7 @@ export default function AdminOrdersPage() {
               catch (e) { setError(e.message); }
               finally { setBusy(false); }
             }}>Create unpaid authorization test</button>
+            <button className="outline-btn" disabled={busy} onClick={createPremiumAuthorizationFixture}>Create/reuse paid Premium authorization test</button>
         <button className="outline-btn" disabled={busy} onClick={load}><RefreshCw size={14}/> Refresh</button>
           </div>
         </div>
@@ -136,6 +168,7 @@ export default function AdminOrdersPage() {
               <button className="outline-btn" disabled={busy || !order.product_code?.startsWith("premium_info_") || !(authorization[order.id] ?? order.authorization_verified)} onClick={() => review(order, "pending")}>Save authorization check</button>
               <button className="wallet-btn" disabled={busy || order.payment_status !== "paid"} onClick={() => review(order, "approved")}><CheckCircle2 size={14}/> {busy ? "Processing…" : "Approve"}</button>
               {order.id === "b99bff0c-8d1a-4486-a6d7-1148b1209779" && order.payment_status === "unpaid" && <button className="outline-btn" disabled={busy} onClick={() => testUnpaidApprovalGuard(order)}>Test backend unpaid-approval guard</button>}
+              {order.details?.premium_authorization_test_fixture === "true" && order.payment_status === "paid" && order.review_status === "pending" && <button className="outline-btn" disabled={busy} onClick={() => testPremiumAuthorizationGuard(order)}>Test Premium authorization guard</button>}
               <button className="outline-btn" disabled={busy} onClick={() => review(order, "rejected")}><XCircle size={14}/> Reject</button>
               <button className="outline-btn" disabled={busy} onClick={() => review(order, "pending")}>Return to pending</button>
             </div>
