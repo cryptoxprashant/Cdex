@@ -272,6 +272,25 @@ export async function initializeDatabase() {
 
   `);
 
+  // Explicit idempotent migration: keep the room-approval table present on
+  // existing staging databases even when their initial schema predates it.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS approved_tokens (
+      chain TEXT NOT NULL,
+      token_address TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending','approved','rejected','suspended')),
+      token_name TEXT,
+      submitted_by TEXT,
+      reviewed_by TEXT,
+      review_note TEXT,
+      reviewed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW(),
+      PRIMARY KEY (chain, token_address)
+    );
+  `);
+
   await pool.query("SELECT 1");
   console.log("CDEX database initialized");
 }
