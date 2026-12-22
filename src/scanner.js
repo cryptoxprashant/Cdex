@@ -133,10 +133,15 @@ async function savePool(network, resource, included = []) {
       price_usd, volume_24h_usd, price_change_5m, price_change_1h,
       price_change_6h, price_change_24h, buys_24h, sells_24h,
       fdv_usd, market_cap_usd, pair_created_at, dex_id, pair_url,
-      market_checked_at, last_updated
+      market_checked_at, last_updated, zero_liquidity_checks,
+      last_zero_liquidity_check_at, zero_liquidity_since, hidden_at
     ) VALUES (
       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,
-      $19,$20,$21,$22,$23,NOW(),NOW()
+      $19,$20,$21,$22,$23,NOW(),NOW(),
+      CASE WHEN $9 = 0 THEN 1 ELSE 0 END,
+      CASE WHEN $9 = 0 THEN NOW() ELSE NULL END,
+      CASE WHEN $9 = 0 THEN NOW() ELSE NULL END,
+      NULL
     )
     ON CONFLICT (chain, pair_address) DO UPDATE SET
       token0_address = COALESCE(EXCLUDED.token0_address, pairs.token0_address),
@@ -149,6 +154,39 @@ async function savePool(network, resource, included = []) {
       liquidity_status = CASE
         WHEN EXCLUDED.liquidity_usd IS NOT NULL THEN 'available'
         ELSE pairs.liquidity_status
+      END,
+      zero_liquidity_checks = CASE
+        WHEN EXCLUDED.liquidity_usd > 0 THEN 0
+        WHEN EXCLUDED.liquidity_usd = 0 AND (
+          pairs.last_zero_liquidity_check_at IS NULL OR
+          pairs.last_zero_liquidity_check_at <= NOW() - INTERVAL '20 hours'
+        ) THEN pairs.zero_liquidity_checks + 1
+        ELSE pairs.zero_liquidity_checks
+      END,
+      last_zero_liquidity_check_at = CASE
+        WHEN EXCLUDED.liquidity_usd > 0 THEN NULL
+        WHEN EXCLUDED.liquidity_usd = 0 AND (
+          pairs.last_zero_liquidity_check_at IS NULL OR
+          pairs.last_zero_liquidity_check_at <= NOW() - INTERVAL '20 hours'
+        ) THEN NOW()
+        ELSE pairs.last_zero_liquidity_check_at
+      END,
+      zero_liquidity_since = CASE
+        WHEN EXCLUDED.liquidity_usd > 0 THEN NULL
+        WHEN EXCLUDED.liquidity_usd = 0 THEN COALESCE(pairs.zero_liquidity_since, NOW())
+        ELSE pairs.zero_liquidity_since
+      END,
+      hidden_at = CASE
+        WHEN EXCLUDED.liquidity_usd > 0 THEN NULL
+        WHEN EXCLUDED.liquidity_usd = 0 AND (
+          CASE
+            WHEN pairs.last_zero_liquidity_check_at IS NULL OR
+                 pairs.last_zero_liquidity_check_at <= NOW() - INTERVAL '20 hours'
+            THEN pairs.zero_liquidity_checks + 1
+            ELSE pairs.zero_liquidity_checks
+          END
+        ) >= 5 THEN COALESCE(pairs.hidden_at, NOW())
+        ELSE pairs.hidden_at
       END,
       price_usd = COALESCE(EXCLUDED.price_usd, pairs.price_usd),
       volume_24h_usd = COALESCE(EXCLUDED.volume_24h_usd, pairs.volume_24h_usd),
