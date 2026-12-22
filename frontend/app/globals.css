@@ -700,3 +700,36 @@
     max-width: none !important;
   }
 }
+
+
+/* Token header aligned to the chart column only; chart sizing and behavior remain untouched. */
+@media (min-width: 1101px) {
+  .coin-detail-page .concept-two-hero {
+    width: calc(100% - 336px) !important;
+    max-width: calc(100% - 336px) !important;
+    margin: 0 0 8px 0 !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    text-align: center !important;
+  }
+  .coin-detail-page .concept-two-hero .coin-identity {
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    justify-content: center !important;
+  }
+  .coin-detail-page .concept-two-hero .coin-hero-price,
+  .coin-detail-page .concept-two-hero .coin-hero-actions {
+    flex: 0 0 auto !important;
+    justify-content: center !important;
+    margin-left: 0 !important;
+  }
+}
+@media (max-width: 1100px) {
+  .coin-detail-page .concept-two-hero {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
