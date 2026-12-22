@@ -525,3 +525,37 @@
   .coin-detail-page .coin-full-transactions .transaction-feed,.coin-detail-page .coin-full-transactions .transaction-table-wrap{min-height:0!important;flex:1 1 auto!important;overflow:auto!important}
   .coin-detail-page .coin-info-column{position:static!important;height:auto!important;max-height:none!important;overflow:visible!important}
 }
+
+/* Coin Details right information rail — isolated layout step only. */
+@media(min-width:1101px){
+  .coin-detail-page .coin-detail-layout{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) 270px!important;
+    gap:10px!important;
+    align-items:start!important;
+  }
+  .coin-detail-page .coin-chart-column{grid-column:1!important;min-width:0!important}
+  .coin-detail-page .coin-info-column{
+    grid-column:2!important;
+    display:flex!important;
+    flex-direction:column!important;
+    gap:8px!important;
+    width:270px!important;
+    min-width:270px!important;
+    max-width:270px!important;
+    align-self:stretch!important;
+    padding:0!important;
+    margin:0!important;
+  }
+  .coin-detail-page .coin-info-column>.coin-market-stats,
+  .coin-detail-page .coin-info-column>.coin-project-panel,
+  .coin-detail-page .coin-info-column>.coin-contract-panel{
+    width:100%!important;
+    min-width:0!important;
+    margin:0!important;
+  }
+}
+@media(max-width:1100px){
+  .coin-detail-page .coin-detail-layout{grid-template-columns:minmax(0,1fr)!important}
+  .coin-detail-page .coin-info-column{grid-column:1!important;width:100%!important;min-width:0!important;max-width:none!important}
+}
