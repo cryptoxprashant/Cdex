@@ -138,6 +138,7 @@ export default function WalletConnectButton() {
       return;
     }
     if (target.kind !== (connected.chain === "solana" ? "solana" : "evm")) {
+      try { window.localStorage.removeItem("cdex_wallet_session"); window.localStorage.removeItem("cdex_wallet_address"); window.localStorage.removeItem("cdex_wallet_chain"); } catch {}
       setConnected(null);
       setChain(nextChain);
       setOpen(true);
