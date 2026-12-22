@@ -218,17 +218,17 @@ function normalizeGoPlusToken(token, chain, address, provider) {
   const solana = chain === "solana";
   const sui = chain === "sui";
   const checks = solana ? {
-    mintable: token.mint_authority ?? token.mint_authority_disabled ?? null,
-    freeze_authority: token.freeze_authority ?? null,
-    close_authority: token.close_authority ?? null,
+    mintable: token.mint_authority != null && token.mint_authority !== "" && token.mint_authority_disabled !== "1" ? "1" : token.mint_authority_disabled === "1" ? "0" : null,
+    freeze_authority: token.freeze_authority != null && token.freeze_authority !== "" ? "1" : token.freeze_authority === null ? "0" : null,
+    close_authority: token.close_authority != null && token.close_authority !== "" ? "1" : token.close_authority === null ? "0" : null,
     mutable_metadata: token.mutable_metadata ?? token.is_mutable ?? null,
     transfer_fee: token.transfer_fee_enable ?? token.transfer_fee ?? null,
     transfer_hook: token.transfer_hook ?? null,
     non_transferable: token.non_transferable ?? null,
     default_frozen: token.default_account_state ?? null
   } : sui ? {
-    mintable: token.mint_capability ?? token.is_mintable ?? null,
-    upgradeable: token.upgrade_capability ?? token.is_upgradeable ?? null,
+    mintable: token.mint_capability != null ? "1" : token.is_mintable ?? null,
+    upgradeable: token.upgrade_capability != null ? "1" : token.is_upgradeable ?? null,
     mutable_metadata: token.metadata_mutable ?? token.is_mutable ?? null,
     blacklist_function: token.blacklist_capability ?? token.has_blacklist ?? null
   } : {
