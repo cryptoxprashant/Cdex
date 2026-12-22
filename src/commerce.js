@@ -496,6 +496,16 @@ export function registerCommerceRoutes(app) {
       if (!order.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Order not found" }); }
       const authorizationVerified = req.body?.authorization_verified === true;
       const approvalError = approvalGuardError(order.rows[0], decision);
+      if (req.query.guard_test === "true") {
+        const fixture = order.rows[0].details?.authorization_test_fixture === "true";
+        if (process.env.CDEX_TEST_CHECKOUT_ONLY !== "true" || !fixture || decision !== "approved") {
+          await client.query("ROLLBACK");
+          return res.status(404).json({ error: "Unpaid approval guard test is available only for the staging authorization fixture." });
+        }
+        await client.query("ROLLBACK");
+        if (approvalError) return res.status(409).json({ error: approvalError, guard_test: true, order_unchanged: true });
+        return res.status(500).json({ error: "Guard did not reject the unpaid fixture", guard_test: true });
+      }
       if (approvalError) {
         await client.query("ROLLBACK");
         return res.status(409).json({ error: approvalError });
