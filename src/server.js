@@ -196,22 +196,107 @@ app.get("/api/test/coingecko", async (req, res) => {
 
 
 
-const GOPLUS_CHAIN_IDS = Object.freeze({
-  ethereum: "1",
-  bsc: "56",
-  base: "8453",
-  polygon: "137",
-  arbitrum: "42161"
+const GOPLUS_EVM_CHAIN_IDS = Object.freeze({
+  ethereum: "1", bsc: "56", base: "8453", polygon: "137",
+  arbitrum: "42161", avalanche: "43114", optimism: "10",
+  fantom: "146", robinhood: "4663", zksync: "324",
+  linea: "59144", scroll: "534352", mantle: "5000",
+  berachain: "80094"
+});
+const GOPLUS_SPECIAL_CHAINS = Object.freeze({
+  solana: "solana", sui: "sui", tron: "tron"
+});
+const GOPLUS_UNSUPPORTED_CHAINS = Object.freeze({
+  aptos: "GoPlus does not currently list an Aptos token-security endpoint.",
+  ton: "GoPlus does not currently list a TON token-security endpoint.",
+  sei: "GoPlus does not currently list a Sei token-security endpoint."
 });
 const shieldCache = new Map();
 const shieldLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
 
+function normalizeGoPlusToken(token, chain, address, provider) {
+  const solana = chain === "solana";
+  const sui = chain === "sui";
+  const checks = solana ? {
+    mintable: token.mint_authority ?? token.mint_authority_disabled ?? null,
+    freeze_authority: token.freeze_authority ?? null,
+    close_authority: token.close_authority ?? null,
+    mutable_metadata: token.mutable_metadata ?? token.is_mutable ?? null,
+    transfer_fee: token.transfer_fee_enable ?? token.transfer_fee ?? null,
+    transfer_hook: token.transfer_hook ?? null,
+    non_transferable: token.non_transferable ?? null,
+    default_frozen: token.default_account_state ?? null
+  } : sui ? {
+    mintable: token.mint_capability ?? token.is_mintable ?? null,
+    upgradeable: token.upgrade_capability ?? token.is_upgradeable ?? null,
+    mutable_metadata: token.metadata_mutable ?? token.is_mutable ?? null,
+    blacklist_function: token.blacklist_capability ?? token.has_blacklist ?? null
+  } : {
+    open_source: token.is_open_source ?? null,
+    honeypot: token.is_honeypot ?? null,
+    cannot_buy: token.cannot_buy ?? null,
+    cannot_sell_all: token.cannot_sell_all ?? null,
+    buy_tax: token.buy_tax ?? null,
+    sell_tax: token.sell_tax ?? null,
+    mintable: token.is_mintable ?? null,
+    proxy: token.is_proxy ?? null,
+    hidden_owner: token.hidden_owner ?? null,
+    ownership_reclaimable: token.can_take_back_ownership ?? null,
+    owner_can_change_balances: token.owner_change_balance ?? null,
+    blacklist_function: token.is_blacklisted ?? null,
+    transfer_pausable: token.transfer_pausable ?? null,
+    slippage_modifiable: token.slippage_modifiable ?? null,
+    selfdestruct: token.selfdestruct ?? null
+  };
+  return {
+    chain, address, provider, checked_at: new Date().toISOString(),
+    checks,
+    owner_address: token.owner_address || token.mint_authority || null,
+    creator_address: token.creator_address || token.creator || null,
+    holder_count: token.holder_count ?? null,
+    total_supply: token.total_supply ?? token.supply ?? null,
+    owner_percent: token.owner_percent ?? null,
+    creator_percent: token.creator_percent ?? null,
+    holders: Array.isArray(token.holders) ? token.holders.slice(0, 10).map(holder => ({
+      address: holder.address || holder.owner || null,
+      percent: holder.percent ?? holder.percentage ?? null,
+      tag: holder.tag || holder.label || null,
+      is_contract: holder.is_contract ?? null,
+      is_locked: holder.is_locked ?? null,
+      locked_detail: Array.isArray(holder.locked_detail) ? holder.locked_detail : []
+    })) : [],
+    lp_holder_count: token.lp_holder_count ?? null,
+    lp_total_supply: token.lp_total_supply ?? null,
+    lp_holders: Array.isArray(token.lp_holders) ? token.lp_holders.slice(0, 10).map(holder => ({
+      address: holder.address || null, percent: holder.percent ?? null,
+      tag: holder.tag || null, is_contract: holder.is_contract ?? null,
+      is_locked: holder.is_locked ?? null,
+      locked_detail: Array.isArray(holder.locked_detail) ? holder.locked_detail : [],
+      nft_list: Array.isArray(holder.NFT_list) ? holder.NFT_list : []
+    })) : [],
+    dex: Array.isArray(token.dex) ? token.dex.slice(0, 10).map(pool => ({
+      name: pool.name || null, pair: pool.pair || null,
+      liquidity: pool.liquidity ?? null, liquidity_type: pool.liquidity_type || null,
+      pool_fee: pool.pool_fee ?? null
+    })) : [],
+    note: token.note || null,
+    provider_fields: (solana || sui) ? token : undefined
+  };
+}
+
 app.get("/api/security/:chain/:address", shieldLimiter, async (req, res) => {
   const chain = String(req.params.chain || "").toLowerCase();
   const address = String(req.params.address || "").trim();
-  const chainId = GOPLUS_CHAIN_IDS[chain];
-  if (!chainId) return res.status(400).json({ error: "Automated contract checks currently support Ethereum, BNB Chain, Base, Polygon and Arbitrum." });
-  if (!isAddress(address)) return res.status(400).json({ error: "A valid EVM token contract address is required." });
+  const evmChainId = GOPLUS_EVM_CHAIN_IDS[chain];
+  const specialChain = GOPLUS_SPECIAL_CHAINS[chain];
+  if (!evmChainId && !specialChain) {
+    const message = GOPLUS_UNSUPPORTED_CHAINS[chain] || "Automated token security checks are not configured for this network.";
+    return res.status(501).json({ error: message, chain, provider: "GoPlus Token Security API", supported: false });
+  }
+  if (evmChainId && !isAddress(address)) return res.status(400).json({ error: "A valid EVM token contract address is required." });
+  if (chain === "solana" && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) return res.status(400).json({ error: "A valid Solana token mint address is required." });
+  if (chain === "tron" && !/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) return res.status(400).json({ error: "A valid TRON contract address is required." });
+  if (chain === "sui" && !/^(0x)?[0-9a-fA-F]{64}$/.test(address) && !/^[A-Za-z0-9_]+::[A-Za-z0-9_]+::[A-Za-z0-9_]+$/.test(address)) return res.status(400).json({ error: "A valid Sui coin type or object address is required." });
 
   const cacheKey = chain + ":" + address.toLowerCase();
   const cached = shieldCache.get(cacheKey);
@@ -221,77 +306,33 @@ app.get("/api/security/:chain/:address", shieldLimiter, async (req, res) => {
   }
 
   try {
-    const url = "https://api.gopluslabs.io/api/v1/token_security/" + chainId +
-      "?contract_addresses=" + encodeURIComponent(address.toLowerCase());
+    const endpoint = evmChainId
+      ? "token_security/" + evmChainId
+      : specialChain + "/token_security";
+    const url = "https://api.gopluslabs.io/api/v1/" + endpoint +
+      "?contract_addresses=" + encodeURIComponent(address);
     const response = await fetch(url, {
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(12000)
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok || String(body?.code) !== "1") {
-      const status = response.status === 429 ? 429 : 502;
-      return res.status(status).json({ error: "The token security provider did not return a verified result.", provider_status: response.status || null });
+      const status = response.status === 429 ? 429 : response.status === 401 || response.status === 403 ? 502 : 502;
+      return res.status(status).json({
+        error: "The token security provider did not return a verified result.",
+        provider_status: response.status || null,
+        provider_message: body?.message || null
+      });
     }
-    const token = body?.result?.[address.toLowerCase()];
+    const results = body?.result || {};
+    const token = results[address] || results[address.toLowerCase()] ||
+      results[address.toUpperCase()] || (Object.values(results)[0] && typeof Object.values(results)[0] === "object" ? Object.values(results)[0] : null);
     if (!token) return res.status(404).json({ error: "No security report is currently available for this contract." });
 
-    const value = {
-      chain,
-      chain_id: chainId,
-      address,
-      provider: "GoPlus Token Security API",
-      checked_at: new Date().toISOString(),
-      checks: {
-        open_source: token.is_open_source ?? null,
-        honeypot: token.is_honeypot ?? null,
-        cannot_buy: token.cannot_buy ?? null,
-        cannot_sell_all: token.cannot_sell_all ?? null,
-        buy_tax: token.buy_tax ?? null,
-        sell_tax: token.sell_tax ?? null,
-        mintable: token.is_mintable ?? null,
-        proxy: token.is_proxy ?? null,
-        hidden_owner: token.hidden_owner ?? null,
-        ownership_reclaimable: token.can_take_back_ownership ?? null,
-        owner_can_change_balances: token.owner_change_balance ?? null,
-        blacklist_function: token.is_blacklisted ?? null,
-        transfer_pausable: token.transfer_pausable ?? null,
-        slippage_modifiable: token.slippage_modifiable ?? null,
-        selfdestruct: token.selfdestruct ?? null
-      },
-      owner_address: token.owner_address || null,
-      creator_address: token.creator_address || null,
-      holder_count: token.holder_count ?? null,
-      total_supply: token.total_supply ?? null,
-      owner_percent: token.owner_percent ?? null,
-      creator_percent: token.creator_percent ?? null,
-      holders: Array.isArray(token.holders) ? token.holders.slice(0, 10).map(holder => ({
-        address: holder.address || null,
-        percent: holder.percent ?? null,
-        tag: holder.tag || null,
-        is_contract: holder.is_contract ?? null,
-        is_locked: holder.is_locked ?? null,
-        locked_detail: Array.isArray(holder.locked_detail) ? holder.locked_detail : []
-      })) : [],
-      lp_holder_count: token.lp_holder_count ?? null,
-      lp_total_supply: token.lp_total_supply ?? null,
-      lp_holders: Array.isArray(token.lp_holders) ? token.lp_holders.slice(0, 10).map(holder => ({
-        address: holder.address || null,
-        percent: holder.percent ?? null,
-        tag: holder.tag || null,
-        is_contract: holder.is_contract ?? null,
-        is_locked: holder.is_locked ?? null,
-        locked_detail: Array.isArray(holder.locked_detail) ? holder.locked_detail : [],
-        nft_list: Array.isArray(holder.NFT_list) ? holder.NFT_list : []
-      })) : [],
-      dex: Array.isArray(token.dex) ? token.dex.slice(0, 10).map(pool => ({
-        name: pool.name || null,
-        pair: pool.pair || null,
-        liquidity: pool.liquidity ?? null,
-        liquidity_type: pool.liquidity_type || null,
-        pool_fee: pool.pool_fee ?? null
-      })) : [],
-      note: token.note || null
-    };
+    const value = normalizeGoPlusToken(token, chain, address,
+      "GoPlus " + (evmChainId ? "Token Security API" : chain.toUpperCase() + " Token Security API"));
+    value.chain_id = evmChainId || specialChain;
+    value.supported = true;
     shieldCache.set(cacheKey, { value, expiresAt: Date.now() + 5 * 60 * 1000 });
     if (shieldCache.size > 500) {
       for (const [key, entry] of shieldCache) if (entry.expiresAt <= Date.now()) shieldCache.delete(key);
