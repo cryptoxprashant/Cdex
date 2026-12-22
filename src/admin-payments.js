@@ -93,10 +93,6 @@ export function registerAdminPaymentRoutes(app) {
         await client.query("COMMIT");
         return res.json({ id: invoice.id, status: "rejected" });
       }
-      if (new Date(invoice.expires_at) <= new Date()) {
-        await client.query("ROLLBACK");
-        return res.status(409).json({ error: "Invoice expired before approval" });
-      }
       const event = await verifyChainPayment(invoice.chain, invoice.tx_hash, invoice, paymentToleranceAtomic(invoice.chain));
       await client.query(
         "INSERT INTO payment_events (chain, tx_hash, event_index, invoice_id, wallet_address, amount_atomic) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING",
