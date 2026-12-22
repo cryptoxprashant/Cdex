@@ -637,3 +637,34 @@
   .coin-detail-page .coin-hero{justify-content:center!important;text-align:center!important;flex-wrap:wrap!important}
   .coin-detail-page .coin-identity,.coin-detail-page .coin-hero-price,.coin-detail-page .coin-hero-actions{justify-content:center!important}
 }
+
+/* Explicit viewport-fixed right coin information rail (not sticky). */
+@media(min-width:1101px){
+  .coin-detail-page .coin-detail-layout{grid-template-columns:minmax(0,1fr) 306px!important;padding-right:324px!important}
+  .coin-detail-page .coin-info-column{
+    position:fixed!important;
+    top:240px!important;
+    right:18px!important;
+    bottom:16px!important;
+    width:306px!important;
+    min-width:306px!important;
+    max-width:306px!important;
+    height:auto!important;
+    max-height:none!important;
+    margin:0!important;
+    padding:0!important;
+    overflow-y:auto!important;
+    overflow-x:hidden!important;
+    align-self:auto!important;
+    z-index:16!important;
+    scrollbar-width:thin!important;
+    background:#0b1420!important;
+    border:1px solid #26384c!important;
+    border-radius:8px!important;
+  }
+  .coin-detail-page .coin-info-column .coin-info-rail{min-height:100%;box-sizing:border-box}
+}
+@media(max-width:1100px){
+  .coin-detail-page .coin-detail-layout{padding-right:0!important}
+  .coin-detail-page .coin-info-column{position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;height:auto!important;max-height:none!important}
+}
