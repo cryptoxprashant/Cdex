@@ -41,6 +41,10 @@ export async function initializeDatabase() {
       dex_id TEXT,
       pair_url TEXT,
       market_checked_at TIMESTAMPTZ,
+      zero_liquidity_checks INTEGER NOT NULL DEFAULT 0,
+      last_zero_liquidity_check_at TIMESTAMPTZ,
+      zero_liquidity_since TIMESTAMPTZ,
+      hidden_at TIMESTAMPTZ,
       first_seen TIMESTAMPTZ DEFAULT NOW(),
       last_updated TIMESTAMPTZ DEFAULT NOW(),
       UNIQUE(chain, pair_address)
@@ -63,11 +67,17 @@ export async function initializeDatabase() {
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS dex_id TEXT;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS pair_url TEXT;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS market_checked_at TIMESTAMPTZ;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS zero_liquidity_checks INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS last_zero_liquidity_check_at TIMESTAMPTZ;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS zero_liquidity_since TIMESTAMPTZ;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS hidden_at TIMESTAMPTZ;
 
     CREATE INDEX IF NOT EXISTS pairs_chain_first_seen_idx
       ON pairs (chain, first_seen DESC);
     CREATE INDEX IF NOT EXISTS pairs_chain_liquidity_idx
       ON pairs (chain, liquidity_usd DESC NULLS LAST);
+    CREATE INDEX IF NOT EXISTS pairs_public_visibility_idx
+      ON pairs (hidden_at, first_seen DESC);
 
     CREATE TABLE IF NOT EXISTS premium_submissions (
       id BIGSERIAL PRIMARY KEY,
