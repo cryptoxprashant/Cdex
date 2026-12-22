@@ -99,7 +99,7 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
     setBusy(true); setError(""); setMessage("");
     try {
       const data = await post(`/api/community/invoices/${invoice.invoice_id}/verify`, { tx_hash: txHash.trim() }, session);
-      setMessage(data.status === "paid" ? "Payment verified. Membership is awaiting admin approval. Community access will unlock after approval." : "Payment is still pending.");
+      setMessage(data.status === "submitted_for_review" ? "Transaction submitted successfully. It is awaiting admin payment approval; Community access remains locked until approval." : data.status === "paid" ? "Payment approved. Refresh your membership status to enter the Community." : "Payment is still pending.");
       if (data.status === "paid") setInvoice(null);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
