@@ -383,6 +383,7 @@ export function registerCommerceRoutes(app) {
         if (!found.rows.length) throw new Error("Active payment invoice not found");
         const invoice = found.rows[0];
         const normalizedHash = EVM.has(invoice.chain) ? txHash.toLowerCase() : txHash;
+        if (invoice.tx_hash && invoice.tx_hash !== normalizedHash) throw new Error("A transaction has already been submitted for this invoice. Contact CDEX admin if it needs correction.");
         const duplicate = await client.query(
           "SELECT id FROM payment_invoices WHERE chain=$1 AND lower(tx_hash)=lower($2) AND id<>$3 LIMIT 1",
           [invoice.chain, normalizedHash, invoice.id]
