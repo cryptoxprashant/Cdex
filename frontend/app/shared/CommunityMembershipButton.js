@@ -19,12 +19,41 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    const clearSession = () => { setSession(""); setWallet(""); setInvoice(null); setMembership(null); setMessage("Wallet disconnected. Reconnect to check access or create a membership invoice."); };
+    const restoreSession = () => {
+      const savedSession = window.localStorage.getItem("cdex_wallet_session") || "";
+      const savedWallet = window.localStorage.getItem("cdex_wallet_address") || "";
+      const savedNetwork = window.localStorage.getItem("cdex_wallet_chain") || "";
+      if (savedSession && savedWallet && savedNetwork) {
+        setSession(savedSession);
+        setWallet(savedWallet);
+        setNetwork(savedNetwork);
+      }
+    };
+    const clearSession = () => {
+      setSession(""); setWallet(""); setInvoice(null); setMembership(null);
+      setMessage("Wallet disconnected. Reconnect to check access or create a membership invoice.");
+    };
+    restoreSession();
+    window.addEventListener("cdex-wallet-authenticated", restoreSession);
     window.addEventListener("cdex-wallet-disconnected", clearSession);
-    return () => window.removeEventListener("cdex-wallet-disconnected", clearSession);
+    return () => {
+      window.removeEventListener("cdex-wallet-authenticated", restoreSession);
+      window.removeEventListener("cdex-wallet-disconnected", clearSession);
+    };
   }, []);
 
-  async function signIn() {
+  async function getAuth() {
+    // Reuse the exact wallet session already authenticated by the global CDEX
+    // wallet control. This avoids opening Phantom again when Trust Wallet is
+    // already connected on Solana.
+    const savedSession = window.localStorage.getItem("cdex_wallet_session") || "";
+    const savedWallet = window.localStorage.getItem("cdex_wallet_address") || "";
+    const savedNetwork = window.localStorage.getItem("cdex_wallet_chain") || "";
+    if (savedSession && savedWallet && savedNetwork === network) {
+      setSession(savedSession);
+      setWallet(savedWallet);
+      return { session: savedSession, wallet: savedWallet };
+    }
     const auth = await connectAndAuthenticate(network);
     setSession(auth.session);
     setWallet(auth.wallet);
@@ -34,7 +63,7 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
   async function checkAccess() {
     setBusy(true); setError(""); setMessage("");
     try {
-      const auth = session ? { session, wallet } : await signIn();
+      const auth = await getAuth();
       const response = await fetch(`${API}/api/community/me?token_chain=${encodeURIComponent(tokenChain)}&token_address=${encodeURIComponent(tokenAddress)}`, {
         headers: { Authorization: `Bearer ${auth.session}` }, cache: "no-store"
       });
@@ -91,7 +120,7 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
     <h3><LockKeyhole size={16} style={{ verticalAlign: "middle" }}/> Community membership · {MEMBERSHIP_USD} USDT / 30 days</h3>
     <p className="muted">One membership unlocks every token's private Community chat for 30 days. Your wallet signs a login message only; it does not approve a transfer.</p>
     <label>Payment network
-      <select value={network} onChange={e=>{setNetwork(e.target.value);setSession("");setWallet("");setInvoice(null);}}>
+      <select value={network} onChange={e=>{setNetwork(e.target.value);setInvoice(null);setError("");setMessage("");}}>
         <option value="ethereum">Ethereum · USDT</option><option value="bsc">BNB Smart Chain · BSC-USD</option>
         <option value="polygon">Polygon · USDT0</option><option value="solana">Solana · USDT SPL</option>
         <option value="avalanche">Avalanche C-Chain · USDT</option>
