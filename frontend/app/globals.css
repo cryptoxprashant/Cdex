@@ -958,30 +958,29 @@
 }
 
 
-/* Final Coin Details workspace positioning: keep the full centre workspace
-   and right rail pinned together below the token summary. Transactions scroll
-   inside their own pane; chart component and chart interactions are untouched. */
+/* Coin details: keep the hero in normal flow, then pin the complete
+   two-column workspace within the page. Both rails share one top edge. */
 @media (min-width:1101px) {
   .coin-detail-page .coin-detail-layout {
-    position:fixed!important;
-    top:216px!important;
-    left:240px!important;
-    right:0!important;
-    bottom:8px!important;
-    z-index:12!important;
-    width:auto!important;
+    position:sticky!important;
+    top:156px!important;
+    left:auto!important;
+    right:auto!important;
+    bottom:auto!important;
+    z-index:8!important;
+    width:100%!important;
     max-width:none!important;
-    height:auto!important;
-    min-height:0!important;
-    max-height:none!important;
+    height:calc(100vh - 164px)!important;
+    min-height:520px!important;
+    max-height:calc(100vh - 164px)!important;
     margin:0!important;
     padding:0!important;
     display:grid!important;
     grid-template-columns:minmax(0,1fr) 300px!important;
-    gap:0!important;
+    gap:8px!important;
     align-items:stretch!important;
     overflow:hidden!important;
-    background:#070e18!important;
+    background:transparent!important;
   }
   .coin-detail-page .coin-chart-column {
     position:relative!important;
@@ -996,7 +995,7 @@
     flex-direction:column!important;
     gap:8px!important;
     overflow:hidden!important;
-    padding:0 8px 0 0!important;
+    padding:0!important;
   }
   .coin-detail-page .coin-chart-panel {
     position:relative!important;
@@ -1025,9 +1024,7 @@
     flex-direction:column!important;
     overflow:hidden!important;
   }
-  .coin-detail-page .coin-full-transactions .transaction-feed-toolbar {
-    flex:0 0 auto!important;
-  }
+  .coin-detail-page .coin-full-transactions .transaction-feed-toolbar {flex:0 0 auto!important}
   .coin-detail-page .coin-full-transactions .transaction-table-wrap {
     flex:1 1 auto!important;
     min-height:0!important;
@@ -1049,11 +1046,11 @@
     width:300px!important;
     min-width:300px!important;
     max-width:300px!important;
-    height:calc(100% + 86px)!important;
+    height:100%!important;
     min-height:0!important;
     max-height:none!important;
-    margin:-86px 0 0!important;
-    padding:0 12px 0!important;
+    margin:0!important;
+    padding:0 12px!important;
     overflow-y:auto!important;
     overflow-x:hidden!important;
     align-self:stretch!important;
@@ -1061,10 +1058,7 @@
     border-left:1px solid #1c2a3c!important;
     scrollbar-width:thin;
   }
-  .coin-detail-page .coin-info-rail {
-    padding-top:0!important;
-    margin-top:0!important;
-  }
+  .coin-detail-page .coin-info-rail {padding:0!important;margin:0!important}
 }
 @media (max-width:1100px) {
   .coin-detail-page .coin-detail-layout {
