@@ -79,7 +79,7 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
   async function createInvoice() {
     setBusy(true); setError(""); setMessage(""); setInvoice(null);
     try {
-      const auth = session ? { session, wallet } : await signIn();
+      const auth = await getAuth();
       const data = await post("/api/community/invoices", { token_chain: tokenChain, token_address: tokenAddress }, auth.session);
       setInvoice(data);
       setMessage("Invoice created. Only send the exact asset and amount shown.");
