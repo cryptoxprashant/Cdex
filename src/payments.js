@@ -12,7 +12,7 @@ import { pool } from "./db.js";
 import { PAYMENT_CHAINS, matchesPaymentConfig } from "./payment-config.js";
 import rateLimit from "express-rate-limit";
 
-const MEMBERSHIP_USD = process.env.CDEX_COMMUNITY_MEMBERSHIP_USD === "10" ? "10" : "200";
+const MEMBERSHIP_USD = "200";
 const MEMBERSHIP_DAYS = 30;
 const CHALLENGE_MINUTES = 5;
 const SESSION_HOURS = 12;
@@ -323,17 +323,16 @@ export async function activateMembership(client, invoice) {
   if (current.rows.length) {
     await client.query(
       `UPDATE community_memberships
-       SET payment_status='paid',
-           starts_at=CASE WHEN expires_at > NOW() THEN starts_at ELSE $2 END,
-           expires_at=$3
+       SET payment_status='paid', review_status='pending',
+           starts_at=$2, expires_at=$3, reviewed_by=NULL, reviewed_at=NULL
        WHERE id=$1`,
       [current.rows[0].id, startsAt, expiresAt]
     );
   } else {
     await client.query(
       `INSERT INTO community_memberships
-       (wallet_address, chain, token_chain, token_address, payment_status, starts_at, expires_at)
-       VALUES ($1,$2,$3,$4,'paid',$5,$6)`,
+       (wallet_address, chain, token_chain, token_address, payment_status, review_status, starts_at, expires_at)
+       VALUES ($1,$2,$3,$4,'paid','pending',$5,$6)`,
       [invoice.wallet_address, invoice.chain, membershipTokenChain, membershipTokenAddress, startsAt, expiresAt]
     );
   }
@@ -344,9 +343,6 @@ export function registerPaymentRoutes(app) {
   app.use("/api/community/invoices", (req, res, next) => {
     if (process.env.CDEX_PAYMENTS_ENABLED !== "true") {
       return res.status(503).json({ error: "Community checkout is disabled pending payment verification tests" });
-    }
-    if (process.env.CDEX_TEST_CHECKOUT_ONLY === "true") {
-      return res.status(503).json({ error: "Community checkout is paused during the isolated 10 USDT payment test" });
     }
     next();
   });
@@ -584,12 +580,12 @@ export function registerPaymentRoutes(app) {
   app.get("/api/community/me", requireWalletSession, async (req, res) => {
     try {
       const result = await pool.query(
-        `SELECT chain, starts_at, expires_at
+        `SELECT chain, starts_at, expires_at, review_status
          FROM community_memberships
          WHERE wallet_address=$1 AND chain=$2
            AND (($5::boolean = true AND token_chain='*' AND token_address='*')
              OR (token_chain=$3 AND lower(token_address)=lower($4)))
-           AND payment_status='paid' AND expires_at > NOW()
+           AND payment_status='paid' AND review_status='approved' AND expires_at > NOW()
          ORDER BY expires_at DESC LIMIT 1`,
         [req.walletSession.wallet_address, req.walletSession.chain,
           String(req.query.token_chain || "").toLowerCase(), String(req.query.token_address || ""),
@@ -626,14 +622,14 @@ export async function requireActiveCommunityMember(req, res, next) {
 }
 
 export function isCommunityMembershipActive(membership, now = Date.now()) {
-  if (!membership || membership.payment_status !== "paid") return false;
+  if (!membership || membership.payment_status !== "paid" || membership.review_status !== "approved") return false;
   const expiry = new Date(membership.expires_at).getTime();
   return Number.isFinite(expiry) && expiry > now;
 }
 
 export async function isActiveCommunityMember(wallet, chain, tokenChain, tokenAddress) {
   const result = await pool.query(
-    `SELECT payment_status, expires_at FROM community_memberships
+    `SELECT payment_status, review_status, expires_at FROM community_memberships
      WHERE lower(wallet_address)=lower($1) AND chain=$2
        AND ((token_chain=$3 AND lower(token_address)=lower($4))
          OR ($5::boolean = true AND token_chain='*' AND token_address='*'))
