@@ -66,26 +66,34 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
     return () => window.removeEventListener("cdex-wallet-disconnected", clearSession);
   }, [session]);
 
-  // Detect server-side revocation in other tabs/browsers. A shared wallet session
-  // is checked every 3 seconds, so remote chats close promptly after disconnect.
+  // Detect server-side revocation and refresh room messages in every open browser.
+  // This makes cross-browser disconnects and new messages visible without manual refresh.
   useEffect(() => {
     if (!session || !connected) return;
     let stopped = false;
-    const checkSession = async () => {
+    const syncCommunity = async () => {
       try {
-        const response = await fetch(API + "/api/wallet/session", {
+        const response = await fetch(API + "/api/community/" + encodeURIComponent(tokenChain) + "/" + encodeURIComponent(tokenAddress) + "/messages?limit=50", {
           headers: { Authorization: "Bearer " + session },
           cache: "no-store"
         });
-        if (response.status === 401 && !stopped) {
-          setSession(""); setWallet(""); setConnected(false); setMessages([]);
-          setError("Wallet disconnected in another browser. Reconnect to access Community.");
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401 || response.status === 403) {
+          if (!stopped) {
+            setSession(""); setWallet(""); setConnected(false); setMessages([]);
+            setError(response.status === 401
+              ? "Wallet disconnected in another browser. Community access has ended."
+              : "Community membership is no longer active.");
+          }
+          return;
         }
+        if (!response.ok) return;
+        if (!stopped) setMessages(Array.isArray(data) ? data : []);
       } catch {}
     };
-    const timer = window.setInterval(checkSession, 3000);
+    const timer = window.setInterval(syncCommunity, 3000);
     return () => { stopped = true; window.clearInterval(timer); };
-  }, [session, connected]);
+  }, [session, connected, tokenChain, tokenAddress]);
 
   async function signIn() {
     const auth = await connectAndAuthenticate(paymentNetwork);
