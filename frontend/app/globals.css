@@ -962,9 +962,9 @@
    The hero summary sits above the chart; the right rail begins beside the hero. */
 @media (min-width:1101px) {
   .layout {
-    height:calc(100vh - 108px)!important;
+    height:calc(100vh - 114px)!important;
     min-height:0!important;
-    margin-top:8px!important;
+    margin-top:14px!important;
     overflow:hidden!important;
     align-items:stretch!important;
   }
@@ -1012,8 +1012,8 @@
   }
   .coin-detail-page .coin-info-column {
     position:relative!important;inset:auto!important;grid-column:2!important;width:300px!important;
-    min-width:300px!important;max-width:300px!important;height:calc(100% + 42px)!important;
-    min-height:0!important;max-height:none!important;margin:-42px 0 0!important;padding:0 12px!important;
+    min-width:300px!important;max-width:300px!important;height:calc(100% + 50px)!important;
+    min-height:0!important;max-height:none!important;margin:-50px 0 0!important;padding:0 12px!important;
     overflow-y:auto!important;overflow-x:hidden!important;align-self:stretch!important;
     background:#090f19!important;border-left:1px solid #1c2a3c!important;scrollbar-width:thin;
   }
