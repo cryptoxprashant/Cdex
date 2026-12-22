@@ -32,7 +32,7 @@ export default function CdexShield({apiBase,chain,address,liquidity,volume,buys,
     const add=(key,severity)=>{if(enabled(c[key]))out.push({key,label:labels[key]||key,severity});};
     add("honeypot","critical");add("cannot_buy","critical");add("cannot_sell_all","high");
     add("hidden_owner","high");add("ownership_reclaimable","high");add("owner_can_change_balances","high");add("selfdestruct","high");
-    add("open_source","high");add("mintable","medium");add("proxy","medium");add("blacklist_function","medium");add("transfer_pausable","medium");add("slippage_modifiable","medium");
+    if(disabled(c.open_source))out.push({key:"open_source",label:labels.open_source,severity:"high"});add("mintable","medium");add("proxy","medium");add("blacklist_function","medium");add("transfer_pausable","medium");add("slippage_modifiable","medium");
     for(const key of ["buy_tax","sell_tax"]){const n=Number(c[key]);if(c[key]!==null&&c[key]!==""&&Number.isFinite(n)&&n>=0.10)out.push({key,label:(key==="buy_tax"?"High buy tax":"High sell tax")+" ("+(n*100).toFixed(2)+"%)",severity:"high"});else if(c[key]!==null&&c[key]!==""&&Number.isFinite(n)&&n>0.05)out.push({key,label:(key==="buy_tax"?"Buy tax":"Sell tax")+" ("+(n*100).toFixed(2)+"%)",severity:"medium"});}
     return out;
   },[report]);
