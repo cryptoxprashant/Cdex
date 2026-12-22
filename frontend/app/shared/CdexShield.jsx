@@ -15,6 +15,27 @@ const labels={
 const enabled=v=>v==="1"||v===1||v===true;
 const disabled=v=>v==="0"||v===0||v===false;
 const known=v=>v!==null&&v!==undefined&&v!=="";
+const chainChecks={
+  solana:["mintable","freeze_authority","close_authority","mutable_metadata","transfer_fee","transfer_hook","non_transferable","default_frozen"],
+  sui:["mintable","upgradeable","mutable_metadata","blacklist_function"],
+  ethereum:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  bsc:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  base:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  polygon:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  arbitrum:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  avalanche:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  optimism:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  fantom:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  sonic:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  robinhood:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  zksync:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  linea:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  scroll:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  mantle:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  berachain:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"],
+  tron:["open_source","honeypot","cannot_buy","cannot_sell_all","buy_tax","sell_tax","mintable","proxy","hidden_owner","ownership_reclaimable","owner_can_change_balances","blacklist_function","transfer_pausable","slippage_modifiable","selfdestruct"]
+};
+const checkKeysFor=chain=>chainChecks[String(chain||"").toLowerCase()]||[];
 const percent=v=>{if(!known(v))return null;const n=Number(v);if(!Number.isFinite(n)||n<0)return null;return n<=1?n*100:n;};
 const showPercent=v=>{const n=percent(v);return n===null?"Unavailable":n.toFixed(2)+"%";};
 
@@ -44,7 +65,7 @@ export default function CdexShield({apiBase,chain,address,liquidity,volume,buys,
       if(Number.isFinite(n)&&n>=0.10)findings.push({key,label:(key==="buy_tax"?"High buy tax":"High sell tax")+" ("+(n*100).toFixed(2)+"%)",severity:"high"});
       else if(Number.isFinite(n)&&n>0.05)findings.push({key,label:(key==="buy_tax"?"Buy tax":"Sell tax")+" ("+(n*100).toFixed(2)+"%)",severity:"medium"});
     }
-    const checkKeys=[...Object.keys(labels),"buy_tax","sell_tax"];
+    const checkKeys=checkKeysFor(chain);
     const unknown=checkKeys.filter(k=>!known(c[k]));
     const sourceUnverified=disabled(c.open_source);
     const critical=findings.some(x=>x.severity==="critical"),high=findings.some(x=>x.severity==="high");
