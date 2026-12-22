@@ -168,7 +168,7 @@ export default function AdminOrdersPage() {
           </div>
         </div>
         <div role="group" aria-label="Quick order status filters" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
-          {quickFilters.map(item => <button key={item.value} type="button" className={filter === item.value ? "wallet-btn" : "outline-btn"} aria-pressed={filter === item.value} disabled={busy} onClick={() => setFilter(item.value)}>{item.label}</button>)}
+          {quickFilters.map(item => <button key={item.value} type="button" className={filter === item.value ? "wallet-btn" : "outline-btn"} aria-pressed={filter === item.value} disabled={busy} onClick={async () => { setFilter(item.value); setBusy(true); setError(""); try { const data = await api(`/api/admin/commerce/orders?status=${encodeURIComponent(item.value)}`); setOrders(Array.isArray(data) ? data : []); } catch (e) { setError(e.message); } finally { setBusy(false); } }}>{item.label}</button>)}
         </div>
         <p className="muted" style={{ marginTop: 8 }}>{orders.length} order{orders.length === 1 ? "" : "s"} loaded · select a status to filter instantly.</p>
         {orders.length === 0 ? <p className="muted">No orders in this filter.</p> : <div style={{ display: "grid", gap: 14, marginTop: 14 }}>
