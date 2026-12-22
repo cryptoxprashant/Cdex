@@ -28,12 +28,6 @@ export default function Coin(){
   const copy=async()=>{await navigator.clipboard.writeText(data?.pair_address||address);setCopied(true);setTimeout(()=>setCopied(false),1500);};
   return <Shell chatChain={chain} chatAddress={data?.token0_address||address} hidePromotion><div className="page-wrap coin-page coin-detail-page">
     <div className="eyebrow">CDEX / COIN DETAILS</div>
-    <section style={{marginBottom:10,display:"flex",alignItems:"center",justifyContent:"flex-end"}}>
-      <button type="button" className="outline-btn" onClick={()=>setFeaturedOpen(true)} aria-label="Open featured paid tokens" style={{display:"inline-flex",alignItems:"center",gap:7,padding:"5px 9px",fontSize:11,lineHeight:1.2,borderRadius:6}}>
-        <span style={{width:6,height:6,borderRadius:99,background:"#31c99a",display:"inline-block"}}/>
-        Featured tokens <span style={{opacity:.7}}>({featured.length||3})</span> <ChevronDown size={13}/>
-      </button>
-    </section>
     {featuredOpen&&<div role="dialog" aria-modal="true" aria-label="Featured paid tokens" onClick={()=>setFeaturedOpen(false)} style={{position:"fixed",inset:0,zIndex:10000,background:"rgba(0,0,0,.72)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
       <div onClick={e=>e.stopPropagation()} style={{width:"min(480px,96vw)",maxHeight:"82vh",background:"#171a22",border:"1px solid #39404d",borderRadius:10,boxShadow:"0 20px 70px rgba(0,0,0,.6)",display:"flex",flexDirection:"column",overflow:"hidden"}}>
         <div style={{padding:"12px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",borderBottom:"1px solid #343a46"}}>
@@ -65,8 +59,20 @@ export default function Coin(){
       <div className="coin-detail-layout">
         <main className="coin-chart-column">
           <section className="panel coin-chart-panel"><div className="coin-column-heading"><div><span className="eyebrow">MARKET</span><h2 className="coin-side-title">Price chart</h2></div><span className="live-data-chip">PAIR DATA</span></div><MarketChart apiBase={API} chain={chain} address={data.pair_address} pairSymbol={(data.token0_symbol||"TOKEN")+"/"+(data.token1_symbol||"—")}/></section>
+      <section className="panel transaction-panel coin-full-transactions coin-transactions-wide">
+        <div className="coin-column-heading"><div><span className="eyebrow">ON-CHAIN ACTIVITY</span><h2 className="coin-side-title">Transactions</h2></div><span className="live-data-chip">SWAPS</span></div>
+        <TransactionHistory apiBase={API} chain={chain} address={data.pair_address}/>
+      </section>
+
         </main>
         <aside className="coin-info-column">
+    <section style={{marginBottom:10,display:"flex",alignItems:"center",justifyContent:"flex-end"}}>
+      <button type="button" className="outline-btn" onClick={()=>setFeaturedOpen(true)} aria-label="Open featured paid tokens" style={{display:"inline-flex",alignItems:"center",gap:7,padding:"5px 9px",fontSize:11,lineHeight:1.2,borderRadius:6}}>
+        <span style={{width:6,height:6,borderRadius:99,background:"#31c99a",display:"inline-block"}}/>
+        Featured tokens <span style={{opacity:.7}}>({featured.length||3})</span> <ChevronDown size={13}/>
+      </button>
+    </section>
+
           <section className="panel coin-market-stats">
             <div className="market-stat"><span>PRICE USD</span><strong>{fmt(data.price_usd)}</strong></div>
             <div className="market-stat"><span>LIQUIDITY</span><strong>{fmt(data.liquidity_usd)}</strong></div>
@@ -82,10 +88,6 @@ export default function Coin(){
           </section>
         </aside>
       </div>
-      <section className="panel transaction-panel coin-full-transactions coin-transactions-wide">
-        <div className="coin-column-heading"><div><span className="eyebrow">ON-CHAIN ACTIVITY</span><h2 className="coin-side-title">Transactions</h2></div><span className="live-data-chip">SWAPS</span></div>
-        <TransactionHistory apiBase={API} chain={chain} address={data.pair_address}/>
-      </section>
     </>}
   </div></Shell>;
 }
