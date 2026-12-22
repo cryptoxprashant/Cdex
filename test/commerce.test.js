@@ -8,7 +8,6 @@ import { NETWORKS } from "../src/scanner.js";
 
 test("CDEX commerce catalog keeps approved prices", () => {
   const expected = {
-    test_checkout_10: 10,
     banner_standard_1d: 99,
     banner_standard_3d: 199,
     banner_premium_15d: 599,
@@ -433,7 +432,7 @@ test("premium information activation creates one permanent placement per submitt
   assert.ok(calls.every(call => call.params[6] === null));
 });
 
-test("temporary payment test checkout creates no advertising or token placement", async () => {
+test("unknown legacy test checkout product creates no placement", async () => {
   const calls = [];
   const client = { query: async (sql, params) => { calls.push({ sql, params }); } };
   await activateOrderPlacements(client, {
