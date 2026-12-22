@@ -69,10 +69,6 @@ export default function Coin(){
         <div className="coin-hero-price"><strong>{fmt(data.price_usd)}</strong><span className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":(Number(data.price_change_24h)>=0?"+":"")+Number(data.price_change_24h).toFixed(2)+"%"} <small>24H</small></span></div>
         <div className="coin-hero-actions"><a className="outline-btn" href={data.pair_url||"#"} target="_blank" rel="noreferrer">View market <ExternalLink size={13}/></a></div>
       </div>
-      <section className="coin-project-showcase" aria-label="Verified project information">
-        <div className="coin-project-showcase-heading"><div><span className="eyebrow">PROJECT PROFILE</span><h2>Token information</h2><p>Official logo, website and social links supplied by an authorized project representative.</p></div><a className="outline-btn" href="/premium">Add through membership <ExternalLink size={13}/></a></div>
-        {data.token0_address?<PremiumTokenProfile chain={chain} address={data.token0_address}/>:<p className="muted">Project information is not available.</p>}
-      </section>
       <div className="coin-detail-layout">
         <main className="coin-chart-column">
           <section className="panel coin-chart-panel"><div className="coin-column-heading"><div><span className="eyebrow">MARKET</span><h2 className="coin-side-title">Price chart</h2></div><span className="live-data-chip">PAIR DATA</span></div><MarketChart apiBase={API} chain={chain} address={data.pair_address} pairSymbol={(data.token0_symbol||"TOKEN")+"/"+(data.token1_symbol||"—")}/></section>
@@ -83,6 +79,10 @@ export default function Coin(){
 
         </main>
         <aside className="coin-info-column"><div className="coin-info-rail">
+          <section className="coin-project-showcase" aria-label="Verified project information">
+            <div className="coin-project-showcase-heading"><span className="eyebrow">PROJECT PROFILE</span><h2>Token information</h2></div>
+            {data.token0_address?<PremiumTokenProfile chain={chain} address={data.token0_address}/>:<p className="muted">Project information is not available.</p>}
+          </section>
           <section className="coin-market-stats">
             <div className="market-stat"><span>PRICE USD</span><strong>{fmt(data.price_usd)}</strong></div>
             <div className="market-stat"><span>LIQUIDITY</span><strong>{fmt(data.liquidity_usd)}</strong></div>
