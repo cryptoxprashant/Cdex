@@ -91,6 +91,22 @@ export default function AdminOrdersPage() {
     finally { setBusy(false); }
   }
 
+  async function runCommunityAccessTest() {
+    setBusy(true); setError(""); setNotice("Running staging-only Community membership access checks…");
+    try {
+      const result = await api("/api/admin/commerce/community-access-test", { method: "POST", body: JSON.stringify({}) });
+      if (result.test_only === true && result.passed === true && result.database_rows_created === false &&
+          result.invoice_created === false && result.membership_records_changed === false) {
+        const summary = (result.results || []).map(item => `${item.name}: ${item.passed ? "PASS" : "FAIL"}`).join(" · ");
+        setNotice(`PASS: Community access safeguards verified. ${summary}. No payments, invoices, or membership records were created or changed.`);
+      } else {
+        setNotice("");
+        setError("Community access test did not pass all checks. Review the returned test results before proceeding.");
+      }
+    } catch (e) { setNotice(""); setError(e.message || "Community access test failed."); }
+    finally { setBusy(false); }
+  }
+
   async function review(order, status) {
     setBusy(true); setError("");
     setNotice(status === "approved" ? `Sending approval for order ${order.id}…` : `Saving ${status} review for order ${order.id}…`);
@@ -142,6 +158,7 @@ export default function AdminOrdersPage() {
               finally { setBusy(false); }
             }}>Create unpaid authorization test</button>
             <button className="outline-btn" disabled={busy} onClick={createPremiumAuthorizationFixture}>Create/reuse paid Premium authorization test</button>
+        <button className="outline-btn" disabled={busy} onClick={runCommunityAccessTest}>Run Community access test</button>
         <button className="outline-btn" disabled={busy} onClick={load}><RefreshCw size={14}/> Refresh</button>
           </div>
         </div>
