@@ -98,7 +98,7 @@ export default function CdexShield({apiBase,chain,address,liquidity,volume,buys,
         <div><span>Transfers pausable</span><strong>{value("transfer_pausable")}</strong></div>
         <div><span>Holder count</span><strong>{report.holder_count??"Unavailable"}</strong></div>
         <div><span>LP holder count</span><strong>{report.lp_holder_count??"Unavailable"}</strong></div>
-        {["freeze_authority","close_authority","mutable_metadata","transfer_fee","transfer_hook","non_transferable","default_frozen","upgradeable"].filter(k=>known(c[k])).map(k=><div key={k}><span>{labels[k]}</span><strong>{value(k)}</strong></div>)}
+        {["freeze_authority","close_authority","mutable_metadata","transfer_fee","transfer_hook","non_transferable","default_frozen","upgradeable"].filter(k=>known(report.checks?.[k])).map(k=><div key={k}><span>{labels[k]}</span><strong>{value(k)}</strong></div>)}
       </div>
       <div className="coin-data-note">
         <strong>Sellability screen · provider-reported</strong>
