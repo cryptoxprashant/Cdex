@@ -126,7 +126,7 @@ export default function AdminOrdersPage() {
   return <Shell active="admin"><div className="page-wrap">
     <div className="eyebrow">THE CDEX / CONTROL ROOM</div>
     <h1>Commerce orders</h1>
-    <p className="subtitle">Review advertising, Premium Token Information and Token Booster orders. Approve only after payment and any required project authorization checks are independently confirmed.</p>
+    <p className="subtitle">Review all paid services, including advertising, Token Booster, Premium Token Information and Community Membership. Payment verification is automatic; access and publication require admin approval.</p>
     <section className="panel form-panel" style={{ maxWidth: 980, margin: "0 auto 16px" }}>
       <label>Admin API token<input type="password" autoComplete="off" value={secret} onChange={e => { setSecret(e.target.value); setConnected(false); }} placeholder="CDEX_ADMIN_TOKEN" /></label>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
