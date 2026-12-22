@@ -93,6 +93,34 @@ export default function Coin(){
             <div className="market-stat"><span>24H BUYS / SELLS</span><strong>{data.buys_24h==null&&data.sells_24h==null?"—":Number(data.buys_24h||0).toLocaleString()+" / "+Number(data.sells_24h||0).toLocaleString()}</strong></div>
             <div className="market-stat"><span>PAIR AGE</span><strong title={data.pair_created_at?new Date(data.pair_created_at).toLocaleString():"Creation date unavailable"}>{pairAge(data.pair_created_at)}</strong></div>
           </section>
+          <section className="coin-pool-panel">
+            <h2>Pool & pair</h2>
+            <div className="coin-detail-facts">
+              <div><span>DEX</span><strong>{data.dex_id||"—"}</strong></div>
+              <div><span>PAIR AGE</span><strong>{pairAge(data.pair_created_at)}</strong></div>
+              <div><span>LIQUIDITY</span><strong>{fmt(data.liquidity_usd)}</strong></div>
+              <div><span>24H VOLUME</span><strong>{fmt(data.volume_24h_usd)}</strong></div>
+            </div>
+            <p className="coin-data-note">Pool token quantities are not supplied by the current pair-data feed.</p>
+          </section>
+          <section className="coin-audit-panel">
+            <h2>Security & audit</h2>
+            <div className="coin-audit-status"><span className="coin-status-dot"></span><strong>Not independently audited by CDEX</strong></div>
+            <p>Security checks are not connected yet. This is not a safety certification; verify the token and contract independently before interacting.</p>
+          </section>
+          <section className="coin-discovery-panel">
+            <h2>Social & pair discovery</h2>
+            <div className="coin-discovery-links">
+              <a href={"https://x.com/search?q="+encodeURIComponent(data.token0_symbol||data.token0_address||"")} target="_blank" rel="noreferrer">Search on X <ExternalLink size={12}/></a>
+              <a href={"https://dexscreener.com/search?q="+encodeURIComponent(data.token0_address||data.token0_symbol||"")} target="_blank" rel="noreferrer">Other pairs <ExternalLink size={12}/></a>
+              {data.pair_url&&<a href={data.pair_url} target="_blank" rel="noreferrer">Open market source <ExternalLink size={12}/></a>}
+            </div>
+            <p className="coin-data-note">Official website and social links appear in the verified project profile above when submitted and approved.</p>
+          </section>
+          <section className="coin-boost-panel">
+            <div><span className="eyebrow">PROJECT PROMOTION</span><h2>Boost this token</h2><p>Explore CDEX promotion options for this project.</p></div>
+            <a href="/advertising" className="coin-boost-link">Explore promotion <ExternalLink size={12}/></a>
+          </section>
           <section className="coin-contract-panel"><h2>Network & contract</h2>
             <div className="contract-row"><span>Network</span><code>{chain}</code><button className="icon-btn" type="button" onClick={()=>copy(chain)} title="Copy network"><Copy size={13}/>{copied?"Copied":""}</button></div>
             <div className="contract-row"><span>Pair</span><code>{data.pair_address||"—"}</code><button className="icon-btn" type="button" onClick={()=>copy(data.pair_address)} title="Copy pair address"><Copy size={13}/>{copied?"Copied":""}</button><a href={(explorers[chain]||"https://etherscan.io/address/")+data.pair_address} target="_blank" rel="noreferrer"><ExternalLink size={13}/></a></div>
