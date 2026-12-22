@@ -47,21 +47,30 @@ const communityPostLimiter = rateLimit({
   legacyHeaders: false
 });
 
-async function requireApprovedRoom(req, res, next) {
+async function requireKnownTokenRoom(req, res, next) {
   try {
+    const tokenChain = String(req.params.tokenChain || "").toLowerCase();
+    const tokenAddress = String(req.params.tokenAddress || "").trim();
+    if (!NETWORKS.some(item => item.id === tokenChain) || !tokenAddress || tokenAddress.length > 128) {
+      return res.status(400).json({ error: "Invalid token room" });
+    }
+    // Rooms are created logically on demand for discovered tokens; messages remain isolated by chain + token address.
     const result = await pool.query(
-      "SELECT 1 FROM approved_tokens WHERE chain=$1 AND lower(token_address)=lower($2) AND status='approved'",
-      [String(req.params.tokenChain).toLowerCase(), String(req.params.tokenAddress)]
+      `SELECT 1 FROM pairs
+       WHERE chain=$1 AND (
+         lower(token0_address)=lower($2) OR lower(token1_address)=lower($2)
+       ) LIMIT 1`,
+      [tokenChain, tokenAddress]
     );
-    if (!result.rows.length) return res.status(404).json({ error: "This token community is unavailable" });
+    if (!result.rows.length) return res.status(404).json({ error: "Token not found in CDEX markets" });
     next();
   } catch {
-    res.status(500).json({ error: "Unable to verify token approval" });
+    res.status(500).json({ error: "Unable to verify token market listing" });
   }
 }
 
 app.get("/api/community/:tokenChain/:tokenAddress/messages",
-  requireWalletSession, requireApprovedRoom, requireActiveCommunityMember, async (req, res) => {
+  requireWalletSession, requireKnownTokenRoom, requireActiveCommunityMember, async (req, res) => {
     try {
       const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
       const result = await pool.query(
@@ -79,7 +88,7 @@ app.get("/api/community/:tokenChain/:tokenAddress/messages",
 );
 
 app.post("/api/community/:tokenChain/:tokenAddress/messages",
-  communityPostLimiter, requireWalletSession, requireApprovedRoom, requireActiveCommunityMember, async (req, res) => {
+  communityPostLimiter, requireWalletSession, requireKnownTokenRoom, requireActiveCommunityMember, async (req, res) => {
     try {
       const body = String(req.body?.body || "").trim();
       const replyToId = req.body?.reply_to_id == null ? null : Number(req.body.reply_to_id);
