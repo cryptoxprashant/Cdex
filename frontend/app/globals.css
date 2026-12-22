@@ -582,3 +582,58 @@
   padding:10px 0 0!important;margin-top:9px!important;
   border-top:1px solid #26384c!important
 }
+
+/* Coin Details layout — keep chart and information rail in view; leave transactions in normal flow. */
+@media(min-width:1101px){
+  .coin-detail-page .coin-detail-layout{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) 286px!important;
+    gap:12px!important;
+    align-items:start!important;
+    height:auto!important;min-height:0!important;max-height:none!important;
+    overflow:visible!important;
+  }
+  .coin-detail-page .coin-chart-column{
+    display:block!important;position:static!important;
+    height:auto!important;min-height:0!important;max-height:none!important;
+    overflow:visible!important;grid-column:1!important;min-width:0!important;
+  }
+  .coin-detail-page .coin-chart-panel{
+    position:sticky!important;top:104px!important;z-index:4!important;
+    height:clamp(430px,62vh,650px)!important;
+    min-height:430px!important;max-height:650px!important;
+    display:flex!important;flex-direction:column!important;overflow:hidden!important;
+  }
+  .coin-detail-page .coin-full-transactions{
+    position:relative!important;
+    height:auto!important;min-height:225px!important;max-height:none!important;
+    margin-top:10px!important;display:block!important;overflow:visible!important;
+  }
+  .coin-detail-page .coin-full-transactions .transaction-feed,
+  .coin-detail-page .coin-full-transactions .transaction-table-wrap{
+    height:auto!important;max-height:none!important;overflow:visible!important;
+  }
+  .coin-detail-page .coin-info-column{
+    position:sticky!important;top:104px!important;grid-column:2!important;
+    display:block!important;width:286px!important;min-width:286px!important;max-width:286px!important;
+    height:max-content!important;max-height:calc(100vh - 116px)!important;
+    overflow-y:auto!important;overflow-x:hidden!important;align-self:start!important;
+    scrollbar-width:thin;
+  }
+  .coin-detail-page .coin-info-rail{width:100%!important}
+  .coin-detail-page .coin-hero{
+    display:flex!important;justify-content:center!important;align-items:center!important;
+    flex-wrap:wrap!important;gap:14px 28px!important;text-align:center!important;
+  }
+  .coin-detail-page .coin-identity{justify-content:center!important}
+  .coin-detail-page .coin-hero-price,.coin-detail-page .coin-hero-actions{justify-content:center!important}
+}
+@media(max-width:1100px){
+  .coin-detail-page .coin-detail-layout{display:flex!important;flex-direction:column!important;height:auto!important;max-height:none!important;min-height:0!important}
+  .coin-detail-page .coin-chart-column{display:flex!important;position:static!important;height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important}
+  .coin-detail-page .coin-chart-panel{position:static!important;height:clamp(360px,58vh,560px)!important;max-height:none!important}
+  .coin-detail-page .coin-full-transactions{position:static!important;height:auto!important;max-height:none!important;overflow:visible!important}
+  .coin-detail-page .coin-info-column{position:static!important;width:100%!important;min-width:0!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important}
+  .coin-detail-page .coin-hero{justify-content:center!important;text-align:center!important;flex-wrap:wrap!important}
+  .coin-detail-page .coin-identity,.coin-detail-page .coin-hero-price,.coin-detail-page .coin-hero-actions{justify-content:center!important}
+}
