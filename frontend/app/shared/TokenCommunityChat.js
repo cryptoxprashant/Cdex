@@ -51,14 +51,8 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
 
   useEffect(() => {
     const clearSession = () => {
-      // Revoke the shared server-side token before clearing local state. Other browsers
-      // using the same signed session will then fail their next session check.
-      if (session) {
-        fetch(API + "/api/community/logout", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + session }
-        }).catch(() => {});
-      }
+      // WalletConnectButton performs and awaits the server-side revocation.
+      // This listener only clears the chat UI after the logout has been confirmed.
       setSession(""); setWallet(""); setConnected(false); setMessages([]);
       setError("Wallet disconnected. Community access has been closed.");
     };
