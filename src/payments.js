@@ -300,15 +300,18 @@ export async function verifyChainPayment(chain, txHash, invoice, toleranceAtomic
 }
 
 export async function activateMembership(client, invoice) {
+  const universal = process.env.CDEX_COMMUNITY_UNIVERSAL_MEMBERSHIP === "true";
+  const membershipTokenChain = universal ? "*" : invoice.token_chain;
+  const membershipTokenAddress = universal ? "*" : invoice.token_address;
   await client.query("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", [
-    invoice.wallet_address.toLowerCase(), invoice.token_chain + ":" + invoice.token_address.toLowerCase()
+    invoice.wallet_address.toLowerCase(), universal ? "CDEX:UNIVERSAL" : invoice.token_chain + ":" + invoice.token_address.toLowerCase()
   ]);
   const current = await client.query(
     `SELECT id, expires_at FROM community_memberships
-     WHERE wallet_address = $1 AND chain = $2
+     WHERE lower(wallet_address) = lower($1) AND chain = $2
        AND token_chain = $3 AND lower(token_address) = lower($4)
      ORDER BY expires_at DESC NULLS LAST LIMIT 1 FOR UPDATE`,
-    [invoice.wallet_address, invoice.chain, invoice.token_chain, invoice.token_address]
+    [invoice.wallet_address, invoice.chain, membershipTokenChain, membershipTokenAddress]
   );
   const now = new Date();
   const existingExpiry = current.rows[0]?.expires_at
@@ -331,7 +334,7 @@ export async function activateMembership(client, invoice) {
       `INSERT INTO community_memberships
        (wallet_address, chain, token_chain, token_address, payment_status, starts_at, expires_at)
        VALUES ($1,$2,$3,$4,'paid',$5,$6)`,
-      [invoice.wallet_address, invoice.chain, invoice.token_chain, invoice.token_address, startsAt, expiresAt]
+      [invoice.wallet_address, invoice.chain, membershipTokenChain, membershipTokenAddress, startsAt, expiresAt]
     );
   }
   return expiresAt;
@@ -544,11 +547,13 @@ export function registerPaymentRoutes(app) {
         `SELECT chain, starts_at, expires_at
          FROM community_memberships
          WHERE wallet_address=$1 AND chain=$2
-           AND token_chain=$3 AND lower(token_address)=lower($4)
+           AND (($5::boolean = true AND token_chain='*' AND token_address='*')
+             OR (token_chain=$3 AND lower(token_address)=lower($4)))
            AND payment_status='paid' AND expires_at > NOW()
          ORDER BY expires_at DESC LIMIT 1`,
         [req.walletSession.wallet_address, req.walletSession.chain,
-          String(req.query.token_chain || "").toLowerCase(), String(req.query.token_address || "")]
+          String(req.query.token_chain || "").toLowerCase(), String(req.query.token_address || ""),
+          process.env.CDEX_COMMUNITY_UNIVERSAL_MEMBERSHIP === "true"]
       );
       res.json({
         wallet: req.walletSession.wallet_address,
@@ -590,9 +595,10 @@ export async function isActiveCommunityMember(wallet, chain, tokenChain, tokenAd
   const result = await pool.query(
     `SELECT payment_status, expires_at FROM community_memberships
      WHERE lower(wallet_address)=lower($1) AND chain=$2
-       AND token_chain=$3 AND lower(token_address)=lower($4)
+       AND ((token_chain=$3 AND lower(token_address)=lower($4))
+         OR ($5::boolean = true AND token_chain='*' AND token_address='*'))
      ORDER BY expires_at DESC NULLS LAST LIMIT 1`,
-    [wallet, chain, tokenChain, tokenAddress]
+    [wallet, chain, tokenChain, tokenAddress, process.env.CDEX_COMMUNITY_UNIVERSAL_MEMBERSHIP === "true"]
   );
   return isCommunityMembershipActive(result.rows[0]);
 }
