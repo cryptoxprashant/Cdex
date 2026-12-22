@@ -367,53 +367,39 @@ export function registerCommerceRoutes(app) {
     }
   });
 
+
   app.post("/api/commerce/orders/:id/verify", verifyLimiter, requireWalletSession, async (req, res) => {
-    if (process.env.CDEX_PAYMENTS_ENABLED !== "true") {
-      return res.status(503).json({ error: "Payment verification is disabled pending final security testing" });
-    }
+    if (process.env.CDEX_PAYMENTS_ENABLED !== "true") return res.status(503).json({ error: "Checkout is temporarily disabled while payment verification is being tested" });
     const txHash = clean(req.body?.tx_hash, 150);
     if (!txHash) return res.status(400).json({ error: "Transaction hash or signature is required" });
     try {
-      const found = await pool.query(
-        `SELECT i.* FROM payment_invoices i
-         JOIN commerce_orders o ON o.id=i.commerce_order_id
-         WHERE o.id=$1 AND o.wallet_address=$2 AND o.wallet_chain=$3
-           AND i.status='pending' AND i.expires_at > NOW()
-           AND ($4::boolean = false OR o.product_code='test_checkout_10')
-         ORDER BY i.created_at DESC LIMIT 1`,
-        [req.params.id, req.walletSession.wallet_address, req.walletSession.chain, false]
-      );
-      if (!found.rows.length) return res.status(404).json({ error: "Active payment invoice not found" });
-      const invoice = found.rows[0];
-      const normalizedHash = EVM.has(invoice.chain) ? txHash.toLowerCase() : txHash;
-      const event = await verifyTransfer(invoice, normalizedHash);
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        const locked = await client.query(
-          "SELECT * FROM payment_invoices WHERE id=$1 AND status='pending' AND expires_at > NOW() FOR UPDATE",
-          [invoice.id]
+        const found = await client.query(
+          "SELECT i.* FROM payment_invoices i JOIN commerce_orders o ON o.id=i.commerce_order_id WHERE o.id=$1 AND o.wallet_address=$2 AND o.wallet_chain=$3 AND i.status='pending' AND i.expires_at > NOW() ORDER BY i.created_at DESC LIMIT 1 FOR UPDATE OF i",
+          [req.params.id, req.walletSession.wallet_address, req.walletSession.chain]
         );
-        if (!locked.rows.length) throw new Error("Invoice expired or already processed");
-        await client.query(
-          `INSERT INTO payment_events (chain, tx_hash, event_index, invoice_id, wallet_address, amount_atomic)
-           VALUES ($1,$2,$3,$4,$5,$6)`,
-          [invoice.chain, normalizedHash, event.eventIndex, invoice.id, invoice.wallet_address, event.amountAtomic]
+        if (!found.rows.length) throw new Error("Active payment invoice not found");
+        const invoice = found.rows[0];
+        const normalizedHash = EVM.has(invoice.chain) ? txHash.toLowerCase() : txHash;
+        const duplicate = await client.query(
+          "SELECT id FROM payment_invoices WHERE chain=$1 AND lower(tx_hash)=lower($2) AND id<>$3 LIMIT 1",
+          [invoice.chain, normalizedHash, invoice.id]
         );
-        await client.query("UPDATE payment_invoices SET status='paid', tx_hash=$2, paid_at=NOW() WHERE id=$1", [invoice.id, normalizedHash]);
-        await client.query("UPDATE commerce_orders SET payment_status='paid', paid_at=NOW(), updated_at=NOW() WHERE id=$1", [invoice.commerce_order_id]);
+        if (duplicate.rows.length) throw new Error("This transaction has already been submitted for another invoice");
+        await client.query("UPDATE payment_invoices SET tx_hash=$2 WHERE id=$1", [invoice.id, normalizedHash]);
         await client.query("COMMIT");
-        res.json({ status: "paid", order_id: invoice.commerce_order_id, review_status: "pending" });
+        res.json({ status: "submitted_for_review", order_id: invoice.commerce_order_id, message: "Transaction submitted. Payment and order approval are required before activation." });
       } catch (error) {
         await client.query("ROLLBACK");
         throw error;
-      } finally {
-        client.release();
-      }
+      } finally { client.release(); }
     } catch (error) {
-      res.status(400).json({ status: "pending", error: error.message || "Payment verification failed" });
+      res.status(400).json({ status: "pending", error: error.message || "Unable to submit transaction" });
     }
   });
+
 
   app.post("/api/admin/commerce/community-access-test", adminOnly, async (req, res) => {
     if (process.env.CDEX_TEST_CHECKOUT_ONLY !== "true" || process.env.CDEX_AUTHORIZATION_TEST_FIXTURE_ENABLED !== "true") {
