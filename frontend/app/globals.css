@@ -1012,7 +1012,7 @@
     position:sticky!important;top:0!important;z-index:2!important;background:#0b1420!important;
   }
   .coin-detail-page .coin-info-column {
-    position:absolute!important;top:0!important;right:0!important;bottom:0!important;
+    position:absolute!important;top:10px!important;right:0!important;bottom:0!important;
     grid-column:2!important;width:300px!important;min-width:300px!important;max-width:300px!important;
     height:auto!important;min-height:0!important;max-height:none!important;
     margin:0!important;transform:none!important;padding:0 12px!important;
