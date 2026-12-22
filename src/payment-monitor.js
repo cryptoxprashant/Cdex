@@ -151,7 +151,7 @@ async function processInvoice(invoice, txHashes) {
 }
 
 export async function runAutomaticPaymentMonitor() {
-  if (busy || process.env.CDEX_PAYMENTS_ENABLED !== "true") return;
+  if (busy || process.env.CDEX_PAYMENTS_ENABLED !== "true" || process.env.CDEX_PAYMENT_APPROVAL_MODE !== "automatic") return;
   busy = true;
   try {
     const pending = await pool.query(
