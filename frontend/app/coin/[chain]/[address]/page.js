@@ -15,7 +15,7 @@ const pairAge=value=>{if(!value)return "—";const ms=Date.now()-new Date(value)
 
 export default function Coin(){
   const {chain,address}=useParams();
-  const [data,setData]=useState(null),[err,setErr]=useState(""),[copied,setCopied]=useState(false),[featured,setFeatured]=useState([]),[featuredOpen,setFeaturedOpen]=useState(true);
+  const [data,setData]=useState(null),[err,setErr]=useState(""),[copied,setCopied]=useState(false),[featured,setFeatured]=useState([]),[featuredOpen,setFeaturedOpen]=useState(false);
   useEffect(()=>{
     fetch(API+"/api/promotions/featured-tokens",{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(rows=>setFeatured(Array.isArray(rows)?rows:[])).catch(()=>setFeatured([]));
   },[]);
@@ -28,7 +28,31 @@ export default function Coin(){
   const copy=async()=>{await navigator.clipboard.writeText(data?.pair_address||address);setCopied(true);setTimeout(()=>setCopied(false),1500);};
   return <Shell chatChain={chain} chatAddress={data?.token0_address||address} hidePromotion><div className="page-wrap coin-page coin-detail-page">
     <div className="eyebrow">CDEX / COIN DETAILS</div>
-    <section className="panel" style={{marginBottom:14,padding:"10px 14px"}}><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}><div><span className="eyebrow">PAID & VERIFIED</span><strong style={{display:"block",fontSize:13}}>Featured Tokens</strong></div><button className="outline-btn" type="button" onClick={()=>setFeaturedOpen(v=>!v)} aria-expanded={featuredOpen}>{featuredOpen?"Hide":"View"} <ChevronDown size={14}/></button></div><div style={{display:"flex",gap:8,overflowX:"auto",paddingTop:9}}>{featured.length ? featured.slice(0,8).map(item=><a key={item.chain+":"+item.token_address} href={"/coin/"+encodeURIComponent(item.chain)+"/"+encodeURIComponent(item.token_address)} className="outline-btn" style={{whiteSpace:"nowrap",textDecoration:"none",display:"inline-flex",alignItems:"center",gap:6}}>{item.token_name||item.project_name||"Featured token"} <ExternalLink size={12}/></a>) : [["Sample Project","SOL"],["Example Token","ETH"],["Demo Coin","BNB"]].map(([name,network])=><span key={network} className="outline-btn" style={{whiteSpace:"nowrap",display:"inline-flex",alignItems:"center",gap:8,opacity:.85}}><span>{name} · {network}</span><span className="tier-label">SAMPLE</span></span>)}</div>{featuredOpen&&<p className="muted" style={{marginTop:8}}>{featured.length ? "Approved paid token information. Select a token to open its details." : "Sample preview only. These are placeholders, not paid or verified listings. Real tokens appear automatically after payment and admin approval."}</p>}</section>
+    <section style={{marginBottom:10,display:"flex",alignItems:"center",justifyContent:"flex-end"}}>
+      <button type="button" className="outline-btn" onClick={()=>setFeaturedOpen(true)} aria-label="Open featured paid tokens" style={{display:"inline-flex",alignItems:"center",gap:7,padding:"5px 9px",fontSize:11,lineHeight:1.2,borderRadius:6}}>
+        <span style={{width:6,height:6,borderRadius:99,background:"#31c99a",display:"inline-block"}}/>
+        Featured tokens <span style={{opacity:.7}}>({featured.length||3})</span> <ChevronDown size={13}/>
+      </button>
+    </section>
+    {featuredOpen&&<div role="dialog" aria-modal="true" aria-label="Featured paid tokens" onClick={()=>setFeaturedOpen(false)} style={{position:"fixed",inset:0,zIndex:10000,background:"rgba(0,0,0,.72)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div onClick={e=>e.stopPropagation()} style={{width:"min(480px,96vw)",maxHeight:"82vh",background:"#171a22",border:"1px solid #39404d",borderRadius:10,boxShadow:"0 20px 70px rgba(0,0,0,.6)",display:"flex",flexDirection:"column",overflow:"hidden"}}>
+        <div style={{padding:"12px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",borderBottom:"1px solid #343a46"}}>
+          <div style={{display:"flex",alignItems:"center",gap:8}}><span style={{color:"#f28b45"}}>◆</span><strong style={{fontSize:13}}>Featured on THE CDEX</strong><span className="tier-label">PAID & VERIFIED</span></div>
+          <button className="outline-btn" type="button" onClick={()=>setFeaturedOpen(false)} aria-label="Close featured tokens" style={{padding:"3px 8px"}}>×</button>
+        </div>
+        <div style={{padding:"7px 12px",overflowY:"auto"}}>
+          {(featured.length?featured:[{chain:"solana",token_address:"",project_name:"Sample Project",token_name:"Sample Project",sample:true},{chain:"ethereum",token_address:"",project_name:"Example Token",token_name:"Example Token",sample:true},{chain:"bsc",token_address:"",project_name:"Demo Coin",token_name:"Demo Coin",sample:true}]).map((item,index)=>{
+            const label=item.token_name||item.project_name||"Featured token";
+            const row=<div key={item.chain+":"+item.token_address+":"+index} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"10px 8px",borderBottom:"1px solid #2b303a",fontSize:12}}>
+              <div style={{display:"flex",alignItems:"center",gap:9,minWidth:0}}><span style={{width:26,height:26,flex:"0 0 26px",borderRadius:99,background:"#263345",display:"grid",placeItems:"center",fontSize:10,fontWeight:700}}>{label.slice(0,2).toUpperCase()}</span><div style={{minWidth:0}}><strong style={{display:"block",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{label}</strong><span style={{fontSize:10,color:"#9aa6b7"}}>{item.chain?.toUpperCase()} · {item.sample?"SAMPLE PREVIEW":"Admin approved listing"}</span></div></div>
+              <span style={{fontSize:10,color:item.sample?"#d5a85b":"#55d6aa",whiteSpace:"nowrap"}}>{item.sample?"SAMPLE":"VERIFIED"} {!item.sample&&<ExternalLink size={11}/>}</span>
+            </div>;
+            return item.sample?<div key={item.chain+":"+index}>{row}</div>:<a key={item.chain+":"+item.token_address} href={"/coin/"+encodeURIComponent(item.chain)+"/"+encodeURIComponent(item.token_address)} style={{display:"block",color:"inherit",textDecoration:"none"}}>{row}</a>;
+          })}
+        </div>
+        <div style={{padding:"9px 14px",borderTop:"1px solid #343a46",fontSize:10,color:"#9aa6b7"}}>Only paid listings approved by CDEX admins appear as verified.</div>
+      </div>
+    </div>}
     {err?<div className="notice warning">{err}. Return to <a href="/">All Pairs</a>.</div>:!data?<div className="panel empty">Loading pair details…</div>:<>
       <div className="coin-hero concept-two-hero">
         <div className="coin-identity">
