@@ -1,0 +1,71 @@
+import { pool } from "./db.js";
+
+export async function initializeCommerceDatabase() {
+  if (!pool) throw new Error("DATABASE_URL is not configured");
+  await pool.query(`
+    ALTER TABLE payment_invoices
+      ADD COLUMN IF NOT EXISTS commerce_order_id UUID;
+
+    CREATE TABLE IF NOT EXISTS commerce_orders (
+      id UUID PRIMARY KEY,
+      wallet_address TEXT NOT NULL,
+      wallet_chain TEXT NOT NULL,
+      product_code TEXT NOT NULL,
+      product_label TEXT NOT NULL,
+      amount_usd NUMERIC(20,6) NOT NULL CHECK (amount_usd > 0),
+      payment_status TEXT NOT NULL DEFAULT 'unpaid'
+        CHECK (payment_status IN ('unpaid','paid','refunded','cancelled')),
+      review_status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (review_status IN ('pending','approved','rejected')),
+      details JSONB NOT NULL DEFAULT '{}'::jsonb,
+      review_note TEXT,
+      reviewed_by TEXT,
+      reviewed_at TIMESTAMPTZ,
+      paid_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS commerce_orders_wallet_idx
+      ON commerce_orders (wallet_address, wallet_chain, created_at DESC);
+    CREATE INDEX IF NOT EXISTS commerce_orders_admin_idx
+      ON commerce_orders (payment_status, review_status, created_at DESC);
+
+    ALTER TABLE commerce_orders
+      ADD COLUMN IF NOT EXISTS authorization_verified BOOLEAN NOT NULL DEFAULT FALSE;
+
+    ALTER TABLE community_memberships
+      ADD COLUMN IF NOT EXISTS review_status TEXT NOT NULL DEFAULT 'approved'
+        CHECK (review_status IN ('pending','approved','rejected'));
+    ALTER TABLE community_memberships ADD COLUMN IF NOT EXISTS review_note TEXT;
+    ALTER TABLE community_memberships ADD COLUMN IF NOT EXISTS reviewed_by TEXT;
+    ALTER TABLE community_memberships ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+
+    CREATE TABLE IF NOT EXISTS commerce_placements (
+      id UUID PRIMARY KEY,
+      order_id UUID NOT NULL REFERENCES commerce_orders(id) ON DELETE CASCADE,
+      placement_type TEXT NOT NULL
+        CHECK (placement_type IN ('banner','premium_banner','token_booster','premium_information')),
+      chain TEXT,
+      token_address TEXT,
+      payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+      starts_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      ends_at TIMESTAMPTZ,
+      status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active','revoked','expired')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS commerce_placements_active_idx
+      ON commerce_placements (placement_type, starts_at, ends_at)
+      WHERE status='active';
+    CREATE INDEX IF NOT EXISTS commerce_placements_token_idx
+      ON commerce_placements (chain, token_address, placement_type, ends_at)
+      WHERE status='active';
+
+    CREATE UNIQUE INDEX IF NOT EXISTS payment_invoices_one_pending_commerce_order_idx
+      ON payment_invoices (commerce_order_id)
+      WHERE commerce_order_id IS NOT NULL AND status='pending';
+  `);
+  console.log("CDEX commerce order schema initialized");
+}

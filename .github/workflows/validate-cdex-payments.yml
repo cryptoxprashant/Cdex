@@ -1,0 +1,64 @@
+name: Validate CDEX backend, commerce tests and frontend
+
+on:
+  pull_request:
+  push:
+    branches: [feature/cdex-approved-token-commerce, feature/cdex-admin-dashboard]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install backend dependencies
+        run: npm install
+      - name: Run backend unit tests
+        run: npm test
+      - name: Audit backend dependencies
+        run: npm audit --json > backend-audit.json || true
+      - name: Install frontend dependencies
+        run: npm --prefix frontend install
+      - name: Audit frontend dependencies
+        run: npm --prefix frontend audit --json > frontend-audit.json || true
+      - name: Build frontend
+        run: npm --prefix frontend run build
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/server.js
+          node --check src/db.js
+          node --check src/payments.js
+          node --check src/moderation.js
+          node --check src/commerce.js
+          node --check src/payment-config.js
+          node --check src/scanner.js
+      - name: Package source backup
+        run: |
+          find . -type f \
+            ! -path './.git/*' \
+            ! -path '*/node_modules/*' \
+            ! -path '*/.next/*' \
+            ! -path '*/coverage/*' \
+            ! -path '*/out/*' \
+            ! -name '.env' \
+            ! -name '.env.*' \
+            ! -name 'THE_CDEX_source_backup.zip' \
+            ! -name 'backend-audit.json' \
+            ! -name 'frontend-audit.json' \
+            -print | zip -q THE_CDEX_source_backup.zip -@
+      - name: Upload source backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: THE-CDEX-source-backup-${{ github.sha }}
+          path: THE_CDEX_source_backup.zip
+          retention-days: 90
+      - name: Upload dependency audit reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: CDEX-dependency-audit-${{ github.sha }}
+          path: |
+            backend-audit.json
+            frontend-audit.json
+          retention-days: 30

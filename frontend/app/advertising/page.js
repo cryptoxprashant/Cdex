@@ -1,0 +1,87 @@
+"use client";
+import Shell from "../shared/Shell";
+import CommerceOrderButton from "../shared/CommerceOrderButton";
+import {useState} from "react";
+import {ArrowUpRight,ShieldCheck,UploadCloud,Megaphone,Clock3,Image as ImageIcon,Copy,Wallet,CheckCircle2} from "lucide-react";
+
+const networks=["Ethereum","BNB Chain","Solana","Base","Polygon","Arbitrum","Avalanche","Optimism","Sonic","Tron","Robinhood Chain","Sui","TON","Aptos","Sei","zkSync Era","Linea","Scroll","Mantle","Berachain"];
+const paymentMethods=[
+ {id:"ethereum",name:"Ethereum",standard:"USDT · ERC-20",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
+ {id:"bsc",name:"BNB Smart Chain",standard:"BSC-USD · BEP-20",asset:"BSC-USD",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
+ {id:"polygon",name:"Polygon",standard:"USDT0 · Polygon",asset:"USDT0",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
+ {id:"solana",name:"Solana",standard:"USDT · SPL",asset:"USDT",address:"A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"},
+ {id:"avalanche",name:"Avalanche C-Chain",standard:"USDT · ERC-20",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"}
+];
+const bannerPlans=[{name:"24 hours",price:99,days:1},{name:"3 days",price:199,days:3}];
+const premiumBanner={name:"15 days",price:599,days:15};
+const boosts=[{name:"24 hours",price:20},{name:"3 days",price:50},{name:"7 days",price:100},{name:"30 days",price:250}];
+
+export default function Advertising(){
+ const [kind,setKind]=useState("scrolling");
+ const [bannerPlan,setBannerPlan]=useState("0");
+ const [boostPlan,setBoostPlan]=useState("24 hours");
+ const [paymentNetwork,setPaymentNetwork]=useState("ethereum");
+ const [premiumTier,setPremiumTier]=useState("1");
+ const [fileName,setFileName]=useState("");
+ const [txHash,setTxHash]=useState("");
+ const [submitted,setSubmitted]=useState(false);
+ const selectedBanner=bannerPlans[Number(bannerPlan)];
+ const selectedBoost=boosts.find(x=>x.name===boostPlan);
+ const selectedPayment=paymentMethods.find(x=>x.id===paymentNetwork);
+ const premiumPrice=({"1":299,"2":499,"3":699})[premiumTier];
+ const price=kind==="scrolling"?selectedBanner.price:kind==="premium_banner"?premiumBanner.price:kind==="booster"?selectedBoost.price:premiumPrice;
+ const productLabel=kind==="scrolling"?"Scrolling banner":kind==="premium_banner"?"Premium scrolling banner":kind==="booster"?"Token Booster":"Premium Token Information";
+ const productCode=kind==="scrolling"?(bannerPlan==="0"?"banner_standard_1d":"banner_standard_3d"):kind==="premium_banner"?"banner_premium_15d":kind==="booster"?(boostPlan==="24 hours"?"booster_1d":boostPlan==="3 days"?"booster_3d":boostPlan==="7 days"?"booster_7d":"booster_30d"):`premium_info_${premiumTier}`;
+ async function copyAddress(){
+  try{await navigator.clipboard.writeText(selectedPayment.address);window.alert("Wallet address copied");}
+  catch{window.alert("Copy is unavailable. Please select and copy the wallet address.");}
+ }
+ function submit(e){e.preventDefault();setSubmitted(true);}
+ return <Shell active="advertising"><div className="page-wrap">
+  <div className="eyebrow">PROJECT SERVICES / ADVERTISING</div><h1>Advertise on THE CDEX</h1>
+  <p className="subtitle">Promote your project to users discovering on-chain markets across our 20-network target ecosystem.</p>
+  <div className="ad-banner"><div><span className="ad-tag">THE CDEX PROMOTIONS</span><h2>Put your project in front of active market explorers.</h2><p>Choose a scrolling banner, Premium Token Information listing or Token Booster. All paid promotional placements are clearly identified.</p><a href="#order" className="wallet-btn">Create advertising order <ArrowUpRight size={15}/></a></div><div className="ad-art"><div className="ad-orbit one"/><div className="ad-orbit two"/><span>CDEX</span></div></div>
+  <div className="pricing-grid">
+   <div className="panel price-card"><span className="tier-label">SCROLLING BANNER</span><strong>99<small> USDT</small></strong><p>24-hour banner placement</p><ul><li><Clock3 size={15}/>One day</li><li><ImageIcon size={15}/>Banner artwork and destination link</li></ul></div>
+   <div className="panel price-card"><span className="tier-label">SCROLLING BANNER</span><strong>199<small> USDT</small></strong><p>Three-day banner placement</p><ul><li><Clock3 size={15}/>Three days</li><li><ImageIcon size={15}/>Banner artwork and destination link</li></ul></div>
+   <div className="panel price-card"><span className="tier-label">PREMIUM SCROLLING BANNER</span><strong>599<small> USDT</small></strong><p>15-day premium banner placement</p><ul><li><Clock3 size={15}/>Fifteen days</li><li><ImageIcon size={15}/>Premium banner placement and destination link</li></ul></div>
+   <div className="panel price-card"><span className="tier-label">PREMIUM TOKEN INFORMATION</span><strong>299<small> USDT</small></strong><p>One token information space</p><ul><li><ShieldCheck size={15}/>Verified project information and official links</li><li><ImageIcon size={15}/>Displayed on the relevant Coin Details page</li></ul></div>
+  </div>
+  <section className="panel" style={{marginTop:14}}><h2>Premium Token Information packages</h2><p className="muted">A dedicated information space on each token's Coin Details page. Only the token owner or a verified authorized representative may submit or update project details. Approval is separate from payment.</p><div className="boost-grid"><div className="boost-option"><b>299 USDT</b><span>1 token</span></div><div className="boost-option"><b>499 USDT</b><span>2 tokens</span></div><div className="boost-option"><b>699 USDT</b><span>3 tokens</span></div></div></section>
+  <section className="panel" style={{marginTop:14}}><h2>Token Booster</h2><p className="muted">Paid featured visibility, visibly labelled BOOSTED. Boosts do not change organic market rankings, prices or trading volume.</p><div className="boost-grid">{boosts.map(x=><button type="button" key={x.name} className={boostPlan===x.name?"boost-option selected":"boost-option"} onClick={()=>{setBoostPlan(x.name);setKind("booster")}}><b>{x.price} USDT</b><span>{x.name}</span></button>)}</div></section>
+  <section className="panel form-panel" id="order"><h2>Advertising order form</h2><p className="muted">Enter your project details, choose the service and select one of the five supported USDT payment networks.</p>
+   <form id="cdex-ad-order-form" onSubmit={e=>e.preventDefault()}>
+    <div className="form-grid">
+     <label>Advertising product<select value={kind} onChange={e=>setKind(e.target.value)}><option value="scrolling">Scrolling banner advertising</option><option value="premium_banner">Premium scrolling banner — 15 days / 599 USDT</option><option value="premium">Premium Token Information</option><option value="booster">Token Booster</option></select></label>
+     {kind==="scrolling"?<label>Banner duration<select value={bannerPlan} onChange={e=>setBannerPlan(e.target.value)}><option value="0">24 hours — 99 USDT</option><option value="1">3 days — 199 USDT</option></select></label>:kind==="premium_banner"?<label>Premium banner duration<input value="15 days — 599 USDT" readOnly/></label>:kind==="booster"?<label>Booster duration<select value={boostPlan} onChange={e=>setBoostPlan(e.target.value)}>{boosts.map(x=><option key={x.name} value={x.name}>{x.name} — {x.price} USDT</option>)}</select></label>:<label>Premium information package<select value={premiumTier} onChange={e=>setPremiumTier(e.target.value)}><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
+     <label>Project / token name<input required placeholder="Project or token name"/></label>
+     <label>Blockchain network<select required defaultValue=""><option value="" disabled>Select token network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>
+     <label>Token contract address<input placeholder="Token contract address"/></label>
+     {kind==="premium"&&Number(premiumTier)>=2&&<label>Additional token 2 network<select defaultValue=""><option value="" disabled>Select network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>}
+     {kind==="premium"&&Number(premiumTier)>=2&&<label>Additional token 2 contract address<input placeholder="Second token contract address"/></label>}
+     {kind==="premium"&&Number(premiumTier)>=3&&<label>Additional token 3 network<select defaultValue=""><option value="" disabled>Select network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>}
+     {kind==="premium"&&Number(premiumTier)>=3&&<label>Additional token 3 contract address<input placeholder="Third token contract address"/></label>}
+     <label>Contact email<input type="email" required placeholder="you@project.com"/></label>
+     <label>Website URL<input type="url" placeholder="https://project.com"/></label>
+     <label>Destination URL<input type="url" placeholder="https:// — where the banner should link"/></label>
+     <label>X / Twitter URL<input type="url" placeholder="https://x.com/..."/></label>
+     <label>Telegram URL<input type="url" placeholder="https://t.me/..."/></label>
+     <label>Discord URL<input type="url" placeholder="https://discord.gg/..."/></label>
+     <label>Other social links<input placeholder="YouTube, Medium, GitHub, Instagram…"/></label>
+    </div>
+    <label>Advertising message / banner text<input required placeholder="Write the message you want displayed"/></label>
+    <label>Project description<textarea rows="4" placeholder="Describe your project and the information users should know"/></label>
+    <label className="upload-control"><span>Upload banner image / project artwork</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>setFileName(e.target.files?.[0]?.name||"")}/><small>{fileName||"PNG, JPG, WEBP or GIF · maximum 5 MB. Upload begins after wallet verification."}</small></label>
+    <div className="payment-panel">
+     <div className="eyebrow">PAYMENT METHOD</div><h3>Pay with the supported stablecoin</h3><p className="muted">Choose the network your wallet will use to sign in. Checkout is not active yet; do not send funds.</p>
+     <div className="payment-network-grid">{paymentMethods.map(method=><button type="button" key={method.id} className={paymentNetwork===method.id?"payment-network selected":"payment-network"} onClick={()=>setPaymentNetwork(method.id)}><b>{method.name}</b><span>{method.standard}</span></button>)}</div>
+     <p className="payment-warning">Payments are disabled during verification. Do not transfer USDT or BSC-USD to any receiving address yet. Your order can be submitted for review without making a payment.</p>
+    </div>
+    <div className="order-total"><span>{productLabel} · {selectedPayment.name}</span><strong>{price} USDT</strong></div>
+    <CommerceOrderButton productCode={productCode} formId="cdex-ad-order-form" paymentNetwork={paymentNetwork} label="Connect wallet and submit order"/> 
+    {submitted&&<div className="notice warning" role="status">Order preview only. Payment checkout remains disabled until verification is complete.</div>}
+   </form>
+  </section>
+  <div className="bottom-grid"><div className="panel service-card"><ShieldCheck/><h3>Verification before publication</h3><p>Project ownership or authorized representative checks are required before token information and links are approved.</p></div><div className="panel service-card"><UploadCloud/><h3>Artwork and social links</h3><p>Provide banner artwork, project description, website, destination URL, X, Telegram, Discord and other official links.</p></div></div>
+ </div></Shell>
+}
