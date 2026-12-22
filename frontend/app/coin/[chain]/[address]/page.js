@@ -25,7 +25,7 @@ export default function Coin(){
       .then(r=>{if(!r.ok)throw Error("Pair not found or API unavailable");return r.json()})
       .then(setData).catch(e=>setErr(e.message));
   },[chain,address]);
-  const copy=async()=>{await navigator.clipboard.writeText(data?.pair_address||address);setCopied(true);setTimeout(()=>setCopied(false),1500);};
+  const copy=async(value)=>{if(!value)return;await navigator.clipboard.writeText(String(value));setCopied(true);setTimeout(()=>setCopied(false),1500);};
   return <Shell chatChain={chain} chatAddress={data?.token0_address||address} hidePromotion><div className="page-wrap coin-page coin-detail-page">
     <div className="eyebrow">CDEX / COIN DETAILS</div>
     <section aria-label="Featured tokens" className="coin-featured-strip">
@@ -93,10 +93,11 @@ export default function Coin(){
             <div className="market-stat"><span>24H BUYS / SELLS</span><strong>{data.buys_24h==null&&data.sells_24h==null?"—":Number(data.buys_24h||0).toLocaleString()+" / "+Number(data.sells_24h||0).toLocaleString()}</strong></div>
             <div className="market-stat"><span>PAIR AGE</span><strong title={data.pair_created_at?new Date(data.pair_created_at).toLocaleString():"Creation date unavailable"}>{pairAge(data.pair_created_at)}</strong></div>
           </section>
-          <section className="coin-contract-panel"><h2>Pair information</h2>
-            <div className="contract-row"><span>Pair</span><code>{data.pair_address}</code><button className="icon-btn" onClick={copy}><Copy size={13}/>{copied?"Copied":""}</button><a href={(explorers[chain]||"https://etherscan.io/address/")+data.pair_address} target="_blank" rel="noreferrer"><ExternalLink size={13}/></a></div>
-            <div className="contract-row"><span>Token</span><code>{data.token0_address||"—"}</code></div>
-            <div className="contract-row"><span>Quote</span><code>{data.token1_address||"—"}</code></div>
+          <section className="coin-contract-panel"><h2>Network & contract</h2>
+            <div className="contract-row"><span>Network</span><code>{chain}</code><button className="icon-btn" type="button" onClick={()=>copy(chain)} title="Copy network"><Copy size={13}/>{copied?"Copied":""}</button></div>
+            <div className="contract-row"><span>Pair</span><code>{data.pair_address||"—"}</code><button className="icon-btn" type="button" onClick={()=>copy(data.pair_address)} title="Copy pair address"><Copy size={13}/>{copied?"Copied":""}</button><a href={(explorers[chain]||"https://etherscan.io/address/")+data.pair_address} target="_blank" rel="noreferrer"><ExternalLink size={13}/></a></div>
+            <div className="contract-row"><span>Token</span><code>{data.token0_address||"—"}</code><button className="icon-btn" type="button" onClick={()=>copy(data.token0_address)} title="Copy token address"><Copy size={13}/>{copied?"Copied":""}</button><a href={(explorers[chain]||"https://etherscan.io/address/")+data.token0_address} target="_blank" rel="noreferrer"><ExternalLink size={13}/></a></div>
+            <div className="contract-row"><span>Quote</span><code>{data.token1_address||"—"}</code><button className="icon-btn" type="button" onClick={()=>copy(data.token1_address)} title="Copy quote address"><Copy size={13}/>{copied?"Copied":""}</button></div>
           </section>
           </div>
         </aside>
