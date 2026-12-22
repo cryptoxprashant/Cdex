@@ -520,9 +520,19 @@ export function registerCommerceRoutes(app) {
       const where = status === "all" ? "" : status === "approved" || status === "rejected"
         ? "WHERE review_status=$1" : "WHERE payment_status=$1";
       const result = await pool.query(
-        `SELECT id, wallet_address, wallet_chain, product_code, product_label, amount_usd,
-                payment_status, review_status, review_note, authorization_verified, details, created_at, paid_at
-         FROM commerce_orders ${where} ORDER BY created_at DESC LIMIT 300`,
+        `SELECT * FROM (
+           SELECT id::text AS id, wallet_address, wallet_chain, product_code, product_label, amount_usd,
+                  payment_status, review_status, review_note, authorization_verified, details, created_at, paid_at
+           FROM commerce_orders
+           UNION ALL
+           SELECT 'community:' || id::text AS id, wallet_address, chain AS wallet_chain,
+                  'community_membership' AS product_code, 'Community Membership · 30 days' AS product_label,
+                  200::numeric AS amount_usd, payment_status, review_status, review_note,
+                  FALSE AS authorization_verified,
+                  jsonb_build_object('token_chain', token_chain, 'token_address', token_address) AS details,
+                  created_at, created_at AS paid_at
+           FROM community_memberships
+         ) AS paid_orders ${where} ORDER BY created_at DESC LIMIT 300`,
         status === "all" ? [] : [status]
       );
       res.json(result.rows);
@@ -538,6 +548,32 @@ export function registerCommerceRoutes(app) {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      if (String(req.params.id).startsWith("community:")) {
+        const membershipId = String(req.params.id).slice("community:".length);
+        const membership = await client.query("SELECT * FROM community_memberships WHERE id=$1 FOR UPDATE", [membershipId]);
+        if (!membership.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Community membership not found" }); }
+        if (decision === "approved" && membership.rows[0].payment_status !== "paid") {
+          await client.query("ROLLBACK");
+          return res.status(409).json({ error: "Only verified paid memberships can be approved" });
+        }
+        if (decision === "approved") {
+          await client.query(
+            "UPDATE community_memberships SET review_status='approved', review_note=$2, reviewed_by=$3, reviewed_at=NOW(), starts_at=NOW(), expires_at=NOW()+INTERVAL '30 days' WHERE id=$1",
+            [membershipId, note, req.adminActor]
+          );
+        } else {
+          await client.query(
+            "UPDATE community_memberships SET review_status=$2, review_note=$3, reviewed_by=$4, reviewed_at=NOW() WHERE id=$1",
+            [membershipId, decision, note, req.adminActor]
+          );
+        }
+        await client.query(
+          "INSERT INTO moderation_events (actor, action, target_type, target_key, note) VALUES ($1,$2,'community_membership',$3,$4)",
+          [req.adminActor, decision, membershipId, note]
+        );
+        await client.query("COMMIT");
+        return res.json({ id: req.params.id, review_status: decision });
+      }
       const order = await client.query("SELECT * FROM commerce_orders WHERE id=$1 FOR UPDATE", [req.params.id]);
       if (!order.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Order not found" }); }
       const authorizationVerified = req.body?.authorization_verified === true;
