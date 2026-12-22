@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Wallet, X, ShieldCheck, LoaderCircle, ChevronDown, LogOut, Network } from "lucide-react";
 import { connectAndAuthenticate } from "./CommerceOrderButton";
 
+const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
+
 const NETWORKS = [
   { id: "ethereum", label: "Ethereum", kind: "evm", chainId: "0x1" },
   { id: "bsc", label: "BNB Chain", kind: "evm", chainId: "0x38" },
@@ -162,6 +164,22 @@ export default function WalletConnectButton() {
 
   async function disconnect() {
     const item = detectInjected().find(entry => entry.kind === (connected?.chain === "solana" ? "solana" : "evm") && (connected?.name !== "Phantom" || entry.name === "Phantom"));
+    // Revoke the authenticated CDEX session before clearing the only local copy.
+    // The backend revokes every active session for this wallet/network across browsers.
+    const session = window.localStorage.getItem("cdex_wallet_session") || "";
+    if (session) {
+      try {
+        const response = await fetch(API + "/api/community/logout", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + session },
+          cache: "no-store"
+        });
+        if (!response.ok) throw new Error("CDEX could not confirm wallet logout. Please retry.");
+      } catch (e) {
+        setError(e?.message || "Unable to complete secure CDEX logout.");
+        return;
+      }
+    }
     try {
       if (item?.kind === "solana") await item.provider.disconnect?.();
     } catch {}
