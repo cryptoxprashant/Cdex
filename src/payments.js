@@ -12,7 +12,7 @@ import { pool } from "./db.js";
 import { PAYMENT_CHAINS, matchesPaymentConfig } from "./payment-config.js";
 import rateLimit from "express-rate-limit";
 
-const MEMBERSHIP_USD = "200";
+const MEMBERSHIP_USD = process.env.CDEX_COMMUNITY_MEMBERSHIP_USD === "10" ? "10" : "200";
 const MEMBERSHIP_DAYS = 30;
 const CHALLENGE_MINUTES = 5;
 const SESSION_HOURS = 12;
@@ -87,8 +87,8 @@ function normalizeWallet(chain, wallet) {
   throw new Error("Unsupported payment network");
 }
 
-function amountAtomic(decimals) {
-  return (200n * (10n ** BigInt(decimals))).toString();
+function amountAtomic(decimals, usdAmount) {
+  return (BigInt(usdAmount) * (10n ** BigInt(decimals))).toString();
 }
 
 async function verifyWalletSignature(chain, wallet, message, signature) {
@@ -443,7 +443,7 @@ export function registerPaymentRoutes(app) {
         [tokenChain, tokenAddress]
       );
       if (!approved.rows.length) return res.status(403).json({ error: "This token is not approved for Community membership" });
-      const amount = amountAtomic(config.decimals);
+      const amount = amountAtomic(config.decimals, MEMBERSHIP_USD);
       await pool.query(
         `INSERT INTO payment_invoices
          (id, purpose, wallet_address, chain, token_contract, receiver_address,
