@@ -27,7 +27,7 @@ export function isWithinInvoiceWindow(timestampMs, invoice, graceMs = PRE_INVOIC
     timestampMs >= createdAt - graceMs && timestampMs <= expiresAt;
 }
 
-function paymentToleranceAtomic(chain) {
+export function paymentToleranceAtomic(chain) {
   const config = PAYMENT_CHAINS[chain];
   if (!config || !Number.isInteger(config.decimals) || config.decimals < 2) {
     throw new Error("Unsupported payment precision for tolerance calculation");
@@ -522,59 +522,25 @@ export function registerPaymentRoutes(app) {
     if (new Date(invoice.expires_at) < new Date()) return res.status(410).json({ error: "Invoice expired" });
 
     try {
-      const event = await verifyChainPayment(invoice.chain, txHash, invoice, paymentToleranceAtomic(invoice.chain));
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
         const locked = await client.query(
-          "SELECT * FROM payment_invoices WHERE id=$1 AND status='pending' AND expires_at > NOW() FOR UPDATE",
-          [invoice.id]
+          "SELECT * FROM payment_invoices WHERE id=$1 AND wallet_address=$2 AND chain=$3 AND status='pending' AND expires_at > NOW() FOR UPDATE",
+          [invoice.id, invoice.wallet_address, invoice.chain]
         );
         if (!locked.rows.length) throw new Error("Invoice expired or is no longer pending");
-
-        // A chain transaction can be submitted for verification more than once.
-        // Keep the unique event constraint, but make retries safe and refuse to
-        // attach an already-claimed transfer to a different invoice or wallet.
-        await client.query(
-          `INSERT INTO payment_events (chain, tx_hash, event_index, invoice_id, wallet_address, amount_atomic)
-           VALUES ($1,$2,$3,$4,$5,$6)
-           ON CONFLICT DO NOTHING`,
-          [invoice.chain, txHash, event.eventIndex, invoice.id, invoice.wallet_address, event.amountAtomic]
+        const duplicate = await client.query(
+          "SELECT id FROM payment_invoices WHERE chain=$1 AND lower(tx_hash)=lower($2) AND id<>$3 LIMIT 1",
+          [invoice.chain, txHash, invoice.id]
         );
-        const recordedEvent = await client.query(
-          `SELECT invoice_id, wallet_address, amount_atomic
-           FROM payment_events
-           WHERE chain=$1 AND tx_hash=$2 AND event_index=$3
-           FOR UPDATE`,
-          [invoice.chain, txHash, event.eventIndex]
-        );
-        const priorEvent = recordedEvent.rows[0];
-        if (
-          !priorEvent ||
-          priorEvent.invoice_id !== invoice.id ||
-          priorEvent.wallet_address !== invoice.wallet_address ||
-          String(priorEvent.amount_atomic) !== String(event.amountAtomic)
-        ) {
-          throw new Error("This blockchain transfer has already been recorded and cannot be applied to another invoice");
-        }
-        const expiresAt = await activateMembership(client, invoice);
-        await client.query(
-          `UPDATE payment_invoices
-           SET status='paid', tx_hash=$2, paid_at=NOW(), membership_expires_at=$3
-           WHERE id=$1`,
-          [invoice.id, txHash, expiresAt]
-        );
+        if (duplicate.rows.length) throw new Error("This transaction has already been submitted for another invoice");
+        await client.query("UPDATE payment_invoices SET tx_hash=$2 WHERE id=$1", [invoice.id, txHash]);
         await client.query("COMMIT");
-        res.json({ status: "paid", membership_expires_at: expiresAt.toISOString() });
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-      } finally {
-        client.release();
-      }
-    } catch (error) {
-      res.status(400).json({ status: "pending", error: error.message });
-    }
+        res.json({ status: "submitted_for_review", message: "Transaction submitted. Community access starts only after admin approval." });
+      } catch (error) { await client.query("ROLLBACK"); throw error; }
+      finally { client.release(); }
+    } catch (error) { res.status(400).json({ status: "pending", error: error.message }); }
   });
 
   app.get("/api/community/me", requireWalletSession, async (req, res) => {
