@@ -776,3 +776,19 @@
     top: 66px !important;
   }
 }
+
+
+/* Sticky header reliability fix: allow sticky positioning through its page ancestors. */
+.coin-detail-page,
+.main-area,
+.layout {
+  overflow: visible !important;
+}
+.coin-detail-page .concept-two-hero {
+  position: -webkit-sticky !important;
+  position: sticky !important;
+  top: 74px !important;
+  align-self: flex-start !important;
+  z-index: 30 !important;
+  isolation: isolate;
+}
