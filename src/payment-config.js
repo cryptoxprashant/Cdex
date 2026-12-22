@@ -8,7 +8,7 @@ export const PAYMENT_CHAINS = Object.freeze({
   bsc: {
     chainId: 56, rpc: () => process.env.BSC_RPC_URL,
     token: "0x55d398326f99059fF775485246999027B3197955",
-    receiver: process.env.CDEX_BNB_USDT_RECEIVER || "0xA2526569bEd3969c2fD0f2dC0Ff3255b5E",
+    receiver: process.env.CDEX_BNB_USDT_RECEIVER || "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E",
     decimals: 18, confirmations: 15, symbol: "USDT"
   },
   polygon: {
