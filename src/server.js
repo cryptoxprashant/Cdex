@@ -9,6 +9,7 @@ import { registerAdminPaymentRoutes } from "./admin-payments.js";
 import { registerCommerceRoutes } from "./commerce.js";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
+import { isAddress } from "ethers";
 
 const app = express();
 // Render terminates TLS and forwards one trusted proxy hop; required for safe client IP rate limiting.
@@ -193,6 +194,90 @@ app.get("/api/test/coingecko", async (req, res) => {
   }
 });
 
+
+
+const GOPLUS_CHAIN_IDS = Object.freeze({
+  ethereum: "1",
+  bsc: "56",
+  base: "8453",
+  polygon: "137",
+  arbitrum: "42161"
+});
+const shieldCache = new Map();
+const shieldLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
+
+app.get("/api/security/:chain/:address", shieldLimiter, async (req, res) => {
+  const chain = String(req.params.chain || "").toLowerCase();
+  const address = String(req.params.address || "").trim();
+  const chainId = GOPLUS_CHAIN_IDS[chain];
+  if (!chainId) return res.status(400).json({ error: "Automated contract checks currently support Ethereum, BNB Chain, Base, Polygon and Arbitrum." });
+  if (!isAddress(address)) return res.status(400).json({ error: "A valid EVM token contract address is required." });
+
+  const cacheKey = chain + ":" + address.toLowerCase();
+  const cached = shieldCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    res.set("X-CDEX-Cache", "HIT");
+    return res.json(cached.value);
+  }
+
+  try {
+    const url = "https://api.gopluslabs.io/api/v1/token_security/" + chainId +
+      "?contract_addresses=" + encodeURIComponent(address.toLowerCase());
+    const response = await fetch(url, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(12000)
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || String(body?.code) !== "1") {
+      const status = response.status === 429 ? 429 : 502;
+      return res.status(status).json({ error: "The token security provider did not return a verified result.", provider_status: response.status || null });
+    }
+    const token = body?.result?.[address.toLowerCase()];
+    if (!token) return res.status(404).json({ error: "No security report is currently available for this contract." });
+
+    const value = {
+      chain,
+      chain_id: chainId,
+      address,
+      provider: "GoPlus Token Security API",
+      checked_at: new Date().toISOString(),
+      checks: {
+        open_source: token.is_open_source ?? null,
+        honeypot: token.is_honeypot ?? null,
+        cannot_buy: token.cannot_buy ?? null,
+        cannot_sell_all: token.cannot_sell_all ?? null,
+        buy_tax: token.buy_tax ?? null,
+        sell_tax: token.sell_tax ?? null,
+        mintable: token.is_mintable ?? null,
+        proxy: token.is_proxy ?? null,
+        hidden_owner: token.hidden_owner ?? null,
+        ownership_reclaimable: token.can_take_back_ownership ?? null,
+        owner_can_change_balances: token.owner_change_balance ?? null,
+        blacklist_function: token.is_blacklisted ?? null,
+        transfer_pausable: token.transfer_pausable ?? null,
+        slippage_modifiable: token.slippage_modifiable ?? null,
+        selfdestruct: token.selfdestruct ?? null
+      },
+      owner_address: token.owner_address || null,
+      creator_address: token.creator_address || null,
+      holder_count: token.holder_count ?? null,
+      holders: Array.isArray(token.holders) ? token.holders.slice(0, 10) : [],
+      lp_holder_count: token.lp_holder_count ?? null,
+      lp_holders: Array.isArray(token.lp_holders) ? token.lp_holders.slice(0, 10) : [],
+      note: token.note || null
+    };
+    shieldCache.set(cacheKey, { value, expiresAt: Date.now() + 5 * 60 * 1000 });
+    if (shieldCache.size > 500) {
+      for (const [key, entry] of shieldCache) if (entry.expiresAt <= Date.now()) shieldCache.delete(key);
+      if (shieldCache.size > 500) shieldCache.delete(shieldCache.keys().next().value);
+    }
+    res.set("X-CDEX-Cache", "MISS");
+    return res.json(value);
+  } catch (error) {
+    console.error("[CDEX Shield provider error]", chain, error.message);
+    return res.status(502).json({ error: "Unable to retrieve an automated security report right now." });
+  }
+});
 
 const GECKO_ONCHAIN_API = "https://api.coingecko.com/api/v3/onchain";
 const CHART_TIMEFRAMES = Object.freeze({
