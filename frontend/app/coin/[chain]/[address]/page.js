@@ -78,20 +78,21 @@ export default function Coin(){
       </section>
 
         </main>
-        <aside className="coin-info-column">
-          <section className="panel coin-market-stats">
+        <aside className="coin-info-column"><div className="coin-info-rail">
+          <section className="coin-market-stats">
             <div className="market-stat"><span>PRICE USD</span><strong>{fmt(data.price_usd)}</strong></div>
             <div className="market-stat"><span>LIQUIDITY</span><strong>{fmt(data.liquidity_usd)}</strong></div>
             <div className="market-stat"><span>24H VOLUME</span><strong>{fmt(data.volume_24h_usd)}</strong></div>
             <div className="market-stat"><span>24H CHANGE</span><strong className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":Number(data.price_change_24h).toFixed(2)+"%"}</strong></div>
             <div className="market-stat"><span>PAIR AGE</span><strong title={data.pair_created_at?new Date(data.pair_created_at).toLocaleString():"Creation date unavailable"}>{pairAge(data.pair_created_at)}</strong></div>
           </section>
-          <section className="panel coin-project-panel"><span className="eyebrow">PROJECT</span><h2 className="coin-side-title">Project information</h2>{data.token0_address?<PremiumTokenProfile chain={chain} address={data.token0_address}/>:<p className="muted">Token contract information is not available.</p>}</section>
-          <section className="panel coin-contract-panel"><h2>Pair information</h2>
+          <section className="coin-project-panel"><span className="eyebrow">PROJECT</span><h2 className="coin-side-title">Project information</h2>{data.token0_address?<PremiumTokenProfile chain={chain} address={data.token0_address}/>:<p className="muted">Token contract information is not available.</p>}</section>
+          <section className="coin-contract-panel"><h2>Pair information</h2>
             <div className="contract-row"><span>Pair</span><code>{data.pair_address}</code><button className="icon-btn" onClick={copy}><Copy size={13}/>{copied?"Copied":""}</button><a href={(explorers[chain]||"https://etherscan.io/address/")+data.pair_address} target="_blank" rel="noreferrer"><ExternalLink size={13}/></a></div>
             <div className="contract-row"><span>Token</span><code>{data.token0_address||"—"}</code></div>
             <div className="contract-row"><span>Quote</span><code>{data.token1_address||"—"}</code></div>
           </section>
+          </div>
         </aside>
       </div>
     </>}
