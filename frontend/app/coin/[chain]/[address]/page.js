@@ -103,10 +103,18 @@ export default function Coin(){
             </div>
             <p className="coin-data-note">Pool token quantities are not supplied by the current pair-data feed.</p>
           </section>
-          <section className="coin-audit-panel">
-            <h2>Security & audit</h2>
-            <div className="coin-audit-status"><span className="coin-status-dot"></span><strong>Not independently audited by CDEX</strong></div>
-            <p>Security checks are not connected yet. This is not a safety certification; verify the token and contract independently before interacting.</p>
+          <section className="coin-audit-panel" aria-label="CDEX Shield risk intelligence">
+            <h2>CDEX Shield · Risk Intelligence</h2>
+            <div className="coin-audit-status"><span className="coin-status-dot"></span><strong>Preliminary assessment · Insufficient data</strong></div>
+            <p>CDEX currently has market-pair data for this asset, but does not yet have independently verified contract permissions, holder distribution, liquidity-lock ownership, or sell-simulation results. No safety certification is implied.</p>
+            <div className="coin-detail-facts">
+              <div><span>Reported liquidity</span><strong>{fmt(data.liquidity_usd)}</strong></div>
+              <div><span>24H volume</span><strong>{fmt(data.volume_24h_usd)}</strong></div>
+              <div><span>24H buys / sells</span><strong>{data.buys_24h==null&&data.sells_24h==null?"Unavailable":Number(data.buys_24h||0).toLocaleString()+" / "+Number(data.sells_24h||0).toLocaleString()}</strong></div>
+              <div><span>Market data checked</span><strong>{data.market_checked_at?new Date(data.market_checked_at).toLocaleString():"Timestamp unavailable"}</strong></div>
+            </div>
+            <p className="coin-data-note"><strong>Checks not yet verified:</strong> mint/freeze or blacklist controls, owner privileges, proxy/upgrade permissions, LP lock and unlock date, top-holder concentration, related-wallet clusters, buy/sell tax, and sellability simulation.</p>
+            <p className="coin-data-note">Use the explorer links to inspect the contract and pool. Missing provider data is shown as unavailable—not as a clean result.</p>
           </section>
           <section className="coin-discovery-panel">
             <h2>Social & pair discovery</h2>
