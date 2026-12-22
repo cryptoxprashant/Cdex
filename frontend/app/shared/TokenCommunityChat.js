@@ -158,8 +158,8 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
       <div style={{ display: "flex", gap: 8, margin: "10px 0" }}>
         <button className="outline-btn" type="button" disabled={busy} onClick={refresh}><RefreshCw size={14}/> Refresh messages</button>
       </div>
-      <div className="chat-messages" style={{ display: "grid", gap: 10, height: 480, minHeight: 480, maxHeight: 620, overflowY: "auto", padding: 14, background: "#080f19", border: "1px solid #203247", borderRadius: 8 }}>
-        {messages.length === 0 ? <p className="muted">No messages yet. Start the conversation.</p> : messages.map(message => <article key={message.id} className="panel" style={{ background: "#0b111a", padding: 14, borderRadius: 7 }}>
+      <div className="chat-messages" style={{ display: "flex", flexDirection: "column", gap: 0, height: 480, minHeight: 480, maxHeight: 620, overflowY: "auto", padding: "8px 14px", background: "#080f19", border: "1px solid #203247", borderRadius: 8 }}>
+        {messages.length === 0 ? <p className="muted">No messages yet. Start the conversation.</p> : messages.map(message => <article key={message.id} className="chat-message-item" style={{ background: "transparent", padding: "12px 4px", borderRadius: 0, borderBottom: "1px solid #203247" }}>
           <div className="muted" style={{ fontSize: 12 }}>{message.wallet_address} · {new Date(message.created_at).toLocaleString()}</div>
           {message.reply_to_id && <div className="muted">Reply to message #{message.reply_to_id}</div>}
           <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.body}</p>
