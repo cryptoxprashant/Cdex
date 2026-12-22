@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Shell from "./shared/Shell";
 import { Activity, ArrowDownUp, ArrowUpRight, BarChart3, Bell, ChevronDown, CircleHelp, Copy, ExternalLink, Globe2, LayoutDashboard, Menu, MessageCircle, Search, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
@@ -12,8 +13,11 @@ const pct = n => n == null ? "—" : (Number(n)>=0?"+":"")+Number(n).toFixed(2)+
 const pairAge = value => { if (!value) return "—"; const ms = Date.now() - new Date(value).getTime(); if (!Number.isFinite(ms) || ms < 0) return "—"; const days = Math.floor(ms / 86400000); if (days < 1) return Math.max(1, Math.floor(ms / 3600000)) + "h"; const years = Math.floor(days / 365); const months = Math.floor((days % 365) / 30); const rest = days % 30; return years ? `${years}y ${months}mo` : months ? `${months}mo ${rest}d` : `${days}d`; };
 function Logo({pair}) { const src=pair?.token0_image_url; return src ? <img className="coin-logo" src={src} alt="" onError={e=>{e.currentTarget.style.display="none"}}/> : <span className="coin-fallback">{(pair?.token0_symbol||"?").slice(0,2).toUpperCase()}</span>; }
 export default function Home(){
+ const searchParams = useSearchParams();
+ const routeNetwork = searchParams.get("network") || "all";
+ const routeQuery = searchParams.get("q") || "";
  const [pairs,setPairs]=useState([]),[network,setNetwork]=useState("all"),[query,setQuery]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState(""),[sort,setSort]=useState("first_seen"),[sortDesc,setSortDesc]=useState(true),[updated,setUpdated]=useState(null);
- useEffect(()=>{const params=new URLSearchParams(window.location.search);const n=params.get("network"),q=params.get("q");if(n&&NETWORKS.some(x=>x.id===n))setNetwork(n);if(q)setQuery(q)},[]);
+ useEffect(()=>{const n=routeNetwork;if(n==="all"||NETWORKS.some(x=>x.id===n))setNetwork(n);setQuery(routeQuery)},[routeNetwork,routeQuery]);
  useEffect(()=>{let alive=true;async function load(){try{setLoading(true);setError("");const url=network==="all"?API+"/api/pairs/all":API+"/api/pairs?network="+encodeURIComponent(network)+"&limit=500";const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error("Market API returned "+r.status);const d=await r.json();if(alive){setPairs(Array.isArray(d)?d:[]);setUpdated(new Date());}}catch(e){if(alive)setError(e.message+" — check the Render API connection.");}finally{if(alive)setLoading(false)}}load();const timer=setInterval(load,60000);return()=>{alive=false;clearInterval(timer)}},[network]);
  const chooseSort=key=>{if(sort===key)setSortDesc(v=>!v);else{setSort(key);setSortDesc(true)}};
  const sortValue=p=>sort==="liquidity"?Number(p.liquidity_usd||0):sort==="mcap"?Number(p.market_cap_usd??p.market_cap??0):sort==="age"?new Date(p.pair_created_at||0).getTime():sort==="volume"?Number(p.volume_24h_usd||0):new Date(p.pair_created_at||p.first_seen||0).getTime();
