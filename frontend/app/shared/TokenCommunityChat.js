@@ -6,7 +6,7 @@ import { MessageCircle, RefreshCw, Send, Reply, Wallet } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 
-export default function TokenCommunityChat({ tokenChain, tokenAddress }) {
+export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessGranted }) {
   const [paymentNetwork, setPaymentNetwork] = useState("ethereum");
   const [session, setSession] = useState("");
   const [wallet, setWallet] = useState("");
@@ -34,6 +34,7 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress }) {
     if (!response.ok) throw new Error(data.error || "Private community access denied");
     setMessages(Array.isArray(data) ? data : []);
     setConnected(true);
+    onAccessGranted?.();
   }
 
   async function connectAndLoad() {
@@ -70,7 +71,7 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress }) {
     finally { setBusy(false); }
   }
 
-  return <section className="panel chat-panel" style={{ marginTop: 14 }}>
+  return <section className="panel chat-panel cdex-expanded-community-chat" style={{ marginTop: 10, minHeight: 620, padding: 18, width: "100%", display: "flex", flexDirection: "column" }}>
     <div className="eyebrow">MEMBERS AREA</div>
     <h2><MessageCircle size={18} style={{ verticalAlign: "middle" }}/> Member chat room</h2>
     <p className="muted">Private room for this token. Access is checked by the backend on every request.</p>
@@ -85,8 +86,8 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress }) {
       <div style={{ display: "flex", gap: 8, margin: "10px 0" }}>
         <button className="outline-btn" type="button" disabled={busy} onClick={refresh}><RefreshCw size={14}/> Refresh messages</button>
       </div>
-      <div className="chat-messages" style={{ display: "grid", gap: 10, maxHeight: 420, overflowY: "auto", padding: 10 }}>
-        {messages.length === 0 ? <p className="muted">No messages yet. Start the conversation.</p> : messages.map(message => <article key={message.id} className="panel" style={{ background: "#0b111a" }}>
+      <div className="chat-messages" style={{ display: "grid", gap: 10, height: 480, minHeight: 480, maxHeight: 620, overflowY: "auto", padding: 14, background: "#080f19", border: "1px solid #203247", borderRadius: 8 }}>
+        {messages.length === 0 ? <p className="muted">No messages yet. Start the conversation.</p> : messages.map(message => <article key={message.id} className="panel" style={{ background: "#0b111a", padding: 14, borderRadius: 7 }}>
           <div className="muted" style={{ fontSize: 12 }}>{message.wallet_address} · {new Date(message.created_at).toLocaleString()}</div>
           {message.reply_to_id && <div className="muted">Reply to message #{message.reply_to_id}</div>}
           <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.body}</p>
@@ -94,7 +95,7 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress }) {
         </article>)}
       </div>
       {replyTo && <div className="notice">Replying to message #{replyTo.id}: {replyTo.body.slice(0,100)} <button type="button" className="outline-btn" onClick={() => setReplyTo(null)}>Cancel</button></div>}
-      <label>Message<textarea rows={3} maxLength={2000} value={body} onChange={e=>setBody(e.target.value)} placeholder="Write a message for this token's members…"/></label>
+      <label style={{ marginTop: "auto" }}>Message<textarea rows={3} maxLength={2000} value={body} onChange={e=>setBody(e.target.value)} placeholder="Write a message for this token's members…"/></label>
       <button className="wallet-btn" type="button" disabled={busy || !body.trim()} onClick={sendMessage}><Send size={14}/> Send message</button>
     </>}
     {error && <div className="notice warning" role="alert">{error}</div>}
