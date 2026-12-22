@@ -733,3 +733,46 @@
     max-width: 100% !important;
   }
 }
+
+
+/* Compact sticky token summary; scoped only to the token header, never the chart. */
+.coin-detail-page .concept-two-hero {
+  position: sticky !important;
+  top: 72px !important;
+  z-index: 18 !important;
+  min-height: 42px !important;
+  padding: 5px 9px !important;
+  gap: 8px 16px !important;
+  background: rgba(10, 17, 27, 0.96) !important;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 5px 16px rgba(0,0,0,.28) !important;
+}
+.coin-detail-page .concept-two-hero .coin-avatar {
+  width: 28px !important;
+  height: 28px !important;
+  flex: 0 0 28px !important;
+  font-size: 10px !important;
+}
+.coin-detail-page .concept-two-hero .coin-name h1 {
+  font-size: 14px !important;
+  line-height: 1.1 !important;
+  margin: 0 0 2px !important;
+}
+.coin-detail-page .concept-two-hero .coin-name p {
+  font-size: 8px !important;
+}
+.coin-detail-page .concept-two-hero .coin-hero-price>strong {
+  font-size: 16px !important;
+}
+.coin-detail-page .concept-two-hero .coin-hero-price>span {
+  font-size: 10px !important;
+}
+.coin-detail-page .concept-two-hero .coin-hero-actions .outline-btn {
+  padding: 5px 8px !important;
+  font-size: 8px !important;
+}
+@media (max-width: 1100px) {
+  .coin-detail-page .concept-two-hero {
+    top: 66px !important;
+  }
+}
