@@ -42,7 +42,8 @@ export async function connectAndAuthenticate(chain, selectedProvider = null) {
   if (chain === "solana") {
     const provider = selectedProvider || window.phantom?.solana || window.solana;
     if (!provider?.isPhantom && !provider?.connect) throw new Error("Install or unlock a Solana wallet such as Phantom.");
-    const connected = await provider.connect();
+    const existingKey = provider.publicKey?.toString();
+    const connected = existingKey ? { publicKey: provider.publicKey } : await provider.connect();
     wallet = connected.publicKey?.toString() || provider.publicKey?.toString();
     signer = async message => {
       if (!provider.signMessage) throw new Error("This Solana wallet does not support message signing.");
@@ -52,7 +53,8 @@ export async function connectAndAuthenticate(chain, selectedProvider = null) {
   } else {
     const provider = selectedProvider || window.ethereum;
     if (!provider?.request) throw new Error("Install or unlock MetaMask or another EVM wallet.");
-    const accounts = await provider.request({ method: "eth_requestAccounts" });
+    let accounts = await provider.request({ method: "eth_accounts" });
+    if (!accounts?.length) accounts = await provider.request({ method: "eth_requestAccounts" });
     wallet = accounts?.[0];
     const current = await provider.request({ method: "eth_chainId" });
     if (current?.toLowerCase() !== CHAINS[chain]) {
