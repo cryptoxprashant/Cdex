@@ -727,11 +727,11 @@ app.get("/api/pairs", async (req, res) => {
 
     const result = network
       ? await pool.query(
-          "SELECT * FROM pairs WHERE chain = $1 AND hidden_at IS NULL ORDER BY first_seen DESC LIMIT $2",
+          "SELECT * FROM pairs WHERE chain = $1 ORDER BY first_seen DESC LIMIT $2",
           [network, limit]
         )
       : await pool.query(
-          "SELECT * FROM pairs WHERE hidden_at IS NULL ORDER BY first_seen DESC LIMIT $1",
+          "SELECT * FROM pairs ORDER BY first_seen DESC LIMIT $1",
           [limit]
         );
 
@@ -744,7 +744,7 @@ app.get("/api/pairs", async (req, res) => {
 app.get("/api/pairs/all", async (req, res) => {
   try {
     const result = await pool.query(
-      "SELECT * FROM pairs WHERE hidden_at IS NULL ORDER BY first_seen DESC LIMIT 5000"
+      "SELECT * FROM pairs ORDER BY first_seen DESC LIMIT 5000"
     );
     res.json(result.rows);
   } catch (error) {
