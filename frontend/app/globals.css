@@ -1001,9 +1001,9 @@
   .coin-detail-page .coin-chart-panel {
     position:relative!important;
     top:auto!important;
-    flex:0 0 48%!important;
-    height:48%!important;
-    min-height:260px!important;
+    flex:0 0 58%!important;
+    height:58%!important;
+    min-height:320px!important;
     max-height:none!important;
     overflow:hidden!important;
   }
@@ -1049,10 +1049,10 @@
     width:300px!important;
     min-width:300px!important;
     max-width:300px!important;
-    height:100%!important;
+    height:calc(100% + 86px)!important;
     min-height:0!important;
     max-height:none!important;
-    margin:0!important;
+    margin:-86px 0 0!important;
     padding:0 12px 0!important;
     overflow-y:auto!important;
     overflow-x:hidden!important;
