@@ -580,15 +580,19 @@ export async function requireActiveCommunityMember(req, res, next) {
   }
 }
 
+export function isCommunityMembershipActive(membership, now = Date.now()) {
+  if (!membership || membership.payment_status !== "paid") return false;
+  const expiry = new Date(membership.expires_at).getTime();
+  return Number.isFinite(expiry) && expiry > now;
+}
+
 export async function isActiveCommunityMember(wallet, chain, tokenChain, tokenAddress) {
   const result = await pool.query(
-    `SELECT EXISTS(
-       SELECT 1 FROM community_memberships
-       WHERE lower(wallet_address)=lower($1) AND chain=$2
-         AND token_chain=$3 AND lower(token_address)=lower($4)
-         AND payment_status='paid' AND expires_at > NOW()
-     ) AS active`,
+    `SELECT payment_status, expires_at FROM community_memberships
+     WHERE lower(wallet_address)=lower($1) AND chain=$2
+       AND token_chain=$3 AND lower(token_address)=lower($4)
+     ORDER BY expires_at DESC NULLS LAST LIMIT 1`,
     [wallet, chain, tokenChain, tokenAddress]
   );
-  return result.rows[0]?.active === true;
+  return isCommunityMembershipActive(result.rows[0]);
 }

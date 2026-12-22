@@ -3,7 +3,7 @@ import { JsonRpcProvider, getAddress } from "ethers";
 import { Connection } from "@solana/web3.js";
 import bs58 from "bs58";
 import { pool } from "./db.js";
-import { requireWalletSession, findSolanaUsdtTransfer, findEvmUsdtTransfer, verifyChainPayment, isWithinInvoiceWindow } from "./payments.js";
+import { requireWalletSession, findSolanaUsdtTransfer, findEvmUsdtTransfer, verifyChainPayment, isWithinInvoiceWindow, isCommunityMembershipActive } from "./payments.js";
 import { PAYMENT_CHAINS, matchesPaymentConfig } from "./payment-config.js";
 
 const COMMERCE_PAYMENT_TOLERANCE_USD = "0.05";
@@ -403,6 +403,25 @@ export function registerCommerceRoutes(app) {
     } catch (error) {
       res.status(400).json({ status: "pending", error: error.message || "Payment verification failed" });
     }
+  });
+
+  app.post("/api/admin/commerce/community-access-test", adminOnly, async (req, res) => {
+    if (process.env.CDEX_TEST_CHECKOUT_ONLY !== "true" || process.env.CDEX_AUTHORIZATION_TEST_FIXTURE_ENABLED !== "true") {
+      return res.status(404).json({ error: "Community access test is not enabled" });
+    }
+    const now = Date.now();
+    const cases = [
+      { name: "paid_unexpired", membership: { payment_status: "paid", expires_at: new Date(now + 86400000).toISOString() }, expected: true },
+      { name: "unpaid_unexpired", membership: { payment_status: "pending", expires_at: new Date(now + 86400000).toISOString() }, expected: false },
+      { name: "paid_expired", membership: { payment_status: "paid", expires_at: new Date(now - 1000).toISOString() }, expected: false },
+      { name: "wrong_token_or_wallet", membership: null, expected: false }
+    ];
+    const results = cases.map(item => {
+      const actual = isCommunityMembershipActive(item.membership, now);
+      return { name: item.name, expected: item.expected, actual, passed: actual === item.expected };
+    });
+    res.json({ test_only: true, database_rows_created: false, invoice_created: false, membership_records_changed: false,
+      passed: results.every(item => item.passed), results });
   });
 
   app.post("/api/admin/commerce/authorization-test-fixture", adminOnly, async (req, res) => {
