@@ -5,6 +5,7 @@ import CommunityMembershipButton from "./CommunityMembershipButton";
 import TokenCommunityChat from "./TokenCommunityChat";
 
 const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-staging.onrender.com").replace(/\/$/,"");
+const MEMBERSHIP_USD=process.env.NEXT_PUBLIC_CDEX_COMMUNITY_MEMBERSHIP_USD==="10"?"10":"200";
 
 export default function GlobalCommunityDock({activeChain="",activeAddress=""}){
   const [pairs,setPairs]=useState([]);
@@ -48,7 +49,7 @@ export default function GlobalCommunityDock({activeChain="",activeAddress=""}){
       <CommunityMembershipButton tokenChain={current.chain} tokenAddress={current.token0_address}/>
       <TokenCommunityChat key={selected} tokenChain={current.chain} tokenAddress={current.token0_address}/>
     </div>:<div className="community-dock-empty"><RefreshCw size={17}/><span>{loading?"Loading token rooms…":"Token rooms will appear when market pairs are available."}</span></div>}
-    <p className="community-dock-foot">200 USDT / 30 days · Membership checked by the backend for every room request.</p>
+    <p className="community-dock-foot">{MEMBERSHIP_USD} USDT / 30 days · Membership checked by the backend for every room request.</p>
     </>}
   </aside>;
 }
