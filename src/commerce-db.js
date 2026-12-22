@@ -34,6 +34,13 @@ export async function initializeCommerceDatabase() {
     ALTER TABLE commerce_orders
       ADD COLUMN IF NOT EXISTS authorization_verified BOOLEAN NOT NULL DEFAULT FALSE;
 
+    ALTER TABLE community_memberships
+      ADD COLUMN IF NOT EXISTS review_status TEXT NOT NULL DEFAULT 'approved'
+        CHECK (review_status IN ('pending','approved','rejected'));
+    ALTER TABLE community_memberships ADD COLUMN IF NOT EXISTS review_note TEXT;
+    ALTER TABLE community_memberships ADD COLUMN IF NOT EXISTS reviewed_by TEXT;
+    ALTER TABLE community_memberships ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+
     CREATE TABLE IF NOT EXISTS commerce_placements (
       id UUID PRIMARY KEY,
       order_id UUID NOT NULL REFERENCES commerce_orders(id) ON DELETE CASCADE,
