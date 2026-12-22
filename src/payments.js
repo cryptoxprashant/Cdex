@@ -536,11 +536,31 @@ export function registerPaymentRoutes(app) {
         );
         if (!locked.rows.length) throw new Error("Invoice expired or is no longer pending");
 
+        // A chain transaction can be submitted for verification more than once.
+        // Keep the unique event constraint, but make retries safe and refuse to
+        // attach an already-claimed transfer to a different invoice or wallet.
         await client.query(
           `INSERT INTO payment_events (chain, tx_hash, event_index, invoice_id, wallet_address, amount_atomic)
-           VALUES ($1,$2,$3,$4,$5,$6)`,
+           VALUES ($1,$2,$3,$4,$5,$6)
+           ON CONFLICT DO NOTHING`,
           [invoice.chain, txHash, event.eventIndex, invoice.id, invoice.wallet_address, event.amountAtomic]
         );
+        const recordedEvent = await client.query(
+          `SELECT invoice_id, wallet_address, amount_atomic
+           FROM payment_events
+           WHERE chain=$1 AND tx_hash=$2 AND event_index=$3
+           FOR UPDATE`,
+          [invoice.chain, txHash, event.eventIndex]
+        );
+        const priorEvent = recordedEvent.rows[0];
+        if (
+          !priorEvent ||
+          priorEvent.invoice_id !== invoice.id ||
+          priorEvent.wallet_address !== invoice.wallet_address ||
+          String(priorEvent.amount_atomic) !== String(event.amountAtomic)
+        ) {
+          throw new Error("This blockchain transfer has already been recorded and cannot be applied to another invoice");
+        }
         const expiresAt = await activateMembership(client, invoice);
         await client.query(
           `UPDATE payment_invoices
