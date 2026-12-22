@@ -350,6 +350,21 @@ export function registerPaymentRoutes(app) {
     }
     next();
   });
+  // Revoke the current signed wallet session so every browser using this token loses access.
+  app.post("/api/community/logout", requireWalletSession, async (req, res) => {
+    try {
+      const bearer = String(req.headers.authorization || "").match(/^Bearer\\s+(.+)$/i);
+      if (!bearer) return res.status(401).json({ error: "Wallet session required" });
+      await pool.query(
+        "UPDATE wallet_sessions SET revoked_at=NOW() WHERE token_hash=$1 AND revoked_at IS NULL",
+        [hashToken(bearer[1])]
+      );
+      res.json({ revoked: true });
+    } catch {
+      res.status(500).json({ error: "Unable to revoke wallet session" });
+    }
+  });
+
   app.post("/api/community/challenge", walletAuthLimiter, async (req, res) => {
     try {
       const chain = String(req.body.chain || "").toLowerCase();
