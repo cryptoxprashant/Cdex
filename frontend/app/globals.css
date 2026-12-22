@@ -437,3 +437,15 @@
 .market-panel .cdex-fixed-table .pair-cell{min-width:0;overflow:hidden;}
 .market-panel .cdex-fixed-table .pair-cell>span{min-width:0;overflow:hidden;text-overflow:ellipsis;}
 @media(max-width:1050px){.market-panel .cdex-fixed-table{min-width:1050px;}}
+
+/* Keep the Coin Details information rail pinned beside the chart while the page scrolls. */
+@media (min-width: 821px){
+  .coin-detail-page .coin-info-column{
+    position:sticky!important;
+    top:82px!important;
+    align-self:start!important;
+    max-height:none!important;
+    height:max-content!important;
+    overflow:visible!important;
+  }
+}
