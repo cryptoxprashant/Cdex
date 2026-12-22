@@ -449,3 +449,14 @@
     overflow:visible!important;
   }
 }
+
+/* Coin detail: keep the chart and right-side featured/info rail pinned during page scroll. */
+@media (min-width: 821px){
+  .coin-detail-page .coin-chart-column{align-self:stretch;min-height:100%}
+  .coin-detail-page .coin-chart-panel{position:sticky!important;top:78px!important;z-index:5;align-self:start;max-height:calc(100vh - 88px);overflow:auto!important;scrollbar-width:thin}
+  .coin-detail-page .coin-info-column{position:sticky!important;top:78px!important;align-self:start!important;max-height:calc(100vh - 88px)!important;height:max-content!important;overflow:auto!important;scrollbar-width:thin}
+  .coin-detail-page .coin-info-column>.outline-btn{position:relative}
+}
+@media (max-width:820px){
+  .coin-detail-page .coin-chart-panel,.coin-detail-page .coin-info-column{position:static!important;max-height:none!important;overflow:visible!important}
+}
