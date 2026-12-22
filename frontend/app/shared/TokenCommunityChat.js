@@ -50,10 +50,42 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
   }, [tokenChain, tokenAddress]);
 
   useEffect(() => {
-    const clearSession = () => { setSession(""); setWallet(""); setConnected(false); setMessages([]); setError("Wallet disconnected. Reconnect to access Community."); };
+    const clearSession = () => {
+      // Revoke the shared server-side token before clearing local state. Other browsers
+      // using the same signed session will then fail their next session check.
+      if (session) {
+        fetch(API + "/api/community/logout", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + session }
+        }).catch(() => {});
+      }
+      setSession(""); setWallet(""); setConnected(false); setMessages([]);
+      setError("Wallet disconnected. Community access has been closed.");
+    };
     window.addEventListener("cdex-wallet-disconnected", clearSession);
     return () => window.removeEventListener("cdex-wallet-disconnected", clearSession);
-  }, []);
+  }, [session]);
+
+  // Detect server-side revocation in other tabs/browsers. A shared wallet session
+  // is checked every 3 seconds, so remote chats close promptly after disconnect.
+  useEffect(() => {
+    if (!session || !connected) return;
+    let stopped = false;
+    const checkSession = async () => {
+      try {
+        const response = await fetch(API + "/api/wallet/session", {
+          headers: { Authorization: "Bearer " + session },
+          cache: "no-store"
+        });
+        if (response.status === 401 && !stopped) {
+          setSession(""); setWallet(""); setConnected(false); setMessages([]);
+          setError("Wallet disconnected in another browser. Reconnect to access Community.");
+        }
+      } catch {}
+    };
+    const timer = window.setInterval(checkSession, 3000);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, [session, connected]);
 
   async function signIn() {
     const auth = await connectAndAuthenticate(paymentNetwork);
