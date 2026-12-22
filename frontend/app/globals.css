@@ -1014,7 +1014,7 @@
   .coin-detail-page .coin-info-column {
     position:relative!important;inset:auto!important;grid-column:2!important;width:300px!important;
     min-width:300px!important;max-width:300px!important;height:calc(100% + 60px)!important;
-    min-height:0!important;max-height:none!important;margin:0!important;transform:translateY(-60px)!important;padding:0 12px!important;
+    min-height:0!important;max-height:none!important;margin:0!important;top:-60px!important;transform:none!important;padding:0 12px!important;
     overflow-y:auto!important;overflow-x:hidden!important;align-self:stretch!important;
     background:#090f19!important;border-left:1px solid #1c2a3c!important;scrollbar-width:thin;
   }
