@@ -36,6 +36,12 @@ function detectInjected() {
   add("Coinbase Wallet", window.coinbaseWalletExtension);
   add("Rabby", window.rabby);
   add("OKX Wallet", window.okxwallet);
+  // Trust Wallet exposes its Solana extension provider separately from its EVM provider.
+  // Detect it explicitly before the generic window.solana fallback (which is often Phantom).
+  const trustSolana = window.trustwallet?.solana
+    || (window.solana?.isTrust ? window.solana : null);
+  if (trustSolana?.connect) add("Trust Wallet", trustSolana, "solana");
+
   const phantom = window.phantom?.solana || (window.solana?.isPhantom ? window.solana : null);
   if (phantom?.connect) add("Phantom", phantom, "solana");
   return found;
