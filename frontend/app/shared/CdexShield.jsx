@@ -6,7 +6,11 @@ const labels={
   mintable:"Owner can mint tokens",proxy:"Upgradeable proxy",hidden_owner:"Hidden owner mechanism",
   ownership_reclaimable:"Ownership may be reclaimed",owner_can_change_balances:"Owner can alter holder balances",
   blacklist_function:"Blacklist capability",transfer_pausable:"Transfers can be paused",
-  slippage_modifiable:"Buy/sell tax can be changed",selfdestruct:"Self-destruct capability"
+  slippage_modifiable:"Buy/sell tax can be changed",selfdestruct:"Self-destruct capability",
+  freeze_authority:"Freeze authority active",close_authority:"Close authority active",
+  mutable_metadata:"Metadata can be changed",transfer_fee:"Transfer fee enabled",
+  transfer_hook:"Transfer hook enabled",non_transferable:"Non-transferable token",
+  default_frozen:"Default account state",upgradeable:"Upgrade capability active"
 };
 const enabled=v=>v==="1"||v===1||v===true;
 const disabled=v=>v==="0"||v===0||v===false;
@@ -80,7 +84,7 @@ export default function CdexShield({apiBase,chain,address,liquidity,volume,buys,
     <h2>CDEX Shield · Automated Risk Checks</h2>
     {loading?<p className="coin-data-note">Checking contract security with GoPlus…</p>:error?<><div className="coin-audit-status"><strong>Security report unavailable</strong></div><p className="coin-data-note">{error}. CDEX will not treat missing data as a clean result.</p></>:report&&analysis&&<>
       <div className="coin-audit-status"><strong>{analysis.status}</strong><span className="live-data-chip">{analysis.findings.length} confirmed flag{analysis.findings.length===1?"":"s"}</span></div>
-      <p className="coin-data-note">Provider: {report.provider} · Checked {report.checked_at?new Date(report.checked_at).toLocaleString():"time unavailable"}</p>
+      <p className="coin-data-note">Network: {String(report.chain||chain).toUpperCase()} · Provider: {report.provider} · Checked {report.checked_at?new Date(report.checked_at).toLocaleString():"time unavailable"}</p>
       {analysis.findings.length>0?<ul style={{margin:"8px 0 12px",paddingLeft:18}}>{analysis.findings.map((f,i)=><li key={f.key+"-"+i} style={{margin:"5px 0",color:flagColor(f.severity)}}>{f.label}</li>)}</ul>:<p className="coin-data-note">No confirmed risk flags were returned by the checks completed. This does not guarantee the token is safe.</p>}
       {analysis.sourceUnverified&&<p className="coin-data-note">Caution: the provider reports that verified source code is unavailable. This alone does not prove malicious behavior, but it limits independent review.</p>}
       <div className="coin-detail-facts">
@@ -94,6 +98,7 @@ export default function CdexShield({apiBase,chain,address,liquidity,volume,buys,
         <div><span>Transfers pausable</span><strong>{value("transfer_pausable")}</strong></div>
         <div><span>Holder count</span><strong>{report.holder_count??"Unavailable"}</strong></div>
         <div><span>LP holder count</span><strong>{report.lp_holder_count??"Unavailable"}</strong></div>
+        {["freeze_authority","close_authority","mutable_metadata","transfer_fee","transfer_hook","non_transferable","default_frozen","upgradeable"].filter(k=>known(c[k])).map(k=><div key={k}><span>{labels[k]}</span><strong>{value(k)}</strong></div>)}
       </div>
       <div className="coin-data-note">
         <strong>Sellability screen · provider-reported</strong>
@@ -131,7 +136,7 @@ export default function CdexShield({apiBase,chain,address,liquidity,volume,buys,
       </div>
       {analysis.unknown.length>0&&<p className="coin-data-note">Unverified checks ({analysis.unknown.length}): {analysis.unknown.map(k=>k.replaceAll("_"," ")).join(", ")}. Missing data is not counted as a clean result.</p>}
       <p className="coin-data-note">Market context: liquidity {liquidity==null?"unavailable":"$"+Number(liquidity).toLocaleString("en-US")} · 24H volume {volume==null?"unavailable":"$"+Number(volume).toLocaleString("en-US")} · buys/sells {buys==null&&sells==null?"unavailable":Number(buys||0)+" / "+Number(sells||0)}. Last market update: {checkedAt?new Date(checkedAt).toLocaleString():"unavailable"}.</p>
-      <p className="coin-data-note">Automated screening is informational, not a full audit or guarantee. Provider-reported LP lock details are displayed when available. Independent on-chain locker verification, a live DEX sell simulation and related-wallet clustering are not included yet.</p>
+      <p className="coin-data-note">Automated screening is informational, not a full audit or guarantee. Checks vary by network and provider endpoint; unavailable fields are not treated as clean. Provider-reported LP lock details are displayed when available. Independent on-chain locker verification, a live DEX sell simulation and related-wallet clustering are not included yet.</p>
     </>}
   </section>;
 }
