@@ -40,7 +40,8 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Unable to check membership");
-      setMembership(data);\n      if (data.active) onMembershipActive?.();
+      setMembership(data);
+      if (data.active) onMembershipActive?.();
       setMessage(data.active ? "Your membership is active for this token room." : "No active membership found for this token room.");
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
@@ -83,7 +84,9 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
     catch { setError("Copy failed. Select and copy the receiving address manually."); }
   }
 
-  if (membership?.active) return null;\n\n  return <div className="panel" style={{ marginTop: 10, padding: 16 }}>
+  if (membership?.active) return null;
+
+  return <div className="panel" style={{ marginTop: 10, padding: 16 }}>
     <div className="eyebrow">COMMUNITY MEMBERSHIP</div>
     <h3><LockKeyhole size={16} style={{ verticalAlign: "middle" }}/> Community membership · {MEMBERSHIP_USD} USDT / 30 days</h3>
     <p className="muted">One membership unlocks every token's private Community chat for 30 days. Your wallet signs a login message only; it does not approve a transfer.</p>
