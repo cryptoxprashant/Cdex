@@ -436,6 +436,37 @@ export function registerCommerceRoutes(app) {
     }
   });
 
+  app.post("/api/admin/commerce/authorization-paid-test-fixture", adminOnly, async (req, res) => {
+    if (process.env.CDEX_TEST_CHECKOUT_ONLY !== "true" || process.env.CDEX_AUTHORIZATION_TEST_FIXTURE_ENABLED !== "true") {
+      return res.status(404).json({ error: "Authorization test fixture is not enabled" });
+    }
+    try {
+      const existing = await pool.query(
+        "SELECT id, product_code, product_label, amount_usd, payment_status, review_status FROM commerce_orders WHERE details->>'premium_authorization_test_fixture'='true' AND payment_status='paid' AND review_status='pending' ORDER BY created_at DESC LIMIT 1"
+      );
+      if (existing.rows.length) return res.json({ order: existing.rows[0], reused: true, invoice_created: false, blockchain_payment: false });
+      const id = crypto.randomUUID();
+      const details = {
+        premium_authorization_test_fixture: "true",
+        project_name: "CDEX Premium Authorization Guard Test",
+        token_name: "Synthetic Authorization Test Token",
+        contact_email: "test-only@invalid.example",
+        tokens: [{ chain: "solana", address: "AUTHORIZATION_TEST_FIXTURE_ONLY" }],
+        project_description: "Synthetic staging-only paid fixture. No blockchain payment or invoice exists. Do not approve."
+      };
+      const result = await pool.query(
+        `INSERT INTO commerce_orders
+         (id, wallet_address, wallet_chain, product_code, product_label, amount_usd, payment_status, paid_at, review_status, authorization_verified, details)
+         VALUES ($1,'PREMIUM_AUTHORIZATION_TEST_FIXTURE','solana','premium_info_1',$2,299,'paid',NOW(),'pending',FALSE,$3::jsonb)
+         RETURNING id, product_code, product_label, amount_usd, payment_status, review_status, created_at`,
+        [id, COMMERCE_PRODUCTS.premium_info_1.label + " · AUTHORIZATION TEST ONLY", JSON.stringify(details)]
+      );
+      res.status(201).json({ order: result.rows[0], reused: false, invoice_created: false, blockchain_payment: false });
+    } catch {
+      res.status(500).json({ error: "Unable to create paid authorization test fixture" });
+    }
+  });
+
   app.post("/api/admin/commerce/activation-test-fixture", adminOnly, async (req, res) => {
     if (process.env.CDEX_TEST_CHECKOUT_ONLY !== "true" || process.env.CDEX_AUTHORIZATION_TEST_FIXTURE_ENABLED !== "true") {
       return res.status(404).json({ error: "Activation test fixture is not enabled" });
@@ -505,6 +536,25 @@ export function registerCommerceRoutes(app) {
         await client.query("ROLLBACK");
         if (approvalError) return res.status(409).json({ error: approvalError, guard_test: true, order_unchanged: true });
         return res.status(500).json({ error: "Guard did not reject the unpaid fixture", guard_test: true });
+      }
+      if (req.query.authorization_test === "true") {
+        const fixture = order.rows[0].details?.premium_authorization_test_fixture === "true";
+        if (process.env.CDEX_TEST_CHECKOUT_ONLY !== "true" || process.env.CDEX_AUTHORIZATION_TEST_FIXTURE_ENABLED !== "true" ||
+            !fixture || order.rows[0].payment_status !== "paid" ||
+            !order.rows[0].product_code.startsWith("premium_info_") || decision !== "approved") {
+          await client.query("ROLLBACK");
+          return res.status(404).json({ error: "Premium authorization test is available only for its paid staging fixture." });
+        }
+        const isVerified = authorizationVerified || order.rows[0].authorization_verified === true;
+        await client.query("ROLLBACK");
+        if (!isVerified) {
+          return res.status(409).json({
+            error: "Independent token-owner or authorized-representative verification is required before approval",
+            authorization_test: true,
+            order_unchanged: true
+          });
+        }
+        return res.status(500).json({ error: "Authorization guard unexpectedly allowed the unverified fixture", authorization_test: true });
       }
       if (approvalError) {
         await client.query("ROLLBACK");
