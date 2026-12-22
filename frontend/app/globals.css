@@ -449,3 +449,17 @@
     overflow:visible!important;
   }
 }
+
+/* Coin Details featured ticker: full content width, compact and sticky below the top navigation. */
+.coin-detail-page{width:calc(100% + 68px)!important;max-width:none!important;margin-left:-34px!important;padding-left:34px!important;padding-right:34px!important}
+.coin-detail-page .coin-featured-strip{
+  position:sticky;top:66px;z-index:18;
+  width:calc(100% + 68px);height:34px;margin:0 -34px 12px;padding:0 34px;
+  display:flex;align-items:center;gap:10px;overflow:hidden;
+  background:rgba(9,16,27,.97);border-top:1px solid #263547;border-bottom:1px solid #263547;
+  box-shadow:0 5px 14px rgba(0,0,0,.24);backdrop-filter:blur(12px)
+}
+@media(max-width:720px){
+  .coin-detail-page{width:100%!important;margin-left:0!important;padding-left:14px!important;padding-right:14px!important}
+  .coin-detail-page .coin-featured-strip{top:66px;width:calc(100% + 28px);margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px;height:32px}
+}
