@@ -878,3 +878,81 @@
   }
   .coin-detail-page .coin-info-rail{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
 }
+
+
+/* Coin detail workspace: align both side rails at the top and keep the full
+   centre workspace in view. The transaction list scrolls independently. */
+@media (min-width:1101px) {
+  .coin-detail-page .coin-detail-layout {
+    align-items:stretch!important;
+  }
+  .coin-detail-page .coin-info-column {
+    padding-top:0!important;
+    margin-top:0!important;
+    top:66px!important;
+    height:calc(100vh - 66px)!important;
+    max-height:calc(100vh - 66px)!important;
+  }
+  .coin-detail-page .coin-chart-column {
+    position:sticky!important;
+    top:66px!important;
+    align-self:start!important;
+    height:calc(100vh - 66px)!important;
+    max-height:calc(100vh - 66px)!important;
+    min-height:0!important;
+    overflow:hidden!important;
+    display:flex!important;
+    flex-direction:column!important;
+    gap:10px!important;
+  }
+  .coin-detail-page .coin-chart-panel {
+    position:relative!important;
+    top:auto!important;
+    flex:0 0 min(48vh,420px)!important;
+    height:min(48vh,420px)!important;
+    min-height:340px!important;
+    max-height:420px!important;
+  }
+  .coin-detail-page .coin-full-transactions {
+    flex:1 1 0!important;
+    min-height:0!important;
+    height:auto!important;
+    max-height:none!important;
+    margin-top:0!important;
+    overflow:hidden!important;
+    display:flex!important;
+    flex-direction:column!important;
+  }
+  .coin-detail-page .coin-full-transactions .transaction-feed {
+    flex:1 1 auto!important;
+    min-height:0!important;
+    display:flex!important;
+    flex-direction:column!important;
+    overflow:hidden!important;
+  }
+  .coin-detail-page .coin-full-transactions .transaction-feed-toolbar {
+    flex:0 0 auto!important;
+  }
+  .coin-detail-page .coin-full-transactions .transaction-table-wrap {
+    flex:1 1 auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    overflow-y:auto!important;
+    overflow-x:auto!important;
+    scrollbar-width:thin;
+  }
+  .coin-detail-page .coin-full-transactions .transaction-table {
+    width:100%!important;
+  }
+  .coin-detail-page .coin-full-transactions .transaction-table thead {
+    position:sticky!important;
+    top:0!important;
+    z-index:2!important;
+    background:#0b1420!important;
+  }
+  .coin-detail-page .coin-full-transactions .transaction-table th,
+  .coin-detail-page .coin-full-transactions .transaction-table td {
+    padding:6px 7px!important;
+    white-space:nowrap!important;
+  }
+}
