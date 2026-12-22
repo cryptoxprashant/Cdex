@@ -28,10 +28,17 @@ export default function Coin(){
   const copy=async()=>{await navigator.clipboard.writeText(data?.pair_address||address);setCopied(true);setTimeout(()=>setCopied(false),1500);};
   return <Shell chatChain={chain} chatAddress={data?.token0_address||address} hidePromotion><div className="page-wrap coin-page coin-detail-page">
     <div className="eyebrow">CDEX / COIN DETAILS</div>
-    <section style={{marginBottom:10,display:"flex",alignItems:"center",justifyContent:"flex-end"}}>
-      <button type="button" className="outline-btn" onClick={()=>setFeaturedOpen(true)} aria-label="Open featured paid tokens" style={{display:"inline-flex",alignItems:"center",gap:7,padding:"5px 9px",fontSize:11,lineHeight:1.2,borderRadius:6}}>
-        <span style={{width:6,height:6,borderRadius:99,background:"#31c99a",display:"inline-block"}}/>
-        Featured tokens <span style={{opacity:.7}}>({featured.length||3})</span> <ChevronDown size={13}/>
+    <section aria-label="Featured tokens" style={{height:42,margin:"8px 0 12px",padding:"0 10px",display:"flex",alignItems:"center",gap:12,background:"#111923",border:"1px solid #263547",borderRadius:7,overflow:"hidden"}}>
+      <div style={{display:"flex",alignItems:"center",gap:7,flex:"0 0 auto",fontSize:10,fontWeight:700,letterSpacing:".06em",color:"#8fa4b9"}}>
+        <span style={{width:6,height:6,borderRadius:99,background:"#31c99a"}}/> FEATURED
+      </div>
+      <div style={{display:"flex",alignItems:"center",gap:18,flex:"1 1 auto",minWidth:0,overflow:"hidden",whiteSpace:"nowrap",fontSize:11}}>
+        {(featured.length?featured.slice(0,5):[{chain:"solana",token_name:"Sample Project",sample:true},{chain:"ethereum",token_name:"Example Token",sample:true},{chain:"bsc",token_name:"Demo Coin",sample:true}]).map((item,index)=><span key={(item.chain||"sample")+":"+(item.token_address||index)} style={{display:"inline-flex",alignItems:"center",gap:6,color:"#d5deea",flex:"0 0 auto"}}>
+          <b style={{fontWeight:650}}>{item.token_name||item.project_name||"Featured token"}</b><span style={{fontSize:9,color:item.sample?"#d5a85b":"#55d6aa"}}>{item.sample?"SAMPLE":(item.chain||"").toUpperCase()}</span>
+        </span>)}
+      </div>
+      <button type="button" className="outline-btn" onClick={()=>setFeaturedOpen(true)} aria-label="Show more featured tokens" title="Show more featured tokens" style={{flex:"0 0 auto",padding:"4px 7px",display:"inline-flex",alignItems:"center",gap:4,fontSize:10}}>
+        More <ChevronDown size={13}/>
       </button>
     </section>
     {featuredOpen&&<div role="dialog" aria-modal="true" aria-label="Featured paid tokens" onClick={()=>setFeaturedOpen(false)} style={{position:"fixed",inset:0,zIndex:10000,background:"rgba(0,0,0,.72)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
