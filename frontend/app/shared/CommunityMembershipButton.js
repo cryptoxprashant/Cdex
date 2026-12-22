@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { connectAndAuthenticate, post } from "./CommerceOrderButton";
 import { Wallet, LockKeyhole, CheckCircle2, Copy } from "lucide-react";
 
+const MEMBERSHIP_USD = process.env.NEXT_PUBLIC_CDEX_COMMUNITY_MEMBERSHIP_USD === "10" ? "10" : "200";
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 
 export default function CommunityMembershipButton({ tokenChain, tokenAddress }) {
@@ -84,7 +85,7 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress }) 
 
   return <div className="panel" style={{ marginTop: 14 }}>
     <div className="eyebrow">PRIVATE TOKEN ROOM / MEMBERSHIP</div>
-    <h3><LockKeyhole size={16} style={{ verticalAlign: "middle" }}/> Community membership · 200 USDT / 30 days</h3>
+    <h3><LockKeyhole size={16} style={{ verticalAlign: "middle" }}/> Community membership · {MEMBERSHIP_USD} USDT / 30 days</h3>
     <p className="muted">Membership is specific to this token. Your wallet signs a login message only; it does not approve a transfer.</p>
     <label>Payment network
       <select value={network} onChange={e=>{setNetwork(e.target.value);setSession("");setWallet("");setInvoice(null);}}>
