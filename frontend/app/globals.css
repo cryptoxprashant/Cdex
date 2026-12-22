@@ -705,8 +705,8 @@
 /* Token header aligned to the chart column only; chart sizing and behavior remain untouched. */
 @media (min-width: 1101px) {
   .coin-detail-page .concept-two-hero {
-    width: calc(100% - 336px) !important;
-    max-width: calc(100% - 336px) !important;
+    width: calc(100% - 312px) !important;
+    max-width: calc(100% - 312px) !important;
     margin: 0 0 8px 0 !important;
     box-sizing: border-box !important;
     display: flex !important;
