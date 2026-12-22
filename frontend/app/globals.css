@@ -958,31 +958,46 @@
 }
 
 
-/* Coin detail terminal: keep the token header and workspace in one viewport.
-   No nested page scrolling; transactions and the info rail scroll independently. */
+/* Desktop shell geometry: topbar (66px) + promotion strip (34px)
+   consume 100px. Sidebar, coin workspace and info rail start together below. */
 @media (min-width:1101px) {
-  .main-area:has(.coin-detail-page) {
-    height:calc(100vh - 92px)!important;
+  .layout {
+    height:calc(100vh - 100px)!important;
     min-height:0!important;
+    overflow:hidden!important;
+    align-items:stretch!important;
+  }
+  .sidebar {
+    height:100%!important;
+    min-height:0!important;
+    overflow-y:auto!important;
+    overflow-x:hidden!important;
+  }
+  .main-area {
+    height:100%!important;
+    min-height:0!important;
+    max-height:100%!important;
     overflow:hidden!important;
   }
   .main-area > .coin-detail-page {
     box-sizing:border-box!important;
     display:flex!important;
+    flex:1 1 auto!important;
     flex-direction:column!important;
     width:100%!important;
-    height:100%!important;
+    height:auto!important;
     min-height:0!important;
-    max-height:100%!important;
+    max-height:none!important;
     margin:0!important;
-    padding:7px 14px 8px!important;
+    padding:10px 14px 8px!important;
     overflow:hidden!important;
   }
   .coin-detail-page .concept-two-hero {
     flex:0 0 42px!important;
+    height:42px!important;
     min-height:42px!important;
     max-height:42px!important;
-    margin:0 0 7px!important;
+    margin:0 0 8px!important;
     position:relative!important;
     top:auto!important;
   }
@@ -1084,34 +1099,12 @@
     scrollbar-width:thin;
   }
   .coin-detail-page .coin-info-rail {padding:0!important;margin:0!important}
+  .main-area > .footer {flex:0 0 28px!important;min-height:28px!important;margin:0!important}
 }
 @media (max-width:1100px) {
-  .main-area:has(.coin-detail-page) {height:auto!important;overflow:visible!important}
+  .layout {height:auto!important;min-height:calc(100vh - 100px)!important;overflow:visible!important}
+  .sidebar {height:auto!important;overflow:visible!important}
+  .main-area {height:auto!important;max-height:none!important;overflow:visible!important}
   .main-area > .coin-detail-page {height:auto!important;max-height:none!important;overflow:visible!important;display:block!important}
   .coin-detail-page .coin-detail-layout {position:static!important;inset:auto!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important}
-}
-
-
-/* Fine alignment pass requested from staging screenshot:
-   right rail begins level with the token summary; centre workspace sits
-   slightly lower beneath the summary bar. */
-@media (min-width:1101px) {
-  .main-area > .coin-detail-page .coin-detail-layout {
-    overflow:visible!important;
-  }
-  .main-area > .coin-detail-page .coin-chart-column {
-    position:relative!important;
-    top:9px!important;
-    height:calc(100% - 9px)!important;
-    min-height:0!important;
-    align-self:start!important;
-  }
-  .main-area > .coin-detail-page .coin-info-column {
-    position:relative!important;
-    top:-42px!important;
-    height:calc(100% + 42px)!important;
-    min-height:0!important;
-    max-height:none!important;
-    align-self:start!important;
-  }
 }
