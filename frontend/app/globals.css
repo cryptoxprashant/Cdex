@@ -958,21 +958,46 @@
 }
 
 
-/* Coin details: keep the hero in normal flow, then pin the complete
-   two-column workspace within the page. Both rails share one top edge. */
+/* Coin detail terminal: keep the token header and workspace in one viewport.
+   No nested page scrolling; transactions and the info rail scroll independently. */
 @media (min-width:1101px) {
+  .main-area:has(.coin-detail-page) {
+    height:calc(100vh - 92px)!important;
+    min-height:0!important;
+    overflow:hidden!important;
+  }
+  .main-area > .coin-detail-page {
+    box-sizing:border-box!important;
+    display:flex!important;
+    flex-direction:column!important;
+    width:100%!important;
+    height:100%!important;
+    min-height:0!important;
+    max-height:100%!important;
+    margin:0!important;
+    padding:7px 14px 8px!important;
+    overflow:hidden!important;
+  }
+  .coin-detail-page .concept-two-hero {
+    flex:0 0 42px!important;
+    min-height:42px!important;
+    max-height:42px!important;
+    margin:0 0 7px!important;
+    position:relative!important;
+    top:auto!important;
+  }
   .coin-detail-page .coin-detail-layout {
-    position:sticky!important;
-    top:156px!important;
+    position:relative!important;
+    top:auto!important;
     left:auto!important;
     right:auto!important;
     bottom:auto!important;
-    z-index:8!important;
+    z-index:1!important;
+    flex:1 1 0!important;
     width:100%!important;
-    max-width:none!important;
-    height:calc(100vh - 164px)!important;
-    min-height:520px!important;
-    max-height:calc(100vh - 164px)!important;
+    min-height:0!important;
+    max-height:none!important;
+    height:auto!important;
     margin:0!important;
     padding:0!important;
     display:grid!important;
@@ -1000,9 +1025,9 @@
   .coin-detail-page .coin-chart-panel {
     position:relative!important;
     top:auto!important;
-    flex:0 0 58%!important;
-    height:58%!important;
-    min-height:320px!important;
+    flex:0 0 60%!important;
+    height:60%!important;
+    min-height:0!important;
     max-height:none!important;
     overflow:hidden!important;
   }
@@ -1061,12 +1086,7 @@
   .coin-detail-page .coin-info-rail {padding:0!important;margin:0!important}
 }
 @media (max-width:1100px) {
-  .coin-detail-page .coin-detail-layout {
-    position:static!important;
-    inset:auto!important;
-    width:auto!important;
-    height:auto!important;
-    max-height:none!important;
-    overflow:visible!important;
-  }
+  .main-area:has(.coin-detail-page) {height:auto!important;overflow:visible!important}
+  .main-area > .coin-detail-page {height:auto!important;max-height:none!important;overflow:visible!important;display:block!important}
+  .coin-detail-page .coin-detail-layout {position:static!important;inset:auto!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important}
 }
