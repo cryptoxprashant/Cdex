@@ -123,6 +123,14 @@ export default function AdminOrdersPage() {
     } finally { setBusy(false); }
   }
 
+  const quickFilters = [
+    { value: "all", label: "All" },
+    { value: "paid", label: "Paid" },
+    { value: "unpaid", label: "Unpaid" },
+    { value: "approved", label: "Approved" },
+    { value: "rejected", label: "Rejected" }
+  ];
+
   return <Shell active="admin"><div className="page-wrap">
     <div className="eyebrow">THE CDEX / CONTROL ROOM</div>
     <h1>Commerce orders</h1>
@@ -141,10 +149,7 @@ export default function AdminOrdersPage() {
       <section className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
           <h2>Order queue</h2>
-          <div style={{ display: "flex", gap: 8 }}>
-            <select value={filter} onChange={e => setFilter(e.target.value)} aria-label="Order filter">
-              <option value="all">All orders</option><option value="unpaid">Unpaid</option><option value="paid">Paid</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
-            </select>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="outline-btn" disabled={busy} onClick={async () => {
               setBusy(true); setError("");
               try { await api("/api/admin/commerce/activation-test-fixture", { method: "POST", body: JSON.stringify({}) }); await load(); }
@@ -158,10 +163,14 @@ export default function AdminOrdersPage() {
               finally { setBusy(false); }
             }}>Create unpaid authorization test</button>
             <button className="outline-btn" disabled={busy} onClick={createPremiumAuthorizationFixture}>Create/reuse paid Premium authorization test</button>
-        <button className="outline-btn" disabled={busy} onClick={runCommunityAccessTest}>Run Community access test</button>
-        <button className="outline-btn" disabled={busy} onClick={load}><RefreshCw size={14}/> Refresh</button>
+            <button className="outline-btn" disabled={busy} onClick={runCommunityAccessTest}>Run Community access test</button>
+            <button className="outline-btn" disabled={busy} onClick={load}><RefreshCw size={14}/> Refresh</button>
           </div>
         </div>
+        <div role="group" aria-label="Quick order status filters" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+          {quickFilters.map(item => <button key={item.value} type="button" className={filter === item.value ? "wallet-btn" : "outline-btn"} aria-pressed={filter === item.value} disabled={busy} onClick={() => setFilter(item.value)}>{item.label}</button>)}
+        </div>
+        <p className="muted" style={{ marginTop: 8 }}>{orders.length} order{orders.length === 1 ? "" : "s"} loaded · select a status to filter instantly.</p>
         {orders.length === 0 ? <p className="muted">No orders in this filter.</p> : <div style={{ display: "grid", gap: 14, marginTop: 14 }}>
           {orders.map(order => <article className="panel" key={order.id} style={{ background: "#0b111a", border: "1px solid #263344" }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
