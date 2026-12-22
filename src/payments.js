@@ -441,11 +441,15 @@ export function registerPaymentRoutes(app) {
       if (!tokenChain || !tokenAddress || tokenAddress.length > 128) {
         return res.status(400).json({ error: "Approved token network and contract address are required" });
       }
-      const approved = await pool.query(
-        "SELECT 1 FROM approved_tokens WHERE chain=$1 AND lower(token_address)=lower($2) AND status='approved'",
+      // Community membership is universal; any token already discovered by the CDEX scanner can have a room.
+      const knownToken = await pool.query(
+        `SELECT 1 FROM pairs
+         WHERE chain=$1 AND (
+           lower(token0_address)=lower($2) OR lower(token1_address)=lower($2)
+         ) LIMIT 1`,
         [tokenChain, tokenAddress]
       );
-      if (!approved.rows.length) return res.status(403).json({ error: "This token is not approved for Community membership" });
+      if (!knownToken.rows.length) return res.status(404).json({ error: "Token not found in CDEX markets" });
       const amount = amountAtomic(config.decimals, MEMBERSHIP_USD);
       await pool.query(
         `INSERT INTO payment_invoices
