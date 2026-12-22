@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import Shell from "../../shared/Shell";
-import { RefreshCw, LockKeyhole, Search } from "lucide-react";
+import { RefreshCw, LockKeyhole, Search, CheckCircle2, XCircle } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 const money = value => Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -17,6 +17,7 @@ export default function AdminPaymentsPage() {
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const request = useCallback(async path => {
     const response = await fetch(API + path, {
@@ -27,6 +28,23 @@ export default function AdminPaymentsPage() {
     if (!response.ok) throw new Error(body.error || "Request failed (" + response.status + ")");
     return body;
   }, [token]);
+
+  const review = async (row, decision) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(API + "/api/admin/payments/" + encodeURIComponent(row.id) + "/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ status: decision }),
+        cache: "no-store"
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "Review failed");
+      setNotice(body.message || ("Payment " + decision + "."));
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  };
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -47,7 +65,7 @@ export default function AdminPaymentsPage() {
       <div className="page-wrap">
         <div className="eyebrow">THE CDEX / CONTROL ROOM</div>
         <h1>Payment dashboard</h1>
-        <p className="subtitle">Read-only payment reporting. This page cannot approve, alter, or manually mark a blockchain payment as paid.</p>
+        <p className="subtitle">Review submitted blockchain transactions. Approval verifies the transfer on-chain; commerce services still require a separate order approval.</p>
         <section className="panel form-panel" style={{ maxWidth: 1100, margin: "0 auto 16px" }}>
           <h2 style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 0 }}><LockKeyhole size={18}/> Admin authentication</h2>
           <label>Admin API token
@@ -60,6 +78,7 @@ export default function AdminPaymentsPage() {
           <p className="muted">Token stays in page memory only; it is not saved to browser storage.</p>
         </section>
         {error && <div className="notice warning" role="alert">{error}</div>}
+        {notice && <div className="notice" role="status">{notice}</div>}
         {connected && <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12, marginBottom: 16 }}>
             {[
@@ -86,8 +105,8 @@ export default function AdminPaymentsPage() {
               <button className="wallet-btn" disabled={busy} onClick={load}><Search size={14}/> Apply</button>
             </div>
             <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", minWidth: 900 }}>
-                <thead><tr><th>Created</th><th>Invoice</th><th>Purpose</th><th>Network</th><th>Amount</th><th>Wallet</th><th>Status</th><th>Transaction</th></tr></thead>
+              <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", minWidth: 1050 }}>
+                <thead><tr><th>Created</th><th>Invoice</th><th>Purpose</th><th>Network</th><th>Amount</th><th>Wallet</th><th>Status</th><th>Transaction</th><th>Admin review</th></tr></thead>
                 <tbody>{rows.map(row => <tr key={row.id}>
                   <td>{row.created_at ? new Date(row.created_at).toLocaleString() : "—"}</td>
                   <td title={row.id}>{String(row.id).slice(0, 8)}…</td>
@@ -95,6 +114,7 @@ export default function AdminPaymentsPage() {
                   <td title={row.wallet_address}>{row.wallet_address.slice(0, 8)}…{row.wallet_address.slice(-6)}</td>
                   <td>{row.status === "pending" && new Date(row.expires_at) <= new Date() ? "expired" : row.status}</td>
                   <td title={row.tx_hash || ""}>{row.tx_hash ? row.tx_hash.slice(0, 12) + "…" : "—"}</td>
+                  <td>{row.status === "pending" && row.tx_hash ? <div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button className="wallet-btn" disabled={busy} onClick={() => review(row,"approved")}><CheckCircle2 size={13}/> Approve</button><button className="outline-btn" disabled={busy} onClick={() => review(row,"rejected")}><XCircle size={13}/> Reject</button></div> : "—"}</td>
                 </tr>)}</tbody>
               </table>
             </div>
