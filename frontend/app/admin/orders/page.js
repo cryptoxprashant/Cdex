@@ -134,7 +134,7 @@ export default function AdminOrdersPage() {
   return <Shell active="admin"><div className="page-wrap">
     <div className="eyebrow">THE CDEX / CONTROL ROOM</div>
     <h1>Commerce orders</h1>
-    <p className="subtitle">Review all paid services, including advertising, Token Booster, Premium Token Information and Community Membership. Payment verification is automatic; access and publication require admin approval.</p>
+    <p className="subtitle">One simple queue for advertising, Token Booster, Premium Token Information and Community Membership. Verified payments are ready for your review; approval activates the service.</p>
     <section className="panel form-panel" style={{ maxWidth: 980, margin: "0 auto 16px" }}>
       <label>Admin API token<input type="password" autoComplete="off" value={secret} onChange={e => { setSecret(e.target.value); setConnected(false); }} placeholder="CDEX_ADMIN_TOKEN" /></label>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
@@ -150,20 +150,25 @@ export default function AdminOrdersPage() {
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
           <h2>Order queue</h2>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button className="outline-btn" disabled={busy} onClick={async () => {
-              setBusy(true); setError("");
-              try { await api("/api/admin/commerce/activation-test-fixture", { method: "POST", body: JSON.stringify({}) }); await load(); }
-              catch (e) { setError(e.message); }
-              finally { setBusy(false); }
-            }}>Create/reuse paid activation test</button>
-            <button className="outline-btn" disabled={busy} onClick={async () => {
-              setBusy(true); setError("");
-              try { await api("/api/admin/commerce/authorization-test-fixture", { method: "POST", body: JSON.stringify({}) }); await load(); }
-              catch (e) { setError(e.message); }
-              finally { setBusy(false); }
-            }}>Create unpaid authorization test</button>
-            <button className="outline-btn" disabled={busy} onClick={createPremiumAuthorizationFixture}>Create/reuse paid Premium authorization test</button>
-            <button className="outline-btn" disabled={busy} onClick={runCommunityAccessTest}>Run Community access test</button>
+            <details style={{ width: "100%", marginTop: 8 }}>
+              <summary className="muted" style={{ cursor: "pointer" }}>Staging diagnostics (technical tests)</summary>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                <button className="outline-btn" disabled={busy} onClick={async () => {
+                  setBusy(true); setError(""); setNotice("Creating or reusing the staging-only banner activation test…");
+                  try { const result = await api("/api/admin/commerce/activation-test-fixture", { method: "POST", body: JSON.stringify({}) }); setNotice(result.reused ? "Existing staging test order loaded." : "Staging test order created."); await load(); }
+                  catch (e) { setError(e.message); setNotice(""); }
+                  finally { setBusy(false); }
+                }}>Create/reuse banner activation test</button>
+                <button className="outline-btn" disabled={busy} onClick={async () => {
+                  setBusy(true); setError("");
+                  try { await api("/api/admin/commerce/authorization-test-fixture", { method: "POST", body: JSON.stringify({}) }); setNotice("Unpaid authorization test created or reused."); await load(); }
+                  catch (e) { setError(e.message); }
+                  finally { setBusy(false); }
+                }}>Create unpaid authorization test</button>
+                <button className="outline-btn" disabled={busy} onClick={createPremiumAuthorizationFixture}>Create paid Premium authorization test</button>
+                <button className="outline-btn" disabled={busy} onClick={runCommunityAccessTest}>Run Community access test</button>
+              </div>
+            </details>
             <button className="outline-btn" disabled={busy} onClick={load}><RefreshCw size={14}/> Refresh</button>
           </div>
         </div>
@@ -192,11 +197,11 @@ export default function AdminOrdersPage() {
             </label>}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
               <button className="outline-btn" disabled={busy || !order.product_code?.startsWith("premium_info_") || !(authorization[order.id] ?? order.authorization_verified)} onClick={() => review(order, "pending")}>Save authorization check</button>
-              <button className="wallet-btn" disabled={busy || order.payment_status !== "paid"} onClick={() => review(order, "approved")}><CheckCircle2 size={14}/> {busy ? "Processing…" : "Approve"}</button>
+              <button className="wallet-btn" disabled={busy || order.payment_status !== "paid"} onClick={() => review(order, "approved")}><CheckCircle2 size={14}/> {busy ? "Processing…" : "Approve & activate"}</button>
               {order.id === "b99bff0c-8d1a-4486-a6d7-1148b1209779" && order.payment_status === "unpaid" && <button className="outline-btn" disabled={busy} onClick={() => testUnpaidApprovalGuard(order)}>Test backend unpaid-approval guard</button>}
               {order.details?.premium_authorization_test_fixture === "true" && order.payment_status === "paid" && order.review_status === "pending" && <button className="outline-btn" disabled={busy} onClick={() => testPremiumAuthorizationGuard(order)}>Test Premium authorization guard</button>}
               <button className="outline-btn" disabled={busy} onClick={() => review(order, "rejected")}><XCircle size={14}/> Reject</button>
-              <button className="outline-btn" disabled={busy} onClick={() => review(order, "pending")}>Return to pending</button>
+              {order.review_status !== "pending" && <button className="outline-btn" disabled={busy} onClick={() => review(order, "pending")}>Reopen review</button>}
             </div>
           </article>)}
         </div>}
