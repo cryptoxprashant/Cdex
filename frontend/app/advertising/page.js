@@ -7,16 +7,18 @@ import { Star, ShieldCheck, Clock3, Infinity, TrendingUp } from "lucide-react";
 
 const networks=["Ethereum","BNB Chain","Solana","Base","Polygon","Arbitrum","Avalanche","Optimism","Sonic","Tron","Robinhood Chain","Sui","TON","Aptos","Sei","zkSync Era","Linea","Scroll","Mantle","Berachain"];
 const featuredPlans=[
- {code:"featured_token_1d",name:"1 Day",price:99,detail:"24-hour Featured Token placement"},
- {code:"featured_token_3d",name:"3 Days",price:199,detail:"Three-day Featured Token placement"},
- {code:"featured_token_15d",name:"15 Days",price:599,detail:"Fifteen-day Featured Token placement"},
- {code:"featured_token_lifetime",name:"Lifetime",price:5999,detail:"Permanent Featured Token placement"}
+ {tier:"front",code:"front_featured_1d",name:"Front Display · 1 Day",price:199,detail:"One of 14 high-visibility positions · 24 hours"},
+ {tier:"front",code:"front_featured_3d",name:"Front Display · 3 Days",price:399,detail:"One of 14 high-visibility positions · 3 days"},
+ {tier:"front",code:"front_featured_7d",name:"Front Display · 7 Days",price:799,detail:"One of 14 high-visibility positions · 7 days"},
+ {tier:"extended",code:"extended_featured_1d",name:"Extended List · 1 Day",price:49,detail:"One of 16 arrow-menu positions · 24 hours"},
+ {tier:"extended",code:"extended_featured_3d",name:"Extended List · 3 Days",price:99,detail:"One of 16 arrow-menu positions · 3 days"},
+ {tier:"extended",code:"extended_featured_7d",name:"Extended List · 7 Days",price:199,detail:"One of 16 arrow-menu positions · 7 days"}
 ];
 const boosts=[{name:"24 hours",price:20},{name:"3 days",price:50},{name:"7 days",price:100},{name:"30 days",price:250}];
 
 export default function Advertising(){
  const [kind,setKind]=useState("featured");
- const [featuredCode,setFeaturedCode]=useState("featured_token_1d");
+ const [featuredCode,setFeaturedCode]=useState("front_featured_1d");
  const [boostPlan,setBoostPlan]=useState("24 hours");
  const [premiumTier,setPremiumTier]=useState("1");
  const [paymentNetwork,setPaymentNetwork]=useState("ethereum");
@@ -53,8 +55,8 @@ export default function Advertising(){
   <h1>Featured Tokens on THE CDEX</h1>
   <p className="subtitle">Promote your token in the global Featured Tokens selector, visible across every public page, including All Pairs and Coin Details.</p>
   <div className="ad-banner"><div><span className="ad-tag">GLOBAL TOKEN DISCOVERY</span><h2>Put your token in front of market explorers.</h2><p>Approved tokens appear in the Featured Tokens bar across THE CDEX. Traders can select a token to open its existing Coin Details workspace.</p></div><Star size={42} color="#d7b45f"/></div>
-  <div className="pricing-grid">{featuredPlans.map(plan=><div className="price-card" key={plan.code}><span className="tier-label">{plan.name==="Lifetime"?"LIFETIME FEATURED":"FEATURED TOKEN"}</span><strong>{plan.price.toLocaleString("en-US")}<small> USDT</small></strong><p>{plan.detail}</p><p><Clock3 size={13} style={{display:"inline",verticalAlign:"middle"}}/> {plan.name==="Lifetime"?"Never expires":"Automatically expires"}</p></div>)}</div>
-  <section className="panel" style={{padding:14,marginTop:12}}><h2>How Featured Token approval works</h2><p className="muted">Submit your token details and complete payment. Every submission is reviewed by an administrator before publication. Approval usually takes a few minutes and may take up to 12 hours. This is an estimate, not a guaranteed deadline.</p><p className="muted">Timed packages automatically disappear when their placement expires. Lifetime packages have no automatic expiry. There is no scrolling banner inventory and no public waiting list.</p></section>
+  <section className="panel" style={{padding:14,marginTop:12}}><h2>Featured Front Display · 14 positions</h2><p className="muted">These tokens appear immediately in the main bar, without opening the arrow menu. Higher-visibility placement has separate premium pricing.</p><div className="pricing-grid" style={{gridTemplateColumns:"repeat(3,minmax(0,1fr))"}}>{featuredPlans.filter(plan=>plan.tier==="front").map(plan=><div className="price-card" key={plan.code}><span className="tier-label">{plan.name}</span><strong>{plan.price} <small>USDT</small></strong><p>{plan.detail}</p></div>)}</div><h2 style={{marginTop:18}}>Featured Extended List · 16 positions</h2><p className="muted">These tokens appear inside the dropdown after a visitor clicks the arrow. Lower-cost placement for positions 15–30.</p><div className="pricing-grid" style={{gridTemplateColumns:"repeat(3,minmax(0,1fr))"}}>{featuredPlans.filter(plan=>plan.tier==="extended").map(plan=><div className="price-card" key={plan.code}><span className="tier-label">{plan.name}</span><strong>{plan.price} <small>USDT</small></strong><p>{plan.detail}</p></div>)}</div></section>
+  <section className="panel" style={{padding:14,marginTop:12}}><h2>How Featured Token approval works</h2><p className="muted">Submit your token details and complete payment. Every submission is reviewed by an administrator before publication. The system assigns the next available position in the selected tier after payment verification and admin approval. Timed placements automatically expire.</p></section>
   <section className="panel form-panel" id="order"><h2>Featured Token order</h2><p className="muted">Provide the token's correct network and contract address. Token must already be approved for CDEX listing.</p>
    <form id="cdex-ad-order-form" onSubmit={e=>e.preventDefault()}>
     <div className="form-grid">
