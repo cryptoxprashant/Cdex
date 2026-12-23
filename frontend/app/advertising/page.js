@@ -1,7 +1,7 @@
 "use client";
 import Shell from "../shared/Shell";
 import CommerceOrderButton from "../shared/CommerceOrderButton";
-import {useEffect,useState} from "react";
+import {useState} from "react";
 import {ArrowUpRight,ShieldCheck,UploadCloud,Megaphone,Clock3,Image as ImageIcon,Copy,Wallet,CheckCircle2} from "lucide-react";
 
 const networks=["Ethereum","BNB Chain","Solana","Base","Polygon","Arbitrum","Avalanche","Optimism","Sonic","Tron","Robinhood Chain","Sui","TON","Aptos","Sei","zkSync Era","Linea","Scroll","Mantle","Berachain"];
@@ -18,8 +18,6 @@ const boosts=[{name:"24 hours",price:20},{name:"3 days",price:50},{name:"7 days"
 
 export default function Advertising(){
  const [kind,setKind]=useState("scrolling");
- const [showTestCheckout,setShowTestCheckout]=useState(false);
- useEffect(()=>{setShowTestCheckout(window.location.hostname.startsWith("cdex-staging-"));},[]);
  const [bannerPlan,setBannerPlan]=useState("0");
  const [boostPlan,setBoostPlan]=useState("24 hours");
  const [paymentNetwork,setPaymentNetwork]=useState("ethereum");
@@ -43,7 +41,6 @@ export default function Advertising(){
   <div className="eyebrow">PROJECT SERVICES / ADVERTISING</div><h1>Advertise on THE CDEX</h1>
   <p className="subtitle">Promote your project to users discovering on-chain markets across our 20-network target ecosystem.</p>
   <div className="ad-banner"><div><span className="ad-tag">THE CDEX PROMOTIONS</span><h2>Put your project in front of active market explorers.</h2><p>Choose a scrolling banner, Premium Token Information listing or Token Booster. All paid promotional placements are clearly identified.</p><a href="#order" className="wallet-btn">Create advertising order <ArrowUpRight size={15}/></a></div><div className="ad-art"><div className="ad-orbit one"/><div className="ad-orbit two"/><span>CDEX</span></div></div>
-  {showTestCheckout&&<section className="panel" style={{marginTop:14,border:"1px solid #d69e36"}}><div className="eyebrow">STAGING TEST ONLY · NOT A CUSTOMER PACKAGE</div><h2>Temporary payment verification test</h2><p className="muted">10 USDT · Ethereum mainnet · Test orders never publish a banner and still require admin review.</p><button type="button" className="wallet-btn" onClick={()=>{setKind("test");document.getElementById("order")?.scrollIntoView({behavior:"smooth"});}}>Select 10 USDT test checkout</button></section>}
   <div className="pricing-grid">
    <div className="panel price-card"><span className="tier-label">SCROLLING BANNER</span><strong>99<small> USDT</small></strong><p>24-hour banner placement</p><ul><li><Clock3 size={15}/>One day</li><li><ImageIcon size={15}/>Banner artwork and destination link</li></ul></div>
    <div className="panel price-card"><span className="tier-label">SCROLLING BANNER</span><strong>199<small> USDT</small></strong><p>Three-day banner placement</p><ul><li><Clock3 size={15}/>Three days</li><li><ImageIcon size={15}/>Banner artwork and destination link</li></ul></div>
@@ -52,10 +49,10 @@ export default function Advertising(){
   </div>
   <section className="panel" style={{marginTop:14}}><h2>Premium Token Information packages</h2><p className="muted">A dedicated information space on each token's Coin Details page. Only the token owner or a verified authorized representative may submit or update project details. Approval is separate from payment.</p><div className="boost-grid"><div className="boost-option"><b>299 USDT</b><span>1 token</span></div><div className="boost-option"><b>499 USDT</b><span>2 tokens</span></div><div className="boost-option"><b>699 USDT</b><span>3 tokens</span></div></div></section>
   <section className="panel" style={{marginTop:14}}><h2>Token Booster</h2><p className="muted">Paid featured visibility, visibly labelled BOOSTED. Boosts do not change organic market rankings, prices or trading volume.</p><div className="boost-grid">{boosts.map(x=><button type="button" key={x.name} className={boostPlan===x.name?"boost-option selected":"boost-option"} onClick={()=>{setBoostPlan(x.name);setKind("booster")}}><b>{x.price} USDT</b><span>{x.name}</span></button>)}</div></section>
-  <section className="panel form-panel" id="order"><h2>Advertising order form</h2><p className="muted">Enter your project details and choose the service. The temporary test option is visible only on the CDEX staging preview.</p>
+  <section className="panel form-panel" id="order"><h2>Advertising order form</h2><p className="muted">Enter your project details and choose the service.</p>
    <form id="cdex-ad-order-form" onSubmit={e=>e.preventDefault()}>
     <div className="form-grid">
-     <label>Advertising product<select value={kind} onChange={e=>setKind(e.target.value)}>{showTestCheckout&&<option value="test">STAGING TEST ONLY — 10 USDT</option>}<option value="scrolling">Scrolling banner advertising</option><option value="premium_banner">Premium scrolling banner — 15 days / 599 USDT</option><option value="premium">Premium Token Information</option><option value="booster">Token Booster</option></select></label>
+     <label>Advertising product<select value={kind} onChange={e=>setKind(e.target.value)}><option value="scrolling">Scrolling banner advertising</option><option value="premium_banner">Premium scrolling banner — 15 days / 599 USDT</option><option value="premium">Premium Token Information</option><option value="booster">Token Booster</option></select></label>
      {kind==="test"?<label>Test package<input value="STAGING TEST ONLY — 10 USDT — Ethereum" readOnly/></label>:kind==="scrolling"?<label>Banner duration<select value={bannerPlan} onChange={e=>setBannerPlan(e.target.value)}><option value="0">24 hours — 99 USDT</option><option value="1">3 days — 199 USDT</option></select></label>:kind==="premium_banner"?<label>Premium banner duration<input value="15 days — 599 USDT" readOnly/></label>:kind==="booster"?<label>Booster duration<select value={boostPlan} onChange={e=>setBoostPlan(e.target.value)}>{boosts.map(x=><option key={x.name} value={x.name}>{x.name} — {x.price} USDT</option>)}</select></label>:<label>Premium information package<select value={premiumTier} onChange={e=>setPremiumTier(e.target.value)}><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
      <label>Project / token name<input required placeholder="Project or token name"/></label>
      <label>Blockchain network<select required defaultValue=""><option value="" disabled>Select token network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>
