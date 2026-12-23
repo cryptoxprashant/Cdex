@@ -1,7 +1,7 @@
 import { handleUpload } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 
-const API_BASE = process.env.NEXT_PUBLIC_CDEX_API_URL;
+const API_BASE = process.env.NEXT_PUBLIC_CDEX_API_BASE || process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-staging.onrender.com";
 
 export async function POST(request) {
   if (!API_BASE) {
