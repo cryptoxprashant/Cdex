@@ -1138,3 +1138,14 @@
   .main-area > .page-wrap:not(.coin-detail-page) > .stats-grid > .stat-card{min-height:72px;padding:9px 10px}
   .main-area > .page-wrap:not(.coin-detail-page) > .stats-grid > .stat-card > strong{font-size:16px}
 }
+
+
+/* Improve readability of all Gainers / Losers row details while preserving compact rows. */
+.market-rankings .market-panel td{font-size:12px;line-height:1.25}
+.market-rankings .market-panel .pair-cell b{font-size:12px;line-height:1.25}
+.market-rankings .market-panel .pair-cell b small{font-size:10px}
+.market-rankings .market-panel .pair-cell span>small{font-size:10px;line-height:1.2}
+.market-rankings .market-panel .chain-label{font-size:11px}
+.market-rankings .market-panel .mono{font-size:11px}
+.market-rankings .market-panel .positive,.market-rankings .market-panel .negative{font-size:12px;font-weight:700}
+.market-rankings .market-panel .icon-btn svg,.market-rankings .market-panel .row-arrow svg{width:16px;height:16px}
