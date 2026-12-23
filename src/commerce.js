@@ -556,6 +556,12 @@ export function registerCommerceRoutes(app) {
           }
         }
         details.tokens = refs;
+        for (const ref of refs) {
+          const tokenUrls = ["website_url","x_url","telegram_url","discord_url","instagram_url","facebook_url","youtube_url","medium_url","github_url","reddit_url","tiktok_url","project_logo_url","token_background_url"];
+          for (const field of tokenUrls) {
+            if (!isUrl(ref[field])) return res.status(400).json({ error: `Token-specific ${field.replaceAll("_"," ")} must use an HTTPS URL` });
+          }
+        }
       }
       // The staging-only $10 test checkout is resumable: refreshing the page
       // must not create a second order for the same connected wallet/network.
