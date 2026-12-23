@@ -1297,3 +1297,27 @@ button:disabled{filter:saturate(.55)}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+
+/* Homepage review refinements: improve dense market-data legibility. */
+@media (min-width: 1101px) {
+  .main-area > .page-wrap:not(.coin-detail-page) { padding: 22px 24px 30px; }
+  .main-area > .page-wrap:not(.coin-detail-page) .market-panel th {
+    padding: 12px 13px; font-size: 10px; letter-spacing: .75px;
+  }
+  .main-area > .page-wrap:not(.coin-detail-page) .market-panel td {
+    padding: 13px 13px; font-size: 12px; line-height: 1.35;
+  }
+  .main-area > .page-wrap:not(.coin-detail-page) .pair-cell b { font-size: 13px; }
+  .main-area > .page-wrap:not(.coin-detail-page) .pair-cell span>small { font-size: 10px; }
+}
+.brand { font-size: 15px; }
+.brand-mark { width: 35px; height: 35px; font-size: 19px; }
+.side-head { padding-bottom: 17px; }
+.nav-label { margin-top: 21px; }
+.promo-strip { min-height: 34px; }
+@media (max-width: 760px) {
+  .brand { font-size: 12px; }
+  .brand-mark { width: 30px; height: 30px; }
+  .main-area > .page-wrap:not(.coin-detail-page) .market-panel td { padding: 10px 9px; }
+}
