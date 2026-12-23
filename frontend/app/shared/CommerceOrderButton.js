@@ -201,7 +201,7 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
     setPaymentBusy(true); setPaymentMessage(""); setError("");
     try {
       const verified = await post(`/api/commerce/orders/${result.order.id}/verify`, { tx_hash: txHash.trim() }, session);
-      setPaymentMessage(verified.status === "paid" ? "Payment verified. Your order is awaiting admin approval." : "Payment is still pending.");
+      setPaymentMessage(verified.status === "paid" ? "Payment verified. Your Featured Token submission is pending review. Approval usually takes a few minutes and may take up to 12 hours. Your token will appear in Featured Tokens once approved." : "Payment is still pending.");
     } catch (e) { setError(e.message); }
     finally { setPaymentBusy(false); }
   }
