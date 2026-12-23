@@ -62,6 +62,8 @@ export default function Advertising(){
    .cdex-advertising-page .form-panel{margin-top:14px;padding:16px}.cdex-advertising-page .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
    .cdex-advertising-page label{display:flex;flex-direction:column;gap:6px;font-size:11px;color:#b9c5d4}
    .cdex-advertising-page input,.cdex-advertising-page select,.cdex-advertising-page textarea{width:100%;padding:9px;background:#0a111c;color:#eef3fa;border:1px solid #2b394d;border-radius:5px;font-size:12px}
+   .cdex-advertising-page input[type=file]{padding:7px;color:#aebbd0}
+   .cdex-advertising-page .cdex-token-information{grid-column:1/-1}
    .cdex-advertising-page .payment-panel{margin:14px 0;padding:14px;background:#101a29;border:1px solid #28364a;border-radius:7px}
    .cdex-advertising-page .payment-network-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
    .cdex-advertising-page .payment-network{padding:10px;border:1px solid #2b394d;background:#0b1421;color:#eaf0f7;border-radius:5px;text-align:left;cursor:pointer}
@@ -71,7 +73,7 @@ export default function Advertising(){
    .cdex-advertising-page .waitlist-panel{margin:14px 0;padding:14px;border:1px solid #8b6b32;background:#171a20;border-radius:7px}.cdex-advertising-page .waitlist-panel h3{margin:0 0 7px;color:#f1d28a}.cdex-advertising-page .waitlist-status{font-size:11px;color:#b7c4d5;margin-top:9px}.cdex-advertising-page .waitlist-status.error{color:#ff9b9b}
    .cdex-advertising-page .order-total{display:flex;justify-content:space-between;align-items:center;padding:12px;background:#0b1421;border-radius:5px;margin:12px 0;font-size:12px}
    @media(max-width:850px){.cdex-advertising-page .pricing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-   @media(max-width:620px){.cdex-advertising-page{padding:16px 12px}.cdex-advertising-page .pricing-grid,.cdex-advertising-page .form-grid,.cdex-advertising-page .payment-network-grid{grid-template-columns:1fr}.cdex-advertising-page .ad-banner{padding:16px}}
+   @media(max-width:620px){.cdex-advertising-page{padding:16px 12px}.cdex-advertising-page .pricing-grid,.cdex-advertising-page .form-grid,.cdex-advertising-page .payment-network-grid,.cdex-advertising-page .cdex-token-information{grid-template-columns:1fr!important}.cdex-advertising-page .ad-banner{padding:16px}}
   `}</style>
   <div className="eyebrow">PROJECT SERVICES / ADVERTISING</div>
   <h1>Featured Tokens on THE CDEX</h1>
