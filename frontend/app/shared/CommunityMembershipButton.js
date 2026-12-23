@@ -85,7 +85,7 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
       setMessage("Invoice created. Only send the exact asset and amount shown.");
     } catch (e) {
       if (/checkout is disabled|payment verification tests/i.test(e.message || "")) {
-        setMessage("Wallet connected successfully, but no invoice was issued. CDEX staging payments are disabled during verification. Do not send funds.");
+        setError(e.message || "The staging payment service is not accepting invoices yet. No payment has been requested.");
         setInvoice(null);
       } else {
         setError(e.message);
@@ -118,9 +118,8 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
     <p className="muted">One membership unlocks every token's private Community chat for 30 days. Your wallet signs a login message only; it does not approve a transfer.</p>
     <label>Payment network
       <select value={network} onChange={e=>{setNetwork(e.target.value);setInvoice(null);setError("");setMessage("");}}>
-        <option value="ethereum">Ethereum · USDT</option><option value="bsc">BNB Smart Chain · BSC-USD</option>
-        <option value="polygon">Polygon · USDT0</option><option value="solana">Solana · USDT SPL</option>
-        <option value="avalanche">Avalanche C-Chain · USDT</option>
+        <option value="ethereum">Ethereum · USDT (ERC-20)</option><option value="bsc">BNB Chain · BSC-USD (BEP-20)</option>
+        <option value="polygon">Polygon · USDT (Polygon)</option><option value="solana">Solana · USDT (SPL)</option>
       </select>
     </label>
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
@@ -140,6 +139,6 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
     </div>}
     {error && <div className="notice warning" role="alert">{error}</div>}
     {message && <div className="notice" role="status">{message}</div>}
-    <p className="muted" style={{ marginTop: 10 }}>Wallet connection is for sign-in only. While staging payments are disabled, this button cannot issue a payable invoice. Do not send funds until a live invoice with a fresh expiry is displayed here.</p>
+    <p className="muted" style={{ marginTop: 10 }}>Wallet connection is for sign-in only. No funds move when you connect. Send payment only after CDEX displays a fresh invoice with the exact network, asset, amount and receiving address. Membership still requires on-chain verification and admin approval.</p>
   </div>;
 }
