@@ -9,13 +9,13 @@ export const PAYMENT_CHAINS = Object.freeze({
     chainId: 56, rpc: () => process.env.BSC_RPC_URL,
     token: "0x55d398326f99059fF775485246999027B3197955",
     receiver: process.env.CDEX_BNB_USDT_RECEIVER || "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E",
-    decimals: 18, confirmations: 15, symbol: "USDT"
+    decimals: 18, confirmations: 15, symbol: "BSC-USD"
   },
   polygon: {
     chainId: 137, rpc: () => process.env.POLYGON_RPC_URL || "https://polygon-rpc.com",
     token: "0xc2132D05D31c914a87C6611C10748AEb04B58E8F",
     receiver: process.env.CDEX_POLYGON_USDT_RECEIVER || "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E",
-    decimals: 6, confirmations: 128, symbol: "USDT"
+    decimals: 6, confirmations: 128, symbol: "USDT0"
   },
   solana: {
     rpc: () => process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com",

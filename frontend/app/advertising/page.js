@@ -10,7 +10,6 @@ const paymentMethods=[
  {id:"bsc",name:"BNB Smart Chain",standard:"BSC-USD · BEP-20",asset:"BSC-USD",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
  {id:"polygon",name:"Polygon",standard:"USDT0 · Polygon",asset:"USDT0",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
  {id:"solana",name:"Solana",standard:"USDT · SPL",asset:"USDT",address:"A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"},
- {id:"avalanche",name:"Avalanche C-Chain",standard:"USDT · ERC-20",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"}
 ];
 const bannerPlans=[{name:"24 hours",price:99,days:1},{name:"3 days",price:199,days:3}];
 const premiumBanner={name:"15 days",price:599,days:15};
@@ -76,13 +75,13 @@ export default function Advertising(){
     <label>Project description<textarea rows="4" placeholder="Describe your project and the information users should know"/></label>
     <label className="upload-control"><span>Upload banner image / project artwork</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>setFileName(e.target.files?.[0]?.name||"")}/><small>{fileName||"PNG, JPG, WEBP or GIF · maximum 5 MB. Upload begins after wallet verification."}</small></label>
     <div className="payment-panel">
-     <div className="eyebrow">PAYMENT METHOD</div><h3>Pay with the supported stablecoin</h3><p className="muted">Choose the network your wallet will use to sign in. Checkout is not active yet; do not send funds.</p>
+     <div className="eyebrow">PAYMENT METHOD</div><h3>Pay with the supported stablecoin</h3><p className="muted">Choose the network your wallet will use to sign in. CDEX issues a network-specific invoice. Check the token contract, amount and receiving address before sending.</p>
      <div className="payment-network-grid">{paymentMethods.map(method=><button type="button" key={method.id} className={paymentNetwork===method.id?"payment-network selected":"payment-network"} onClick={()=>setPaymentNetwork(method.id)}><b>{method.name}</b><span>{method.standard}</span></button>)}</div>
-     <p className="payment-warning">Payments are disabled during verification. Do not transfer USDT or BSC-USD to any receiving address yet. Your order can be submitted for review without making a payment.</p>
+     <p className="payment-warning">CDEX verifies transfers on-chain. Paid orders remain pending until the required admin review and approval.</p>
     </div>
     <div className="order-total"><span>{productLabel} · {kind==="test"?"Ethereum":selectedPayment.name}</span><strong>{price} USDT</strong></div>
     <CommerceOrderButton productCode={productCode} formId="cdex-ad-order-form" paymentNetwork={paymentNetwork} label="Connect wallet and submit order"/> 
-    {submitted&&<div className="notice warning" role="status">Order preview only. Payment checkout remains disabled until verification is complete.</div>}
+    {submitted&&<div className="notice warning" role="status">Payment verification is on-chain; publication still requires admin review and approval.</div>}
    </form>
   </section>
   <div className="bottom-grid"><div className="panel service-card"><ShieldCheck/><h3>Verification before publication</h3><p>Project ownership or authorized representative checks are required before token information and links are approved.</p></div><div className="panel service-card"><UploadCloud/><h3>Artwork and social links</h3><p>Provide banner artwork, project description, website, destination URL, X, Telegram, Discord and other official links.</p></div></div>

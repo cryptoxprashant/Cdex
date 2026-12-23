@@ -52,14 +52,13 @@ export default function Premium() {
           <label>Wallet network<select value={paymentNetwork} onChange={e=>setPaymentNetwork(e.target.value)}>
             <option value="ethereum">Ethereum · USDT</option><option value="bsc">BNB Smart Chain · BSC-USD</option>
             <option value="polygon">Polygon · USDT0</option><option value="solana">Solana · USDT SPL</option>
-            <option value="avalanche">Avalanche C-Chain · USDT</option>
           </select></label>
-          <p className="payment-warning">Checkout is disabled while transaction verification is tested. Do not send funds. You can submit the project order for review without payment.</p>
+          <p className="payment-warning">Payment is verified on-chain. Publication still requires independent ownership or authorization checks and admin approval.</p>
         </div>
         <div className="order-total"><span>Premium Token Information · {tier} token(s)</span><strong>{({"1":299,"2":499,"3":699})[tier]} USDT</strong></div>
         <CommerceOrderButton productCode={`premium_info_${tier}`} formId="cdex-premium-order-form" paymentNetwork={paymentNetwork} label="Connect wallet and submit Premium order"/>
       </form>
     </section>
-    <div className="notice warning" style={{ marginTop: 14 }}><ShieldCheck size={18}/> Orders require independent ownership or authorization verification and admin approval. No live payment is accepted yet.</div>
+    <div className="notice warning" style={{ marginTop: 14 }}><ShieldCheck size={18}/> Orders require independent ownership or authorization verification and admin approval, separately from payment.</div>
   </div></Shell>;
 }

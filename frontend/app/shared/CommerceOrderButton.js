@@ -6,7 +6,7 @@ import { Wallet, ShieldCheck, AlertTriangle, CheckCircle2 } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 const CHAINS = {
-  ethereum: "0x1", bsc: "0x38", polygon: "0x89", avalanche: "0xa86a"
+  ethereum: "0x1", bsc: "0x38", polygon: "0x89"
 };
 
 function base58Encode(input) {
@@ -51,6 +51,7 @@ export async function connectAndAuthenticate(chain, selectedProvider = null) {
       return base58Encode(signed.signature || signed);
     };
   } else {
+    if (!CHAINS[chain]) throw new Error("Unsupported EVM payment network. Choose Ethereum, BNB Chain, Polygon or Solana.");
     const provider = selectedProvider || window.ethereum;
     if (!provider?.request) throw new Error("Install or unlock MetaMask or another EVM wallet.");
     let accounts = await provider.request({ method: "eth_accounts" });
