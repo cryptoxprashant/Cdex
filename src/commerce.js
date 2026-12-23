@@ -400,9 +400,19 @@ export function registerCommerceRoutes(app) {
           [invoice.chain, normalizedHash, invoice.id]
         );
         if (duplicate.rows.length) throw new Error("This transaction has already been submitted for another invoice");
-        await client.query("UPDATE payment_invoices SET tx_hash=$2 WHERE id=$1", [invoice.id, normalizedHash]);
+        // Verify the submitted transaction against the invoice before marking the order paid.
+        // This performs the live chain/RPC checks, including the configured confirmation threshold.
+        await verifyTransfer(invoice, normalizedHash);
+        await client.query(
+          "UPDATE payment_invoices SET tx_hash=$2, status='paid' WHERE id=$1",
+          [invoice.id, normalizedHash]
+        );
+        await client.query(
+          "UPDATE commerce_orders SET payment_status='paid', paid_at=NOW() WHERE id=$1 AND payment_status<>'paid'",
+          [invoice.commerce_order_id]
+        );
         await client.query("COMMIT");
-        res.json({ status: "submitted_for_review", order_id: invoice.commerce_order_id, message: "Transaction submitted. Payment and order approval are required before activation." });
+        res.json({ status: "paid_pending_admin_review", order_id: invoice.commerce_order_id, message: "Blockchain payment verified. The order is paid and awaiting admin approval." });
       } catch (error) {
         await client.query("ROLLBACK");
         throw error;

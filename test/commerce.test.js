@@ -8,6 +8,7 @@ import { NETWORKS } from "../src/scanner.js";
 
 test("CDEX commerce catalog keeps approved prices", () => {
   const expected = {
+    test_banner_10: 10,
     banner_standard_1d: 99,
     banner_standard_3d: 199,
     banner_premium_15d: 599,
