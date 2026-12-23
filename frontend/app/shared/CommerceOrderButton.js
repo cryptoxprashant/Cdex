@@ -153,7 +153,7 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
         const blob = await upload(`cdex-advertising-assets/${auth.wallet}/${Date.now()}-${safeName}`, artworkFile, {
           access: "public",
           handleUploadUrl: "/api/blob/upload",
-          headers: { Authorization: `Bearer ${auth.session}` },
+          clientPayload: JSON.stringify({ session: auth.session }),
           contentType: artworkFile.type
         });
         details.artwork_url = blob.url;
