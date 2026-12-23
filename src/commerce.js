@@ -338,6 +338,43 @@ export function registerCommerceRoutes(app) {
     }
   });
 
+  // Customer order history is scoped strictly to the authenticated wallet session.
+  app.get("/api/commerce/orders", requireWalletSession, async (req, res) => {
+    try {
+      const result = await pool.query(
+        `SELECT o.id, o.product_code, o.product_label, o.amount_usd,
+                o.payment_status, o.review_status, o.created_at,
+                COALESCE(
+                  json_agg(
+                    json_build_object(
+                      'invoice_id', i.id,
+                      'chain', i.chain,
+                      'token_symbol', i.token_symbol,
+                      'amount_display', i.amount_display,
+                      'status', i.status,
+                      'tx_hash', i.tx_hash,
+                      'created_at', i.created_at,
+                      'expires_at', i.expires_at,
+                      'paid_at', i.paid_at
+                    ) ORDER BY i.created_at DESC
+                  ) FILTER (WHERE i.id IS NOT NULL),
+                  '[]'::json
+                ) AS invoices
+         FROM commerce_orders o
+         LEFT JOIN payment_invoices i ON i.commerce_order_id=o.id
+         WHERE o.wallet_address=$1 AND o.wallet_chain=$2
+         GROUP BY o.id
+         ORDER BY o.created_at DESC
+         LIMIT 100`,
+        [req.walletSession.wallet_address, req.walletSession.chain]
+      );
+      res.set("Cache-Control", "no-store");
+      res.json({ orders: result.rows, wallet: req.walletSession.wallet_address, chain: req.walletSession.chain });
+    } catch {
+      res.status(500).json({ error: "Unable to load your orders and payments" });
+    }
+  });
+
   app.get("/api/commerce/orders/:id", requireWalletSession, async (req, res) => {
     try {
       const result = await pool.query(
