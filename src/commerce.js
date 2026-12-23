@@ -294,24 +294,25 @@ export function registerCommerceRoutes(app) {
     try {
       const email = clean(req.body?.contact_email, 254).toLowerCase();
       const projectName = clean(req.body?.project_name, 120);
+      const tokenSymbol = clean(req.body?.token_symbol, 20).toUpperCase();
       const productCode = clean(req.body?.product_code, 50);
-      if (!email || !email.includes("@") || !projectName) {
-        return res.status(400).json({ error: "Project name and valid contact email are required" });
+      if (!email || !email.includes("@") || !projectName || !tokenSymbol) {
+        return res.status(400).json({ error: "Project name, token symbol and valid contact email are required" });
       }
       if (!["banner_standard_1d","banner_standard_3d","banner_premium_15d"].includes(productCode)) {
         return res.status(400).json({ error: "Choose a valid banner package" });
       }
       const existing = await pool.query(
-        "SELECT id, status, created_at FROM banner_waitlist WHERE lower(contact_email)=lower($1) AND product_code=$2 AND status IN ('waiting','offered') ORDER BY created_at ASC LIMIT 1",
-        [email, productCode]
+        "SELECT id, status, created_at FROM banner_waitlist WHERE lower(contact_email)=lower($1) AND upper(token_symbol)=upper($2) AND product_code=$3 AND status IN ('waiting','offered') ORDER BY created_at ASC LIMIT 1",
+        [email, tokenSymbol, productCode]
       );
       if (existing.rows.length) {
         return res.json({ waitlist: existing.rows[0], already_joined: true });
       }
       const id = crypto.randomUUID();
       const created = await pool.query(
-        "INSERT INTO banner_waitlist (id,contact_email,project_name,product_code) VALUES ($1,$2,$3,$4) RETURNING id,status,created_at",
-        [id, email, projectName, productCode]
+        "INSERT INTO banner_waitlist (id,contact_email,project_name,token_symbol,product_code) VALUES ($1,$2,$3,$4,$5) RETURNING id,status,created_at",
+        [id, email, projectName, tokenSymbol, productCode]
       );
       const position = await pool.query(
         "SELECT COUNT(*)::int AS position FROM banner_waitlist WHERE status='waiting' AND created_at <= $1",
@@ -327,7 +328,7 @@ export function registerCommerceRoutes(app) {
     try {
       await pool.query("UPDATE banner_waitlist SET status='expired', updated_at=NOW() WHERE status='offered' AND offer_expires_at <= NOW()");
       const result = await pool.query(
-        "SELECT id, contact_email, project_name, product_code, status, offered_at, offer_expires_at, created_at FROM banner_waitlist WHERE status IN ('waiting','offered') ORDER BY CASE WHEN status='offered' THEN 0 ELSE 1 END, created_at ASC LIMIT 200"
+        "SELECT id, contact_email, project_name, token_symbol, product_code, status, offered_at, offer_expires_at, created_at FROM banner_waitlist WHERE status IN ('waiting','offered') ORDER BY CASE WHEN status='offered' THEN 0 ELSE 1 END, created_at ASC LIMIT 200"
       );
       res.json({ entries: result.rows });
     } catch {

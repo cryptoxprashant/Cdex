@@ -180,7 +180,7 @@ export default function AdminOrdersPage() {
         </div>
         {!bannerWaitlistLoaded ? <p className="muted">Select “Load waiting list” to check for customers.</p> : bannerWaitlist.length===0 ? <p className="muted" role="status" style={{marginTop:12}}>Waiting list checked: no customers are currently waiting or holding an offer.</p> : <div style={{display:"grid",gap:8,marginTop:12}}>
           {bannerWaitlist.map(item=><div key={item.id} className="payment-panel">
-            <b>{item.project_name}</b><div className="muted">{item.contact_email} · {item.product_code} · {item.status}</div>
+            <b>{item.project_name} ({item.token_symbol || "symbol not supplied"})</b><div className="muted">{item.contact_email} · {item.product_code} · {item.status}</div>
             {item.status==="offered" && <div className="muted">Offer expires: {new Date(item.offer_expires_at).toLocaleString()}</div>}
           </div>)}
         </div>}
