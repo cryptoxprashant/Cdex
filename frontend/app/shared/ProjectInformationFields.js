@@ -21,7 +21,7 @@ export default function ProjectInformationFields({ tier = 1 }) {
       <label>Additional token 3 contract address<input required name="additional_token_3_contract_address" placeholder="Third token contract address"/></label>
     </>}
     <label>Contact email<input type="email" required name="contact_email" placeholder="you@project.com"/></label>
-    <label>Official website URL<input type="url" name="website_url" placeholder="https://project.com"/></label>
+    <label>Website URL<input type="url" name="website_url" placeholder="https://project.com"/></label>
     <label>X / Twitter URL<input type="url" name="x_url" placeholder="https://x.com/..."/></label>
     <label>Telegram URL<input type="url" name="telegram_url" placeholder="https://t.me/..."/></label>
     <label>Discord URL<input type="url" name="discord_url" placeholder="https://discord.gg/..."/></label>
