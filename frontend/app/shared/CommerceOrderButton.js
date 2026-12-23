@@ -97,11 +97,15 @@ function collectFormDetails(form) {
   };
   const tokenRefs = [];
   for (let index = 1; index <= 3; index++) {
-    const networkLabel = index === 1 ? "blockchain network" : `additional token ${index} network`;
-    const addressLabel = index === 1 ? "token contract address" : `additional token ${index} contract address`;
+    const networkLabel = index === 1 ? "blockchain network" : `token ${index} blockchain network`;
+    const addressLabel = index === 1 ? "token contract address" : `token ${index} contract address`;
+    const nameLabel = index === 1 ? "project / token name" : `token ${index} name`;
+    const symbolLabel = index === 1 ? "token symbol" : `token ${index} symbol`;
     const networkName = pick(networkLabel).toLowerCase();
     const address = pick(addressLabel);
-    if (networkName && address) tokenRefs.push({ chain: chainCodes[networkName] || networkName.replaceAll(" ", "_"), address });
+    const tokenName = pick(nameLabel);
+    const tokenSymbol = pick(symbolLabel).toUpperCase();
+    if (networkName && address) tokenRefs.push({ chain: chainCodes[networkName] || networkName.replaceAll(" ", "_"), address, token_name: tokenName, token_symbol: tokenSymbol });
   }
   return {
     tokens: tokenRefs,
