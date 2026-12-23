@@ -15,9 +15,9 @@ const tokenNetworks = [
 ];
 const paymentNetworks = [
   ["ethereum", "Ethereum · USDT"],
-  ["bsc", "BNB Chain · BSC-USD"],
-  ["polygon", "Polygon · USDT0"],
-  ["solana", "Solana · USDT SPL"]
+  ["bsc", "BNB Chain · BSC-USD (BEP-20)"],
+  ["polygon", "Polygon · USDT (Polygon)"],
+  ["solana", "Solana · USDT (SPL)"]
 ];
 
 export default function Community() {
