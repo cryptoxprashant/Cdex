@@ -384,8 +384,8 @@ export function registerCommerceRoutes(app) {
       try {
         await client.query("BEGIN");
         const found = await client.query(
-          "SELECT i.*, o.product_code FROM payment_invoices i JOIN commerce_orders o ON o.id=i.commerce_order_id WHERE o.id=$1 AND o.wallet_address=$2 AND o.wallet_chain=$3 AND i.status='pending' AND i.expires_at > NOW() ORDER BY i.created_at DESC LIMIT 1 FOR UPDATE OF i",
-          [req.params.id, req.walletSession.wallet_address, req.walletSession.chain]
+          "SELECT i.*, o.product_code FROM payment_invoices i JOIN commerce_orders o ON o.id=i.commerce_order_id WHERE o.id=$1 AND o.wallet_address=$2 AND o.wallet_chain=$3 AND i.status='pending' AND (i.expires_at > NOW() OR i.tx_hash=$4 OR (i.chain IN ('ethereum','bsc','polygon','avalanche') AND lower(i.tx_hash)=lower($4))) ORDER BY i.created_at DESC LIMIT 1 FOR UPDATE OF i",
+          [req.params.id, req.walletSession.wallet_address, req.walletSession.chain, txHash]
         );
         if (!found.rows.length) throw new Error("Active payment invoice not found");
         const invoice = found.rows[0];
