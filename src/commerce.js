@@ -356,7 +356,7 @@ export function registerCommerceRoutes(app) {
       res.set("Cache-Control", "no-store");
       res.json({
         front: { capacity: 14, occupied: front, available: Math.max(0,14-front), full: front >= 14 },
-        extended: { capacity: 16, occupied: extended, available: Math.max(0,16-extended), full: extended >= 16 },
+        extended: { capacity: null, occupied: extended, available: null, full: false },
         checked_at: new Date().toISOString()
       });
     } catch {
