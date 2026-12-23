@@ -33,7 +33,7 @@ export async function post(path, body, session) {
     cache: "no-store"
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  if (!response.ok) { const error = new Error(data.error || `Request failed (${response.status})`); error.code = data.code; throw error; }
   return data;
 }
 
@@ -130,6 +130,9 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
   const [txHash, setTxHash] = useState("");
   const [paymentMessage, setPaymentMessage] = useState("");
   const [paymentBusy, setPaymentBusy] = useState(false);
+  const [capacityFull, setCapacityFull] = useState(false);
+  const [waitlistBusy, setWaitlistBusy] = useState(false);
+  const [waitlistMessage, setWaitlistMessage] = useState("");
 
   async function createOrder() {
     setBusy(true); setError(""); setResult(null);
@@ -158,6 +161,7 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
         });
         details.artwork_url = blob.url;
       }
+      setCapacityFull(false);
       const created = await post("/api/commerce/orders", { product_code: productCode, details }, auth.session);
       setResult({ ...created, wallet: auth.wallet, chain });
       if (created.payment_enabled) {
@@ -165,10 +169,29 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
         setResult(previous => ({ ...previous, invoice: invoiceData.invoice }));
       }
     } catch (e) {
+      if (e.code === "BANNER_CAPACITY_FULL") setCapacityFull(true);
       setError(e.message || "Unable to create order.");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function joinBannerWaitlist() {
+    setWaitlistBusy(true); setWaitlistMessage("");
+    try {
+      const form = document.getElementById(formId);
+      if (!form) throw new Error("Order form could not be found.");
+      const details = collectFormDetails(form);
+      const joined = await post("/api/commerce/banner-waitlist", {
+        contact_email: details.contact_email,
+        project_name: details.project_name,
+        product_code: productCode
+      });
+      setWaitlistMessage(joined.already_joined
+        ? "This email is already on the waiting list for this package."
+        : `You’re on the waiting list. Current position: ${joined.position}. No payment has been taken.`);
+    } catch (e) { setWaitlistMessage(e.message || "Unable to join the waiting list."); }
+    finally { setWaitlistBusy(false); }
   }
 
   async function verifyPayment() {
@@ -189,6 +212,12 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
     </button>
     <p className="muted" style={{ marginTop: 8 }}>Your wallet signs a login message only. This does not authorize a token transfer.</p>
     {error && <div className="notice warning" role="alert"><AlertTriangle size={15}/> {error}</div>}
+    {capacityFull && productCode.startsWith("banner_") && <div className="payment-panel" style={{marginTop:12}}>
+      <b>All 3 banner slots are reserved</b>
+      <p className="muted">Join the queue for this banner package. No payment is required to join.</p>
+      <button type="button" className="outline-btn" disabled={waitlistBusy} onClick={joinBannerWaitlist}>{waitlistBusy ? "Joining…" : "Join banner waiting list"}</button>
+      {waitlistMessage && <p className="muted" role="status">{waitlistMessage}</p>}
+    </div>}
     {result && <div className="notice" role="status">
       <CheckCircle2 size={16}/> Order created: <b>{result.order?.id}</b>.
       {result.payment_enabled
