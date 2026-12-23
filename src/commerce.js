@@ -216,7 +216,6 @@ export function registerCommerceRoutes(app) {
         "LEFT JOIN commerce_orders o ON o.id=p.order_id " +
         "WHERE p.placement_type IN ('banner','premium_banner') AND p.status='active' " +
         "AND p.starts_at <= NOW() AND (p.ends_at IS NULL OR p.ends_at > NOW()) " +
-        "AND COALESCE(o.details->>'activation_test_fixture','false') <> 'true' " +
         "ORDER BY CASE WHEN p.placement_type='premium_banner' THEN 0 ELSE 1 END, p.starts_at DESC LIMIT 20"
       );
       res.json(result.rows);
