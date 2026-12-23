@@ -16,7 +16,8 @@ export default function AdminOrdersPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [bannerWaitlist, setBannerWaitlist] = useState([]);\n  const [bannerWaitlistLoaded, setBannerWaitlistLoaded] = useState(false);
+  const [bannerWaitlist, setBannerWaitlist] = useState([]);
+  const [bannerWaitlistLoaded, setBannerWaitlistLoaded] = useState(false);
 
   const api = useCallback(async (path, options = {}) => {
     const response = await fetch(API + path, {
