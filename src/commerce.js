@@ -18,6 +18,12 @@ export const COMMERCE_PRODUCTS = Object.freeze({
   banner_standard_1d: { amount: 99, purpose: "advertising", label: "Scrolling banner · 24 hours" },
   banner_standard_3d: { amount: 199, purpose: "advertising", label: "Scrolling banner · 3 days" },
   banner_premium_15d: { amount: 599, purpose: "advertising", label: "Premium scrolling banner · 15 days" },
+  front_featured_1d: { amount: 199, purpose: "featured_token", label: "Front Display · 1 day" },
+  front_featured_3d: { amount: 399, purpose: "featured_token", label: "Front Display · 3 days" },
+  front_featured_7d: { amount: 799, purpose: "featured_token", label: "Front Display · 7 days" },
+  extended_featured_1d: { amount: 49, purpose: "featured_token", label: "Extended List · 1 day" },
+  extended_featured_3d: { amount: 99, purpose: "featured_token", label: "Extended List · 3 days" },
+  extended_featured_7d: { amount: 199, purpose: "featured_token", label: "Extended List · 7 days" },
   booster_1d: { amount: 20, purpose: "token_booster", label: "Token Booster · 24 hours" },
   booster_3d: { amount: 50, purpose: "token_booster", label: "Token Booster · 3 days" },
   booster_7d: { amount: 100, purpose: "token_booster", label: "Token Booster · 7 days" },
@@ -146,6 +152,9 @@ export function placementDuration(productCode) {
   if (productCode === "banner_standard_1d" || productCode === "booster_1d") return 1;
   if (productCode === "banner_standard_3d" || productCode === "booster_3d") return 3;
   if (productCode === "banner_premium_15d") return 15;
+  if (/^(front|extended)_featured_.*_1d$/.test(productCode)) return 1;
+  if (/^(front|extended)_featured_.*_3d$/.test(productCode)) return 3;
+  if (/^(front|extended)_featured_.*_7d$/.test(productCode)) return 7;
   if (productCode === "booster_7d") return 7;
   if (productCode === "booster_30d") return 30;
   return null;
@@ -161,6 +170,7 @@ export async function activateOrderPlacements(client, order) {
   const publicPayload = {
     project_name: details.project_name || "",
     token_name: details.token_name || "",
+    token_symbol: details.token_symbol || "",
     ad_text: details.ad_text || "",
     project_description: details.project_description || "",
     website_url: details.website_url || "",
@@ -182,6 +192,29 @@ export async function activateOrderPlacements(client, order) {
   };
   if (code.startsWith("banner_standard_")) return insert("banner");
   if (code === "banner_premium_15d") return insert("premium_banner");
+  if (code.startsWith("front_featured_") || code.startsWith("extended_featured_")) {
+    const ref = (details.tokens || [])[0];
+    if (!ref) throw new Error("Featured Token order is missing its token reference");
+    const tier = code.startsWith("front_featured_") ? "front" : "extended";
+    const capacity = tier === "front" ? 14 : 16;
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('cdex-featured-' || $1))", [tier]);
+    const placementType = tier === "front" ? "front_featured" : "extended_featured";
+    const occupied = await client.query(
+      "SELECT (payload->>'slot_number')::int AS slot_number FROM commerce_placements " +
+      "WHERE placement_type=$1 AND status='active' AND starts_at <= NOW() " +
+      "AND (ends_at IS NULL OR ends_at > NOW())",
+      [placementType]
+    );
+    const used = new Set(occupied.rows.map(row => Number(row.slot_number)).filter(Number.isInteger));
+    let slot = 1;
+    while (used.has(slot) && slot <= capacity) slot++;
+    if (slot > capacity) throw new Error(tier === "front"
+      ? "All 14 Front Display positions are currently occupied"
+      : "All 16 Extended List positions are currently occupied");
+    publicPayload.placement_tier = tier;
+    publicPayload.slot_number = slot;
+    return insert(placementType, ref);
+  }
   if (code.startsWith("booster_")) {
     const ref = (details.tokens || [])[0];
     if (!ref) throw new Error("Approved Booster order is missing its token reference");
@@ -228,12 +261,16 @@ export function registerCommerceRoutes(app) {
   app.get("/api/promotions/featured-tokens", async (req, res) => {
     try {
       const result = await pool.query(
-        "SELECT DISTINCT ON (lower(chain), lower(token_address)) chain, token_address, " +
-        "payload->>'project_name' AS project_name, payload->>'token_name' AS token_name, starts_at " +
-        "FROM commerce_placements WHERE placement_type='premium_information' AND status='active' " +
-        "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) " +
-        "AND chain IS NOT NULL AND token_address IS NOT NULL " +
-        "ORDER BY lower(chain), lower(token_address), starts_at DESC LIMIT 30"
+        "SELECT chain, token_address, project_name, token_name, token_symbol, website_url, x_url, telegram_url, " +
+        "placement_type, placement_tier, slot_number, starts_at, ends_at FROM (" +
+        "SELECT DISTINCT ON (placement_type, lower(chain), lower(token_address)) chain, token_address, " +
+        "payload->>'project_name' AS project_name, payload->>'token_name' AS token_name, payload->>'token_symbol' AS token_symbol, " +
+        "payload->>'website_url' AS website_url, payload->>'x_url' AS x_url, payload->>'telegram_url' AS telegram_url, " +
+        "placement_type, payload->>'placement_tier' AS placement_tier, (payload->>'slot_number')::int AS slot_number, starts_at, ends_at " +
+        "FROM commerce_placements WHERE placement_type IN ('front_featured','extended_featured') AND status='active' " +
+        "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) AND chain IS NOT NULL AND token_address IS NOT NULL " +
+        "ORDER BY placement_type, lower(chain), lower(token_address), starts_at DESC" +
+        ") AS active_featured ORDER BY CASE placement_type WHEN 'front_featured' THEN 0 ELSE 1 END, slot_number ASC"
       );
       res.json(result.rows);
     } catch { res.status(500).json({ error: "Unable to load featured tokens" }); }
@@ -290,6 +327,27 @@ export function registerCommerceRoutes(app) {
     } catch { res.status(500).json({ error: "Unable to load approved project profile" }); }
   });
 
+  app.get("/api/commerce/featured-capacity", async (req, res) => {
+    try {
+      const result = await pool.query(
+        "SELECT placement_type, COUNT(DISTINCT (payload->>'slot_number'))::int AS occupied " +
+        "FROM commerce_placements WHERE placement_type IN ('front_featured','extended_featured') " +
+        "AND status='active' AND starts_at<=NOW() AND (ends_at IS NULL OR ends_at>NOW()) GROUP BY placement_type"
+      );
+      const counts = Object.fromEntries(result.rows.map(row => [row.placement_type, Number(row.occupied || 0)]));
+      const front = counts.front_featured || 0;
+      const extended = counts.extended_featured || 0;
+      res.set("Cache-Control", "no-store");
+      res.json({
+        front: { capacity: 14, occupied: front, available: Math.max(0,14-front), full: front >= 14 },
+        extended: { capacity: 16, occupied: extended, available: Math.max(0,16-extended), full: extended >= 16 },
+        checked_at: new Date().toISOString()
+      });
+    } catch {
+      res.status(500).json({ error: "Unable to check Featured Token availability" });
+    }
+  });
+
   app.post("/api/commerce/banner-waitlist", orderLimiter, async (req, res) => {
     try {
       const email = clean(req.body?.contact_email, 254).toLowerCase();
@@ -299,8 +357,21 @@ export function registerCommerceRoutes(app) {
       if (!email || !email.includes("@") || !projectName || !tokenSymbol) {
         return res.status(400).json({ error: "Project name, token symbol and valid contact email are required" });
       }
-      if (!["banner_standard_1d","banner_standard_3d","banner_premium_15d"].includes(productCode)) {
-        return res.status(400).json({ error: "Choose a valid banner package" });
+      const featuredWaitlistCodes = ["front_featured_1d","front_featured_3d","front_featured_7d","extended_featured_1d","extended_featured_3d","extended_featured_7d"];
+      if (!["banner_standard_1d","banner_standard_3d","banner_premium_15d", ...featuredWaitlistCodes].includes(productCode)) {
+        return res.status(400).json({ error: "Choose a valid advertising package" });
+      }
+      if (featuredWaitlistCodes.includes(productCode)) {
+        const tier = productCode.startsWith("front_") ? "front_featured" : "extended_featured";
+        const limit = tier === "front_featured" ? 14 : 16;
+        const active = await pool.query(
+          "SELECT COUNT(DISTINCT (payload->>'slot_number'))::int AS occupied FROM commerce_placements " +
+          "WHERE placement_type=$1 AND status='active' AND starts_at<=NOW() AND (ends_at IS NULL OR ends_at>NOW())",
+          [tier]
+        );
+        if (Number(active.rows[0]?.occupied || 0) < limit) {
+          return res.status(409).json({ error: "A position is currently available. Please use the paid order form instead of joining the waiting list.", available: true });
+        }
       }
       const existing = await pool.query(
         "SELECT id, status, created_at FROM banner_waitlist WHERE lower(contact_email)=lower($1) AND upper(token_symbol)=upper($2) AND product_code=$3 AND status IN ('waiting','offered') ORDER BY created_at ASC LIMIT 1",
@@ -398,6 +469,7 @@ export function registerCommerceRoutes(app) {
         project_name: clean(metadata.project_name, 120),
         contact_email: clean(metadata.contact_email, 254),
         token_name: clean(metadata.token_name, 120),
+        token_symbol: clean(metadata.token_symbol, 20).toUpperCase(),
         token_chain: clean(metadata.token_chain, 40).toLowerCase(),
         token_address: clean(metadata.token_address, 128),
         ad_text: clean(metadata.ad_text, 500),
@@ -420,18 +492,20 @@ export function registerCommerceRoutes(app) {
       if (product.purpose === "advertising" && !details.ad_text) {
         return res.status(400).json({ error: "Advertising message is required" });
       }
-      if (product.purpose === "token_booster" || product.purpose === "premium_information") {
+      if (product.purpose === "token_booster" || product.purpose === "premium_information" || product.purpose === "featured_token") {
         const refs = product.purpose === "token_booster"
           ? [validateTokenRef({ chain: details.token_chain, address: details.token_address })]
           : details.tokens;
-        const expectedCount = product.purpose === "token_booster" ? 1 : Number(productCode.slice(-1));
+        const expectedCount = product.purpose === "token_booster" || product.purpose === "featured_token" ? 1 : Number(productCode.slice(-1));
         if (refs.length !== expectedCount) return res.status(400).json({ error: `This package requires exactly ${expectedCount} token(s)` });
-        for (const ref of refs) {
-          const approved = await pool.query(
-            "SELECT 1 FROM approved_tokens WHERE chain=$1 AND lower(token_address)=lower($2) AND status='approved'",
-            [ref.chain, ref.address]
-          );
-          if (!approved.rows.length) return res.status(403).json({ error: `Token ${ref.chain}:${ref.address} must be approved before purchase` });
+        if (product.purpose !== "featured_token") {
+          for (const ref of refs) {
+            const approved = await pool.query(
+              "SELECT 1 FROM approved_tokens WHERE chain=$1 AND lower(token_address)=lower($2) AND status='approved'",
+              [ref.chain, ref.address]
+            );
+            if (!approved.rows.length) return res.status(403).json({ error: `Token ${ref.chain}:${ref.address} must be approved before purchase` });
+          }
         }
         details.tokens = refs;
       }
