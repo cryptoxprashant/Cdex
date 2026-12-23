@@ -441,12 +441,14 @@ export function registerCommerceRoutes(app) {
           : details.tokens;
         const expectedCount = product.purpose === "token_booster" || product.purpose === "featured_token" ? 1 : Number(productCode.slice(-1));
         if (refs.length !== expectedCount) return res.status(400).json({ error: `This package requires exactly ${expectedCount} token(s)` });
-        for (const ref of refs) {
-          const approved = await pool.query(
-            "SELECT 1 FROM approved_tokens WHERE chain=$1 AND lower(token_address)=lower($2) AND status='approved'",
-            [ref.chain, ref.address]
-          );
-          if (!approved.rows.length) return res.status(403).json({ error: `Token ${ref.chain}:${ref.address} must be approved before purchase` });
+        if (product.purpose !== "featured_token") {
+          for (const ref of refs) {
+            const approved = await pool.query(
+              "SELECT 1 FROM approved_tokens WHERE chain=$1 AND lower(token_address)=lower($2) AND status='approved'",
+              [ref.chain, ref.address]
+            );
+            if (!approved.rows.length) return res.status(403).json({ error: `Token ${ref.chain}:${ref.address} must be approved before purchase` });
+          }
         }
         details.tokens = refs;
       }
