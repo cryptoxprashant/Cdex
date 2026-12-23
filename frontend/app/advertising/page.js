@@ -48,7 +48,6 @@ export default function Advertising(){
    setWaitlistState({busy:false,message:data.already_joined?"This email and token are already on this package's waiting list.":"You're on the waiting list. No payment has been taken.",error:false});
   }catch(error){setWaitlistState({busy:false,message:error.message||"Unable to join the waiting list.",error:true});}
  };
- const selected=featuredPlans.find(x=>x.code===featuredCode)||featuredPlans[0];
  const selectedBoost=boosts.find(x=>x.name===boostPlan)||boosts[0];
  const premiumPrice=({"1":299,"2":499,"3":699})[premiumTier];
  const productCode=kind==="featured"?featuredCode:kind==="booster"?(boostPlan==="24 hours"?"booster_1d":boostPlan==="3 days"?"booster_3d":boostPlan==="7 days"?"booster_7d":"booster_30d"):`premium_info_${premiumTier}`;
