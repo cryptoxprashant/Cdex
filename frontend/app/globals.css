@@ -1108,3 +1108,33 @@
 .market-rankings .market-panel .icon-btn{padding:3px}
 .market-rankings .market-panel .row-arrow{padding:3px}
 .market-rankings .market-panel .table-foot{padding:9px 14px}
+
+
+/* Compact the four Market Overview summary cards on All Pairs only. */
+.main-area > .page-wrap:not(.coin-detail-page) > .stats-grid{
+  gap:10px;
+  margin:16px 0 18px;
+}
+.main-area > .page-wrap:not(.coin-detail-page) > .stats-grid > .stat-card{
+  min-height:78px;
+  padding:11px 14px;
+  border-radius:6px;
+}
+.main-area > .page-wrap:not(.coin-detail-page) > .stats-grid > .stat-card > span{
+  margin-bottom:7px;
+  font-size:8px;
+}
+.main-area > .page-wrap:not(.coin-detail-page) > .stats-grid > .stat-card > strong{
+  font-size:18px;
+  line-height:1.15;
+  letter-spacing:-.25px;
+}
+.main-area > .page-wrap:not(.coin-detail-page) > .stats-grid > .stat-card > small{
+  margin-top:5px;
+  font-size:9px;
+}
+@media(max-width:720px){
+  .main-area > .page-wrap:not(.coin-detail-page) > .stats-grid{gap:8px;margin:12px 0 15px}
+  .main-area > .page-wrap:not(.coin-detail-page) > .stats-grid > .stat-card{min-height:72px;padding:9px 10px}
+  .main-area > .page-wrap:not(.coin-detail-page) > .stats-grid > .stat-card > strong{font-size:16px}
+}
