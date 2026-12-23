@@ -4,8 +4,9 @@ import { useState } from "react";
 import Shell from "../shared/Shell";
 import CommerceOrderButton from "../shared/CommerceOrderButton";
 import { Check, ShieldCheck } from "lucide-react";
+import ProjectInformationFields from "../shared/ProjectInformationFields";
+import { PAYMENT_NETWORKS } from "../shared/ProjectInformationFields";
 
-const networks = ["Ethereum","BNB Chain","Solana","Base","Polygon","Arbitrum","Avalanche","Optimism","Sonic","Tron","Robinhood Chain","Sui","TON","Aptos","Sei","zkSync Era","Linea","Scroll","Mantle","Berachain"];
 const tiers = [["Single Token","299","1 token"],["Dual Token","499","2 tokens"],["Triple Token","699","3 tokens"]];
 
 export default function Premium() {
@@ -28,31 +29,12 @@ export default function Premium() {
           <label>Premium information package<select value={tier} onChange={e=>setTier(e.target.value)}>
             <option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option>
           </select></label>
-          <label>Project / token name<input required placeholder="Project or token name"/></label>
-          <label>Blockchain network<select required defaultValue=""><option value="" disabled>Select network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>
-          <label>Token contract address<input required placeholder="Token contract address"/></label>
-          {Number(tier)>=2&&<>
-            <label>Additional token 2 network<select required defaultValue=""><option value="" disabled>Select network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>
-            <label>Additional token 2 contract address<input required placeholder="Second token contract address"/></label>
-          </>}
-          {Number(tier)>=3&&<>
-            <label>Additional token 3 network<select required defaultValue=""><option value="" disabled>Select network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>
-            <label>Additional token 3 contract address<input required placeholder="Third token contract address"/></label>
-          </>}
-          <label>Contact email<input type="email" required placeholder="you@project.com"/></label>
-          <label>Website URL<input type="url" placeholder="https://project.com"/></label>
-          <label>X / Twitter URL<input type="url" placeholder="https://x.com/..."/></label>
-          <label>Telegram URL<input type="url" placeholder="https://t.me/..."/></label>
-          <label>Discord URL<input type="url" placeholder="https://discord.gg/..."/></label>
-          <label>Other social links<input placeholder="YouTube, Medium, GitHub…"/></label>
+          <ProjectInformationFields tier={tier}/>
         </div>
-        <label>Project description<textarea rows="4" placeholder="Project overview and official information"/></label>
         <div className="panel" style={{ marginTop: 14 }}>
           <div className="eyebrow">PAYMENT NETWORK</div>
           <label>Wallet network<select value={paymentNetwork} onChange={e=>setPaymentNetwork(e.target.value)}>
-            <option value="ethereum">Ethereum · USDT</option><option value="bsc">BNB Smart Chain · BSC-USD</option>
-            <option value="polygon">Polygon · USDT0</option><option value="solana">Solana · USDT SPL</option>
-            <option value="avalanche">Avalanche C-Chain · USDT</option>
+            {PAYMENT_NETWORKS.map(method=><option key={method.id} value={method.id}>{method.name} · {method.standard}</option>)}
           </select></label>
           <p className="payment-warning">Checkout is disabled while transaction verification is tested. Do not send funds. You can submit the project order for review without payment.</p>
         </div>
