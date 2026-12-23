@@ -189,13 +189,13 @@ export async function activateOrderPlacements(client, order) {
     other_links: details.other_social_links || details.other_links || "",
     artwork_url: details.artwork_url || ""
   };
-  const insert = async (type, ref = null) => {
+  const insert = async (type, ref = null, payload = publicPayload) => {
     await client.query(
       "INSERT INTO commerce_placements " +
       "(id, order_id, placement_type, chain, token_address, payload, starts_at, ends_at, status) " +
       "VALUES ($1,$2,$3,$4,$5,$6::jsonb,NOW(),$7,'active')",
       [crypto.randomUUID(), order.id, type, ref?.chain || null, ref?.address || null,
-        JSON.stringify(publicPayload), endsAt]
+        JSON.stringify(payload), endsAt]
     );
   };
   if (code.startsWith("banner_standard_")) return insert("banner");
@@ -225,7 +225,7 @@ export async function activateOrderPlacements(client, order) {
     while (used.has(slot) && slot <= capacity) slot++;
     if (slot > capacity) throw new Error(tier === "front"
       ? "All 14 Front Display positions are currently occupied"
-      : "All 16 Extended List positions are currently occupied");
+      : "Extended List has unlimited positions");
     publicPayload.placement_tier = tier;
     publicPayload.slot_number = slot;
     return insert(placementType, ref);
@@ -238,7 +238,15 @@ export async function activateOrderPlacements(client, order) {
   if (code.startsWith("premium_info_")) {
     const refs = details.tokens || [];
     if (!refs.length) throw new Error("Approved Premium order is missing token references");
-    for (const ref of refs) await insert("premium_information", ref);
+    for (const ref of refs) {
+      const tokenPayload = {
+        ...publicPayload,
+        project_name: ref.token_name || publicPayload.project_name,
+        token_name: ref.token_name || publicPayload.token_name,
+        token_symbol: ref.token_symbol || publicPayload.token_symbol
+      };
+      await insert("premium_information", ref, tokenPayload);
+    }
   }
 }
 
