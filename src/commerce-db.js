@@ -63,6 +63,23 @@ export async function initializeCommerceDatabase() {
       ON commerce_placements (chain, token_address, placement_type, ends_at)
       WHERE status='active';
 
+    CREATE TABLE IF NOT EXISTS banner_waitlist (
+      id UUID PRIMARY KEY,
+      contact_email TEXT NOT NULL,
+      project_name TEXT NOT NULL,
+      product_code TEXT NOT NULL CHECK (product_code IN ('banner_standard_1d','banner_standard_3d','banner_premium_15d')),
+      status TEXT NOT NULL DEFAULT 'waiting'
+        CHECK (status IN ('waiting','offered','accepted','expired','cancelled')),
+      offered_at TIMESTAMPTZ,
+      offer_expires_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS banner_waitlist_queue_idx
+      ON banner_waitlist (created_at ASC)
+      WHERE status='waiting';
+
     CREATE UNIQUE INDEX IF NOT EXISTS payment_invoices_one_pending_commerce_order_idx
       ON payment_invoices (commerce_order_id)
       WHERE commerce_order_id IS NOT NULL AND status='pending';
