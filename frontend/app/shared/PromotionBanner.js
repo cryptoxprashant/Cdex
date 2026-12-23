@@ -3,7 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
+const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
+
+const SOCIALS = [
+  ["Website", "website_url"],
+  ["X", "x_url"],
+  ["Telegram", "telegram_url"],
+  ["Discord", "discord_url"]
+];
 
 export default function PromotionBanner() {
   const [items, setItems] = useState([]);
@@ -16,7 +23,10 @@ export default function PromotionBanner() {
         const response = await fetch(API + "/api/promotions/banner", { cache: "no-store" });
         if (!response.ok) return;
         const rows = await response.json();
-        if (active) setItems(Array.isArray(rows) ? rows : []);
+        if (active) {
+          setItems(Array.isArray(rows) ? rows : []);
+          setIndex(current => Math.min(current, Math.max(0, rows.length - 1)));
+        }
       } catch {}
     }
     load();
@@ -31,18 +41,28 @@ export default function PromotionBanner() {
   }, [items.length]);
 
   const item = items.length ? items[index % items.length] : null;
-  const message = item?.payload?.ad_text || "Advertise on THE CDEX — CLICK HERE";
-  const href = item?.payload?.destination_url || "/advertising";
+  const payload = item?.payload || {};
+  const message = payload.ad_text || "Advertise on THE CDEX — CLICK HERE";
+  const href = payload.destination_url || payload.website_url || "/advertising";
   const premium = item?.placement_type === "premium_banner";
+  const socials = SOCIALS.filter(([, key]) => /^https:\/\//i.test(String(payload[key] || "")));
 
   return <div className="promo-strip">
-    {item ? <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel={href.startsWith("http") ? "noreferrer" : undefined}>
+    {item ? <div className="promo-content">
       <span className="promo-live">{premium ? "PREMIUM SPONSORED" : "SPONSORED"}</span>
-      <span className="promo-marquee">{item.payload?.project_name ? item.payload.project_name + " — " : ""}<b>{message}</b></span>
+      {payload.artwork_url && <a className="promo-artwork" href={payload.artwork_url} target="_blank" rel="noreferrer" aria-label="View sponsored artwork">
+        <img src={payload.artwork_url} alt={payload.project_name ? payload.project_name + " banner artwork" : "Sponsored banner artwork"}/>
+      </a>}
+      <Link className="promo-copy" href={href} target={href.startsWith("http") ? "_blank" : undefined} rel={href.startsWith("http") ? "noreferrer" : undefined}>
+        {payload.project_name && <b>{payload.project_name} — </b>}{message}
+      </Link>
+      {socials.length > 0 && <nav className="promo-socials" aria-label="Advertiser social links">
+        {socials.map(([label, key]) => <a key={key} href={payload[key]} target="_blank" rel="noreferrer">{label}</a>)}
+      </nav>}
       <span className="promo-arrow">↗</span>
-    </a> : <Link href="/advertising">
+    </div> : <Link href="/advertising" className="promo-content">
       <span className="promo-live">THE CDEX</span>
-      <span className="promo-marquee">Multi-chain market discovery · Token promotion · Community — <b>Advertise on THE CDEX — CLICK HERE</b></span>
+      <span className="promo-copy">Multi-chain market discovery · Token promotion · Community — <b>Advertise on THE CDEX — CLICK HERE</b></span>
       <span className="promo-arrow">↗</span>
     </Link>}
   </div>;
