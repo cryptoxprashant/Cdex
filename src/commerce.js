@@ -18,6 +18,10 @@ export const COMMERCE_PRODUCTS = Object.freeze({
   banner_standard_1d: { amount: 99, purpose: "advertising", label: "Scrolling banner · 24 hours" },
   banner_standard_3d: { amount: 199, purpose: "advertising", label: "Scrolling banner · 3 days" },
   banner_premium_15d: { amount: 599, purpose: "advertising", label: "Premium scrolling banner · 15 days" },
+  featured_token_1d: { amount: 99, purpose: "featured_token", label: "Featured Token · 1 day" },
+  featured_token_3d: { amount: 199, purpose: "featured_token", label: "Featured Token · 3 days" },
+  featured_token_15d: { amount: 599, purpose: "featured_token", label: "Featured Token · 15 days" },
+  featured_token_lifetime: { amount: 5999, purpose: "featured_token", label: "Featured Token · Lifetime" },
   booster_1d: { amount: 20, purpose: "token_booster", label: "Token Booster · 24 hours" },
   booster_3d: { amount: 50, purpose: "token_booster", label: "Token Booster · 3 days" },
   booster_7d: { amount: 100, purpose: "token_booster", label: "Token Booster · 7 days" },
@@ -145,7 +149,9 @@ function validateTokenRef(item) {
 export function placementDuration(productCode) {
   if (productCode === "banner_standard_1d" || productCode === "booster_1d") return 1;
   if (productCode === "banner_standard_3d" || productCode === "booster_3d") return 3;
-  if (productCode === "banner_premium_15d") return 15;
+  if (productCode === "banner_premium_15d" || productCode === "featured_token_15d") return 15;
+  if (productCode === "featured_token_1d") return 1;
+  if (productCode === "featured_token_3d") return 3;
   if (productCode === "booster_7d") return 7;
   if (productCode === "booster_30d") return 30;
   return null;
@@ -182,6 +188,11 @@ export async function activateOrderPlacements(client, order) {
   };
   if (code.startsWith("banner_standard_")) return insert("banner");
   if (code === "banner_premium_15d") return insert("premium_banner");
+  if (code.startsWith("featured_token_")) {
+    const ref = (details.tokens || [])[0];
+    if (!ref) throw new Error("Featured Token order is missing its token reference");
+    return insert("featured_token", ref);
+  }
   if (code.startsWith("booster_")) {
     const ref = (details.tokens || [])[0];
     if (!ref) throw new Error("Approved Booster order is missing its token reference");
@@ -229,11 +240,13 @@ export function registerCommerceRoutes(app) {
     try {
       const result = await pool.query(
         "SELECT DISTINCT ON (lower(chain), lower(token_address)) chain, token_address, " +
-        "payload->>'project_name' AS project_name, payload->>'token_name' AS token_name, starts_at " +
-        "FROM commerce_placements WHERE placement_type='premium_information' AND status='active' " +
+        "payload->>'project_name' AS project_name, payload->>'token_name' AS token_name, " +
+        "payload->>'website_url' AS website_url, payload->>'x_url' AS x_url, " +
+        "payload->>'telegram_url' AS telegram_url, starts_at, ends_at " +
+        "FROM commerce_placements WHERE placement_type='featured_token' AND status='active' " +
         "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) " +
         "AND chain IS NOT NULL AND token_address IS NOT NULL " +
-        "ORDER BY lower(chain), lower(token_address), starts_at DESC LIMIT 30"
+        "ORDER BY lower(chain), lower(token_address), starts_at DESC"
       );
       res.json(result.rows);
     } catch { res.status(500).json({ error: "Unable to load featured tokens" }); }
@@ -420,11 +433,11 @@ export function registerCommerceRoutes(app) {
       if (product.purpose === "advertising" && !details.ad_text) {
         return res.status(400).json({ error: "Advertising message is required" });
       }
-      if (product.purpose === "token_booster" || product.purpose === "premium_information") {
+      if (product.purpose === "token_booster" || product.purpose === "premium_information" || product.purpose === "featured_token") {
         const refs = product.purpose === "token_booster"
           ? [validateTokenRef({ chain: details.token_chain, address: details.token_address })]
           : details.tokens;
-        const expectedCount = product.purpose === "token_booster" ? 1 : Number(productCode.slice(-1));
+        const expectedCount = product.purpose === "token_booster" || product.purpose === "featured_token" ? 1 : Number(productCode.slice(-1));
         if (refs.length !== expectedCount) return res.status(400).json({ error: `This package requires exactly ${expectedCount} token(s)` });
         for (const ref of refs) {
           const approved = await pool.query(
