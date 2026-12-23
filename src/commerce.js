@@ -203,6 +203,22 @@ export async function activateOrderPlacements(client, order) {
     other_links: details.other_social_links || details.other_links || "",
     artwork_url: details.artwork_url || ""
   };
+  const tokenPayloadFor = ref => ({
+    ...publicPayload,
+    project_name: ref?.project_name || ref?.token_name || publicPayload.project_name,
+    token_name: ref?.token_name || publicPayload.token_name,
+    token_symbol: ref?.token_symbol || publicPayload.token_symbol,
+    project_description: ref?.project_description || publicPayload.project_description,
+    website_url: ref?.website_url || publicPayload.website_url,
+    x_url: ref?.x_url || publicPayload.x_url, telegram_url: ref?.telegram_url || publicPayload.telegram_url,
+    discord_url: ref?.discord_url || publicPayload.discord_url, instagram_url: ref?.instagram_url || "",
+    facebook_url: ref?.facebook_url || "", youtube_url: ref?.youtube_url || "",
+    medium_url: ref?.medium_url || "", github_url: ref?.github_url || "",
+    reddit_url: ref?.reddit_url || "", tiktok_url: ref?.tiktok_url || "",
+    other_links: ref?.other_social_links || publicPayload.other_links,
+    project_logo_url: ref?.project_logo_url || "", logo_url: ref?.project_logo_url || "",
+    token_background_url: ref?.token_background_url || ""
+  });
   const insert = async (type, ref = null, payload = publicPayload) => {
     await client.query(
       "INSERT INTO commerce_placements " +
@@ -219,7 +235,7 @@ export async function activateOrderPlacements(client, order) {
     if (!ref) throw new Error("Lifetime Featured order is missing its token reference");
     publicPayload.placement_tier = "lifetime";
     publicPayload.slot_number = 0;
-    return insert("lifetime_featured", ref);
+    return insert("lifetime_featured", ref, tokenPayloadFor(ref));
   }
   if (code.startsWith("front_featured_") || code.startsWith("extended_featured_")) {
     const ref = (details.tokens || [])[0];
@@ -242,7 +258,7 @@ export async function activateOrderPlacements(client, order) {
       : "Extended List has unlimited positions");
     publicPayload.placement_tier = tier;
     publicPayload.slot_number = slot;
-    return insert(placementType, ref);
+    return insert(placementType, ref, tokenPayloadFor(ref));
   }
   if (code.startsWith("booster_")) {
     const ref = (details.tokens || [])[0];
