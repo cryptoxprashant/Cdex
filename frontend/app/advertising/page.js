@@ -4,12 +4,13 @@ import Shell from "../shared/Shell";
 import CommerceOrderButton from "../shared/CommerceOrderButton";
 import { useEffect, useState } from "react";
 import { Star, ShieldCheck, TrendingUp } from "lucide-react";
+import ProjectInformationFields, { PAYMENT_NETWORKS } from "../shared/ProjectInformationFields";
 
-const networks=["Ethereum","BNB Chain","Solana","Base","Polygon","Arbitrum","Avalanche","Optimism","Sonic","Tron","Robinhood Chain","Sui","TON","Aptos","Sei","zkSync Era","Linea","Scroll","Mantle","Berachain"];
 const featuredPlans=[
  {tier:"front",code:"front_featured_1d",name:"Front Display · 1 Day",price:199,detail:"One of 14 high-visibility positions · 24 hours"},
  {tier:"front",code:"front_featured_3d",name:"Front Display · 3 Days",price:399,detail:"One of 14 high-visibility positions · 3 days"},
  {tier:"front",code:"front_featured_7d",name:"Front Display · 7 Days",price:799,detail:"One of 14 high-visibility positions · 7 days"},
+ {tier:"lifetime",code:"lifetime_featured",name:"Lifetime Featured",price:5999,detail:"Pinned at the very top · lifetime placement · no expiry"},
  {tier:"extended",code:"extended_featured_1d",name:"Extended List · 1 Day",price:49,detail:"One of 16 arrow-menu positions · 24 hours"},
  {tier:"extended",code:"extended_featured_3d",name:"Extended List · 3 Days",price:99,detail:"One of 16 arrow-menu positions · 3 days"},
  {tier:"extended",code:"extended_featured_7d",name:"Extended List · 7 Days",price:199,detail:"One of 16 arrow-menu positions · 7 days"}
@@ -36,7 +37,7 @@ export default function Advertising(){
  const selected=featuredPlans.find(x=>x.code===featuredCode)||featuredPlans[0];
  const selectedTier=selected.tier==="front"?"front":"extended";
  const selectedCapacity=capacity?.[selectedTier];
- const selectedTierFull=Boolean(selectedCapacity?.full);
+ const selectedTierFull=selected.tier!=="lifetime" && Boolean(selectedCapacity?.full);
  const submitWaitlist=async(e)=>{
   e.preventDefault();setWaitlistState({busy:true,message:"",error:false});
   try{
@@ -78,50 +79,12 @@ export default function Advertising(){
   <h1>Featured Tokens on THE CDEX</h1>
   <p className="subtitle">Promote your token in the global Featured Tokens selector, visible across every public page, including All Pairs and Coin Details.</p>
   <div className="ad-banner"><div><span className="ad-tag">GLOBAL TOKEN DISCOVERY</span><h2>Put your token in front of market explorers.</h2><p>Approved tokens appear in the Featured Tokens bar across THE CDEX. Traders can select a token to open its existing Coin Details workspace.</p></div><Star size={42} color="#d7b45f"/></div>
-  <section className="panel" style={{padding:14,marginTop:12}}><h2>Featured Front Display · 14 positions</h2><p className="muted">These tokens appear immediately in the main bar, without opening the arrow menu. Higher-visibility placement has separate premium pricing.</p><div className="pricing-grid" style={{gridTemplateColumns:"repeat(3,minmax(0,1fr))"}}>{featuredPlans.filter(plan=>plan.tier==="front").map(plan=><div className="price-card" key={plan.code}><span className="tier-label">{plan.name}</span><strong>{plan.price} <small>USDT</small></strong><p>{plan.detail}</p></div>)}</div><h2 style={{marginTop:18}}>Featured Extended List · 16 positions</h2><p className="muted">These tokens appear inside the dropdown after a visitor clicks the arrow. Lower-cost placement for positions 15–30.</p><div className="pricing-grid" style={{gridTemplateColumns:"repeat(3,minmax(0,1fr))"}}>{featuredPlans.filter(plan=>plan.tier==="extended").map(plan=><div className="price-card" key={plan.code}><span className="tier-label">{plan.name}</span><strong>{plan.price} <small>USDT</small></strong><p>{plan.detail}</p></div>)}</div></section>
+  <section className="panel" style={{padding:14,marginTop:12}}><h2>Featured Front Display · 14 positions</h2><p className="muted">These tokens appear immediately in the main bar, without opening the arrow menu. Higher-visibility placement has separate premium pricing.</p><div className="pricing-grid" style={{gridTemplateColumns:"repeat(3,minmax(0,1fr))"}}>{featuredPlans.filter(plan=>plan.tier==="front").map(plan=><div className="price-card" key={plan.code}><span className="tier-label">{plan.name}</span><strong>{plan.price} <small>USDT</small></strong><p>{plan.detail}</p></div>)}</div><h2 style={{marginTop:18}}>Featured Extended List</h2><p className="muted">These tokens appear inside the dropdown after a visitor clicks the arrow. Extended List placements are not limited to a fixed number of positions.</p><div className="pricing-grid" style={{gridTemplateColumns:"repeat(3,minmax(0,1fr))"}}>{featuredPlans.filter(plan=>plan.tier==="extended").map(plan=><div className="price-card" key={plan.code}><span className="tier-label">{plan.name}</span><strong>{plan.price} <small>USDT</small></strong><p>{plan.detail}</p></div>)}</div></section>
   <section className="panel" style={{padding:14,marginTop:12}}><h2>How Featured Token approval works</h2><p className="muted">Submit your token details and complete payment. Every submission is reviewed by an administrator before publication. The system assigns the next available position in the selected tier after payment verification and admin approval. Timed placements automatically expire.</p></section>
   <section className="panel form-panel" id="order"><h2>Advertising order</h2><p className="muted">Provide the token's correct network and contract address. Token must already be approved for CDEX listing.</p>
    <form id="cdex-ad-order-form" onSubmit={e=>e.preventDefault()}>
     <div className="form-grid">
      <label>Product<select value={kind} onChange={e=>setKind(e.target.value)}><option value="featured">Featured Token placement</option><option value="premium">Premium Token Information</option></select></label>
      {kind==="featured"?<label>Featured Token package<select value={featuredCode} onChange={e=>setFeaturedCode(e.target.value)}>{featuredPlans.map(plan=><option key={plan.code} value={plan.code}>{plan.name} — {plan.price.toLocaleString("en-US")} USDT</option>)}</select></label>:<label>Premium information package<select value={premiumTier} onChange={e=>setPremiumTier(e.target.value)}><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
-     <label>Project / token name<input required placeholder="Project or token name"/></label>
-     <label>Token symbol<input required name="token_symbol" placeholder="e.g. CDEX" maxLength={20}/></label>
-     <label>Blockchain network<select required defaultValue=""><option value="" disabled>Select token network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>
-     <label>Token contract address<input required placeholder="Token contract address"/></label>
-     {kind==="premium"&&Number(premiumTier)>=2&&<label>Additional token 2 network<select defaultValue=""><option value="" disabled>Select network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>}
-     {kind==="premium"&&Number(premiumTier)>=2&&<label>Additional token 2 contract address<input placeholder="Second token contract address"/></label>}
-     {kind==="premium"&&Number(premiumTier)>=3&&<label>Additional token 3 network<select defaultValue=""><option value="" disabled>Select network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>}
-     {kind==="premium"&&Number(premiumTier)>=3&&<label>Additional token 3 contract address<input placeholder="Third token contract address"/></label>}
-     <label>Contact email<input type="email" required placeholder="you@project.com"/></label>
-     <label>Website URL<input type="url" placeholder="https://project.com"/></label>
-     <label>X / Twitter URL<input type="url" placeholder="https://x.com/..."/></label>
-     <label>Telegram URL<input type="url" placeholder="https://t.me/..."/></label>
-     <label>Discord URL<input type="url" placeholder="https://discord.gg/..."/></label>
-    </div>
-    <label style={{marginTop:10}}>Project description<textarea rows="3" placeholder="Briefly describe the project"/></label>
-    <div className="payment-panel"><div className="eyebrow">PAYMENT METHOD</div><h3>Pay with supported stablecoin</h3><p className="muted">Choose the wallet network used to authenticate and receive the payment invoice.</p>
-     <div className="payment-network-grid">{[{id:"ethereum",name:"Ethereum",standard:"USDT · ERC-20"},{id:"bsc",name:"BNB Chain",standard:"BSC-USD · BEP-20"},{id:"polygon",name:"Polygon",standard:"USDT0 · Polygon"},{id:"solana",name:"Solana",standard:"USDT · SPL"}].map(method=><button type="button" key={method.id} className={paymentNetwork===method.id?"payment-network selected":"payment-network"} onClick={()=>setPaymentNetwork(method.id)}><b>{method.name}</b><span>{method.standard}</span></button>)}</div>
-     <p className="payment-warning">Check the network, token, amount, receiver address and invoice expiry before sending funds. Payment verification is followed by separate admin approval.</p>
-    </div>
-    {kind==="featured"&&selectedTierFull&&<div className="waitlist-panel">
-      <h3>{selected.tier==="front"?"Front Display":"Extended List"} is currently full</h3>
-      <p className="muted">All {selectedCapacity?.capacity} positions are occupied. Join the waiting list for this tier and package. Availability is checked automatically every 30 seconds. No payment is taken to join.</p>
-      <form onSubmit={submitWaitlist}>
-       <div className="form-grid">
-        <label>Project / token name<input required value={waitlistForm.project_name} onChange={e=>setWaitlistForm(v=>({...v,project_name:e.target.value}))} placeholder="Project or token name"/></label>
-        <label>Token symbol<input required maxLength={20} value={waitlistForm.token_symbol} onChange={e=>setWaitlistForm(v=>({...v,token_symbol:e.target.value.toUpperCase()}))} placeholder="e.g. CDEX"/></label>
-        <label>Contact email<input required type="email" value={waitlistForm.contact_email} onChange={e=>setWaitlistForm(v=>({...v,contact_email:e.target.value}))} placeholder="you@project.com"/></label>
-       </div>
-       <button type="submit" disabled={waitlistState.busy} className="payment-network" style={{marginTop:10}}>{waitlistState.busy?"Joining…":"Join waiting list"}</button>
-       {waitlistState.message&&<p className={"waitlist-status"+(waitlistState.error?" error":"")}>{waitlistState.message}</p>}
-      </form>
-     </div>}
-    {kind==="featured"&&!selectedTierFull&&<p className="muted" style={{margin:"10px 0"}}>{selectedCapacity?selectedCapacity.available+" of "+selectedCapacity.capacity+" "+(selected.tier==="front"?"Front Display":"Extended List")+" positions available.":"Checking live Featured Token availability…"}</p>}
-    <div className="order-total"><span>{productLabel} · {price.toLocaleString("en-US")} USDT</span><strong>{price.toLocaleString("en-US")} USDT</strong></div>
-    {kind==="featured"&&selectedTierFull?<p className="payment-warning">Checkout is paused for this full tier. Join the waiting list above.</p>:<CommerceOrderButton productCode={productCode} formId="cdex-ad-order-form" paymentNetwork={paymentNetwork} label="Connect wallet and submit order"/>}
-   </form>
-  </section>
-  <div className="bottom-grid" style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10,marginTop:12}}><div className="panel service-card"><ShieldCheck/><h3>Admin review before activation</h3><p className="muted">Payment does not automatically publish a Featured Token. Admin approval is required.</p></div><div className="panel service-card"><TrendingUp/><h3>Clear promotional placement</h3><p className="muted">Featured visibility is labelled and does not alter organic rankings, prices or trading volume.</p></div></div>
- </div></Shell>;
-}
+     <ProjectInformationFields tier={kind==="premium"?premiumTier:1}/>
+
