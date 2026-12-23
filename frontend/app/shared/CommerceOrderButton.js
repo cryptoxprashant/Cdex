@@ -76,17 +76,7 @@ export async function connectAndAuthenticate(chain, selectedProvider = null) {
 }
 
 function collectFormDetails(form) {
-  const values = {};
-  for (const label of form.querySelectorAll("label")) {
-    const control = label.querySelector("input, textarea, select");
-    if (!control || control.type === "file") continue;
-    const key = (label.childNodes[0]?.textContent || "").trim().toLowerCase();
-    values[key] = control.value?.trim?.() ?? "";
-  }
-  const pick = (...parts) => {
-    const entry = Object.entries(values).find(([key]) => parts.some(part => key.startsWith(part)));
-    return entry?.[1] || "";
-  };
+  const get = name => String(form.elements.namedItem(name)?.value || "").trim();
   const chainCodes = {
     "ethereum": "ethereum", "bnb chain": "bsc", "solana": "solana", "base": "base",
     "polygon": "polygon", "arbitrum": "arbitrum", "avalanche": "avalanche",
@@ -95,42 +85,28 @@ function collectFormDetails(form) {
     "sei": "sei", "zksync era": "zksync", "linea": "linea", "scroll": "scroll",
     "mantle": "mantle", "berachain": "berachain"
   };
-  const tokenRefs = [];
-  for (let index = 1; index <= 3; index++) {
-    const networkLabel = index === 1 ? "blockchain network" : `token ${index} blockchain network`;
-    const addressLabel = index === 1 ? "token contract address" : `token ${index} contract address`;
-    const nameLabel = index === 1 ? "project / token name" : `token ${index} name`;
-    const symbolLabel = index === 1 ? "token symbol" : `token ${index} symbol`;
-    const networkName = pick(networkLabel).toLowerCase();
-    const address = pick(addressLabel);
-    const tokenName = pick(nameLabel);
-    const tokenSymbol = pick(symbolLabel).toUpperCase();
-    if (networkName && address) tokenRefs.push({ chain: chainCodes[networkName] || networkName.replaceAll(" ", "_"), address, token_name: tokenName, token_symbol: tokenSymbol });
+  const socialFields = ["website_url","x_url","telegram_url","discord_url","instagram_url","facebook_url","youtube_url","medium_url","github_url","reddit_url","tiktok_url","other_social_links"];
+  const tokens = [];
+  for (let n=1;n<=3;n++) {
+    const name=get(`token_${n}_name`), symbol=get(`token_${n}_symbol`).toUpperCase();
+    const network=get(`token_${n}_network`).toLowerCase(), address=get(`token_${n}_address`);
+    if (!name && !network && !address) continue;
+    const token={chain:chainCodes[network]||network.replaceAll(" ","_"),address,token_name:name,token_symbol:symbol,
+      project_name:name,project_description:get(`token_${n}_description`)};
+    for (const field of socialFields) token[field]=get(`token_${n}_${field}`);
+    tokens.push(token);
   }
+  const first=tokens[0]||{};
   return {
-    tokens: tokenRefs,
-    project_name: pick("project / token name"),
-    token_name: pick("project / token name"),
-    token_symbol: pick("token symbol").toUpperCase(),
-    contact_email: pick("contact email"),
-    token_chain: chainCodes[pick("blockchain network").toLowerCase()] || pick("blockchain network").toLowerCase().replaceAll(" ", "_"),
-    token_address: pick("token contract address"),
-    website_url: pick("website url"),
-    destination_url: pick("destination url"),
-    x_url: pick("x / twitter url"),
-    telegram_url: pick("telegram url"),
-    discord_url: pick("discord url"),
-    instagram_url: pick("instagram url"),
-    facebook_url: pick("facebook url"),
-    youtube_url: pick("youtube url"),
-    medium_url: pick("medium url"),
-    github_url: pick("github url"),
-    reddit_url: pick("reddit url"),
-    tiktok_url: pick("tiktok url"),
-    other_social_links: pick("other social links"),
-    other_links: pick("other social links"),
-    ad_text: pick("advertising message / banner text"),
-    project_description: pick("project description")
+    tokens, project_name:first.project_name||"", token_name:first.token_name||"", token_symbol:first.token_symbol||"",
+    contact_email:get("contact_email"), token_chain:first.chain||"", token_address:first.address||"",
+    website_url:first.website_url||"", x_url:first.x_url||"", telegram_url:first.telegram_url||"",
+    discord_url:first.discord_url||"", instagram_url:first.instagram_url||"", facebook_url:first.facebook_url||"",
+    youtube_url:first.youtube_url||"", medium_url:first.medium_url||"", github_url:first.github_url||"",
+    reddit_url:first.reddit_url||"", tiktok_url:first.tiktok_url||"",
+    other_social_links:first.other_social_links||"", other_links:first.other_social_links||"",
+    project_description:first.project_description||"", ad_text:get("advertising message / banner text"),
+    destination_url:get("destination url")
   };
 }
 
@@ -159,20 +135,27 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
       if (productCode.startsWith("booster_") && (!details.token_chain || !details.token_address)) throw new Error("Select the token network and enter its contract address for Token Booster.");
       const auth = await connectAndAuthenticate(chain);
       setSession(auth.session);
-      // The isolated 10 USDT staging test must not upload or publish banner artwork.
-      const artworkFile = productCode === "test_banner_10" ? null : form.querySelector('input[type="file"]')?.files?.[0];
-      if (artworkFile) {
+      // Upload each token's logo/background independently. Test-only checkout never publishes artwork.
+      const uploadArtwork = async (file, assetName) => {
+        if (!file || productCode === "test_banner_10") return "";
         const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/gif"];
-        if (!allowedTypes.includes(artworkFile.type)) throw new Error("Artwork must be PNG, JPG, WEBP or GIF.");
-        if (artworkFile.size > 5 * 1024 * 1024) throw new Error("Artwork must be 5 MB or smaller.");
-        const safeName = artworkFile.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100);
-        const blob = await upload(`cdex-advertising-assets/${auth.wallet}/${Date.now()}-${safeName}`, artworkFile, {
-          access: "public",
-          handleUploadUrl: "/api/blob/upload",
-          clientPayload: JSON.stringify({ session: auth.session }),
-          contentType: artworkFile.type
+        if (!allowedTypes.includes(file.type)) throw new Error("Artwork must be PNG, JPG, WEBP or GIF.");
+        if (file.size > 5 * 1024 * 1024) throw new Error("Each image must be 5 MB or smaller.");
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100);
+        const blob = await upload(`cdex-advertising-assets/${auth.wallet}/${Date.now()}-${assetName}-${safeName}`, file, {
+          access: "public", handleUploadUrl: "/api/blob/upload",
+          clientPayload: JSON.stringify({ session: auth.session }), contentType: file.type
         });
-        details.artwork_url = blob.url;
+        return blob.url;
+      };
+      if (productCode !== "test_banner_10") {
+        for (let index=0; index<details.tokens.length; index++) {
+          const n=index+1, token=details.tokens[index];
+          token.project_logo_url = await uploadArtwork(form.elements.namedItem(`token_${n}_logo_file`)?.files?.[0], `token-${n}-logo`);
+          token.token_background_url = await uploadArtwork(form.elements.namedItem(`token_${n}_background_file`)?.files?.[0], `token-${n}-background`);
+        }
+        const bannerArtwork = form.querySelector('input[name="artwork_file"], input[name="banner_file"]')?.files?.[0];
+        if (bannerArtwork) details.artwork_url = await uploadArtwork(bannerArtwork, "banner");
       }
       setCapacityFull(false);
       const created = await post("/api/commerce/orders", { product_code: productCode, details }, auth.session);
