@@ -19,7 +19,7 @@ export default function FeaturedTokensBar() {
     const timer = setInterval(load, 60000);
     return () => { live = false; clearInterval(timer); };
   }, []);
-  return <section className="cdex-featured-bar" aria-label="Featured tokens">
+  return <><style jsx global>{`.cdex-featured-bar{display:flex;align-items:center;gap:14px;min-height:54px;padding:7px 18px;background:#090e18;border-bottom:1px solid #202a39;overflow:hidden}.cdex-featured-heading{display:flex;align-items:center;gap:7px;flex:0 0 auto;color:#d6b45d;font-size:10px;font-weight:800;letter-spacing:.1em}.cdex-featured-heading small{font-size:9px;color:#8793a5;background:#182233;border-radius:10px;padding:2px 6px}.cdex-featured-list{display:flex;align-items:center;gap:7px;overflow-x:auto;min-width:0;scrollbar-width:thin}.cdex-featured-token{display:flex;align-items:center;gap:7px;flex:0 0 auto;padding:5px 9px;border:1px solid #273347;border-radius:5px;background:#101a29;color:#e8edf5;text-decoration:none;font-size:11px;max-width:180px}.cdex-featured-token:hover{border-color:#d6b45d;background:#172438}.cdex-featured-avatar{width:23px;height:23px;display:grid;place-items:center;border-radius:50%;background:#263b59;color:#dbe8ff;font-size:9px;font-weight:800}.cdex-featured-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cdex-featured-empty{font-size:11px;color:#7f8da2;padding:7px}@media(max-width:700px){.cdex-featured-bar{align-items:flex-start;flex-direction:column;gap:5px;padding:8px 12px}.cdex-featured-list{width:100%}}`}</style><section className="cdex-featured-bar" aria-label="Featured tokens">
     <div className="cdex-featured-heading"><Star size={14}/><span>FEATURED TOKENS</span><small>{tokens.length}</small></div>
     <div className="cdex-featured-list">
       {!tokens.length && <span className="cdex-featured-empty">{loaded ? "No approved featured tokens yet" : "Loading featured tokens…"}</span>}
@@ -35,5 +35,5 @@ export default function FeaturedTokensBar() {
         </Link>;
       })}
     </div>
-  </section>;
+  </section></>;
 }
