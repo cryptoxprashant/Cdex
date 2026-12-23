@@ -22,12 +22,14 @@ export default function PremiumTokenProfile({ chain, address }) {
   const data = profile?.payload || {};
   const logo = data.project_logo_url || data.logo_url || data.logo || "";
   const links = [
-    ["Website", data.website_url],
-    ["X / Twitter", data.x_url],
-    ["Telegram", data.telegram_url],
-    ["Discord", data.discord_url]
+    ["Website", data.website_url], ["X / Twitter", data.x_url],
+    ["Telegram", data.telegram_url], ["Discord", data.discord_url],
+    ["Instagram", data.instagram_url], ["Facebook", data.facebook_url],
+    ["YouTube", data.youtube_url], ["Medium", data.medium_url],
+    ["GitHub", data.github_url], ["Reddit", data.reddit_url],
+    ["TikTok", data.tiktok_url], ["Other links", data.other_links || data.other_social_links]
   ];
-  return <div className="premium-profile showcase-profile">
+  return <div className="premium-profile showcase-profile" style={data.token_background_url ? {backgroundImage:`linear-gradient(rgba(7,13,22,.88),rgba(7,13,22,.94)),url("${data.token_background_url}")`,backgroundSize:"cover",backgroundPosition:"center"} : undefined}>
     <div className="premium-profile-main">
       <div className="premium-project-logo">{logo ? <img src={logo} alt="Verified project logo"/> : <span>LOGO</span>}</div>
       <div className="premium-project-copy">
