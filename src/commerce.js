@@ -18,10 +18,12 @@ export const COMMERCE_PRODUCTS = Object.freeze({
   banner_standard_1d: { amount: 99, purpose: "advertising", label: "Scrolling banner · 24 hours" },
   banner_standard_3d: { amount: 199, purpose: "advertising", label: "Scrolling banner · 3 days" },
   banner_premium_15d: { amount: 599, purpose: "advertising", label: "Premium scrolling banner · 15 days" },
-  featured_token_1d: { amount: 99, purpose: "featured_token", label: "Featured Token · 1 day" },
-  featured_token_3d: { amount: 199, purpose: "featured_token", label: "Featured Token · 3 days" },
-  featured_token_15d: { amount: 599, purpose: "featured_token", label: "Featured Token · 15 days" },
-  featured_token_lifetime: { amount: 5999, purpose: "featured_token", label: "Featured Token · Lifetime" },
+  front_featured_1d: { amount: 199, purpose: "featured_token", label: "Front Display · 1 day" },
+  front_featured_3d: { amount: 399, purpose: "featured_token", label: "Front Display · 3 days" },
+  front_featured_7d: { amount: 799, purpose: "featured_token", label: "Front Display · 7 days" },
+  extended_featured_1d: { amount: 49, purpose: "featured_token", label: "Extended List · 1 day" },
+  extended_featured_3d: { amount: 99, purpose: "featured_token", label: "Extended List · 3 days" },
+  extended_featured_7d: { amount: 199, purpose: "featured_token", label: "Extended List · 7 days" },
   booster_1d: { amount: 20, purpose: "token_booster", label: "Token Booster · 24 hours" },
   booster_3d: { amount: 50, purpose: "token_booster", label: "Token Booster · 3 days" },
   booster_7d: { amount: 100, purpose: "token_booster", label: "Token Booster · 7 days" },
@@ -149,9 +151,10 @@ function validateTokenRef(item) {
 export function placementDuration(productCode) {
   if (productCode === "banner_standard_1d" || productCode === "booster_1d") return 1;
   if (productCode === "banner_standard_3d" || productCode === "booster_3d") return 3;
-  if (productCode === "banner_premium_15d" || productCode === "featured_token_15d") return 15;
-  if (productCode === "featured_token_1d") return 1;
-  if (productCode === "featured_token_3d") return 3;
+  if (productCode === "banner_premium_15d") return 15;
+  if (/^(front|extended)_featured_.*_1d$/.test(productCode)) return 1;
+  if (/^(front|extended)_featured_.*_3d$/.test(productCode)) return 3;
+  if (/^(front|extended)_featured_.*_7d$/.test(productCode)) return 7;
   if (productCode === "booster_7d") return 7;
   if (productCode === "booster_30d") return 30;
   return null;
@@ -189,10 +192,28 @@ export async function activateOrderPlacements(client, order) {
   };
   if (code.startsWith("banner_standard_")) return insert("banner");
   if (code === "banner_premium_15d") return insert("premium_banner");
-  if (code.startsWith("featured_token_")) {
+  if (code.startsWith("front_featured_") || code.startsWith("extended_featured_")) {
     const ref = (details.tokens || [])[0];
     if (!ref) throw new Error("Featured Token order is missing its token reference");
-    return insert("featured_token", ref);
+    const tier = code.startsWith("front_featured_") ? "front" : "extended";
+    const capacity = tier === "front" ? 14 : 16;
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('cdex-featured-' || $1))", [tier]);
+    const placementType = tier === "front" ? "front_featured" : "extended_featured";
+    const occupied = await client.query(
+      "SELECT (payload->>'slot_number')::int AS slot_number FROM commerce_placements " +
+      "WHERE placement_type=$1 AND status='active' AND starts_at <= NOW() " +
+      "AND (ends_at IS NULL OR ends_at > NOW())",
+      [placementType]
+    );
+    const used = new Set(occupied.rows.map(row => Number(row.slot_number)).filter(Number.isInteger));
+    let slot = 1;
+    while (used.has(slot) && slot <= capacity) slot++;
+    if (slot > capacity) throw new Error(tier === "front"
+      ? "All 14 Front Display positions are currently occupied"
+      : "All 16 Extended List positions are currently occupied");
+    publicPayload.placement_tier = tier;
+    publicPayload.slot_number = slot;
+    return insert(placementType, ref);
   }
   if (code.startsWith("booster_")) {
     const ref = (details.tokens || [])[0];
@@ -244,10 +265,11 @@ export function registerCommerceRoutes(app) {
         "payload->>'project_name' AS project_name, payload->>'token_name' AS token_name, payload->>'token_symbol' AS token_symbol, " +
         "payload->>'website_url' AS website_url, payload->>'x_url' AS x_url, " +
         "payload->>'telegram_url' AS telegram_url, starts_at, ends_at " +
-        "FROM commerce_placements WHERE placement_type='featured_token' AND status='active' " +
+        "FROM commerce_placements WHERE placement_type IN ('front_featured','extended_featured') AND status='active' " +
         "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) " +
         "AND chain IS NOT NULL AND token_address IS NOT NULL " +
-        "ORDER BY lower(chain), lower(token_address), starts_at DESC"
+        "ORDER BY CASE placement_type WHEN 'front_featured' THEN 0 ELSE 1 END, " +
+        "(payload->>'slot_number')::int ASC, starts_at DESC"
       );
       res.json(result.rows);
     } catch { res.status(500).json({ error: "Unable to load featured tokens" }); }
