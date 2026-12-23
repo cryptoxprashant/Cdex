@@ -37,7 +37,37 @@ export default function Advertising(){
   catch{window.alert("Copy is unavailable. Please select and copy the wallet address.");}
  }
  function submit(e){e.preventDefault();setSubmitted(true);}
- return <Shell active="advertising"><div className="page-wrap">
+ return <Shell active="advertising"><div className="page-wrap cdex-advertising-page">
+  <style jsx global>{`
+   .cdex-advertising-page{width:min(1380px,100%);padding:20px 24px 30px}
+   .cdex-advertising-page .subtitle{margin-bottom:14px}
+   .cdex-advertising-page .ad-banner{min-height:142px;padding:17px 22px;border-radius:7px}
+   .cdex-advertising-page .ad-banner>div:first-child{max-width:620px}
+   .cdex-advertising-page .ad-banner h2{font-size:19px;line-height:1.2;margin:7px 0}
+   .cdex-advertising-page .ad-banner p{font-size:10px;line-height:1.45;margin:0 0 10px}
+   .cdex-advertising-page .ad-banner .wallet-btn{padding:7px 10px;font-size:10px}
+   .cdex-advertising-page .ad-art{width:150px;height:100px;font-size:27px}
+   .cdex-advertising-page .ad-orbit.one{width:145px;height:58px}
+   .cdex-advertising-page .ad-orbit.two{width:110px;height:90px}
+   .cdex-advertising-page .pricing-grid{gap:10px;margin:14px 0}
+   .cdex-advertising-page .price-card{padding:13px 15px;border-radius:6px}
+   .cdex-advertising-page .price-card>strong{font-size:25px;margin:8px 0 2px}
+   .cdex-advertising-page .price-card>p{font-size:10px;margin:3px 0}
+   .cdex-advertising-page .price-card ul{padding:6px 0 0;margin:7px 0 0}
+   .cdex-advertising-page .price-card li{font-size:9px;margin:6px 0;gap:6px}
+   .cdex-advertising-page>.panel{padding:14px 16px;margin-top:10px!important}
+   .cdex-advertising-page>.panel h2,.cdex-advertising-page .form-panel h2{font-size:13px}
+   .cdex-advertising-page .form-panel{margin-top:10px}
+   .cdex-advertising-page .form-panel form{margin-top:12px}
+   .cdex-advertising-page .form-grid{gap:9px 12px}
+   .cdex-advertising-page .form-panel label{gap:5px;margin-bottom:9px}
+   .cdex-advertising-page .form-panel input,.cdex-advertising-page .form-panel select,.cdex-advertising-page .form-panel textarea{padding:8px;font-size:10px}
+   .cdex-advertising-page .payment-panel{margin:12px 0;padding:13px}
+   .cdex-advertising-page .bottom-grid{gap:10px;margin-top:10px}
+   .cdex-advertising-page .service-card{padding:14px}
+   @media(max-width:1050px){.cdex-advertising-page{padding:18px 16px 26px}.cdex-advertising-page .ad-art{width:120px}}
+   @media(max-width:720px){.cdex-advertising-page{padding:18px 12px 24px}.cdex-advertising-page .ad-banner{min-height:0;padding:16px}.cdex-advertising-page .ad-banner h2{font-size:17px}.cdex-advertising-page .pricing-grid{grid-template-columns:1fr;gap:8px}.cdex-advertising-page .price-card{padding:12px 14px}.cdex-advertising-page .bottom-grid{grid-template-columns:1fr}.cdex-advertising-page .form-grid{grid-template-columns:1fr}}
+  `}</style>
   <div className="eyebrow">PROJECT SERVICES / ADVERTISING</div><h1>Advertise on THE CDEX</h1>
   <p className="subtitle">Promote your project to users discovering on-chain markets across our 20-network target ecosystem.</p>
   <div className="ad-banner"><div><span className="ad-tag">THE CDEX PROMOTIONS</span><h2>Put your project in front of active market explorers.</h2><p>Choose a scrolling banner, Premium Token Information listing or Token Booster. All paid promotional placements are clearly identified.</p><a href="#order" className="wallet-btn">Create advertising order <ArrowUpRight size={15}/></a></div><div className="ad-art"><div className="ad-orbit one"/><div className="ad-orbit two"/><span>CDEX</span></div></div>
