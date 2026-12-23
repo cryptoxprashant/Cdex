@@ -32,6 +32,7 @@ export default function MyOrders() {
   const [expandedOrder, setExpandedOrder] = useState("");
   const [verifyingInvoice, setVerifyingInvoice] = useState("");
   const [verificationMessage, setVerificationMessage] = useState("");
+  const [transactionInputs, setTransactionInputs] = useState({});
 
   const loadOrders = useCallback(async (token) => {
     setBusy(true); setError("");
@@ -50,13 +51,14 @@ export default function MyOrders() {
   }, []);
 
   async function retryVerification(order, invoice) {
-    if (!session || !invoice.tx_hash) return;
+    const submittedHash = String(invoice.tx_hash || transactionInputs[invoice.invoice_id] || "").trim();
+    if (!session || !submittedHash) { setVerificationMessage("Paste your transaction hash first."); return; }
     setVerifyingInvoice(invoice.invoice_id); setVerificationMessage(""); setError("");
     try {
       const response = await fetch(API + "/api/commerce/orders/" + order.id + "/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session },
-        body: JSON.stringify({ tx_hash: invoice.tx_hash })
+        body: JSON.stringify({ tx_hash: submittedHash })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Verification could not be completed.");
@@ -133,9 +135,10 @@ export default function MyOrders() {
               {order.invoices.map(invoice=><div key={invoice.invoice_id} className="payment-panel">
                 <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b><ReceiptText size={14} style={{verticalAlign:"middle"}}/> Payment · {invoice.chain} · {invoice.amount_display} {invoice.token_symbol}</b><span className="muted">{statusLabel(invoice.status)}</span></div>
                 <div className="muted" style={{fontSize:12}}>Invoice: {invoice.invoice_id}</div>
-                {invoice.tx_hash ? <div className="muted" style={{fontSize:12,overflowWrap:"anywhere"}}>Transaction: {invoice.tx_hash}</div> : <div className="muted" style={{fontSize:12}}>Transaction not submitted</div>}
+                {invoice.tx_hash ? <div className="muted" style={{fontSize:12,overflowWrap:"anywhere"}}>Transaction: {invoice.tx_hash}</div> : <div className="muted" style={{fontSize:12}}>Transaction not submitted yet</div>}
                 <div className="muted" style={{fontSize:12}}>Invoice created: {date(invoice.created_at)} · Expires: {date(invoice.expires_at)}</div>
-                {invoice.tx_hash && <><a className="muted" href={invoice.chain==="solana" ? "https://solscan.io/tx/"+invoice.tx_hash : invoice.chain==="ethereum" ? "https://etherscan.io/tx/"+invoice.tx_hash : invoice.chain==="bsc" ? "https://bscscan.com/tx/"+invoice.tx_hash : invoice.chain==="polygon" ? "https://polygonscan.com/tx/"+invoice.tx_hash : invoice.chain==="avalanche" ? "https://snowtrace.io/tx/"+invoice.tx_hash : "#"} target="_blank" rel="noreferrer">View transaction <ExternalLink size={12}/></a>{invoice.status !== "paid" && <div style={{marginTop:8}}><button className="wallet-btn" type="button" disabled={!!verifyingInvoice} onClick={()=>retryVerification(order,invoice)}>{verifyingInvoice===invoice.invoice_id ? "Verifying…" : "Retry payment verification"}</button></div>}</>}
+                {invoice.tx_hash && <a className="muted" href={invoice.chain==="solana" ? "https://solscan.io/tx/"+invoice.tx_hash : invoice.chain==="ethereum" ? "https://etherscan.io/tx/"+invoice.tx_hash : invoice.chain==="bsc" ? "https://bscscan.com/tx/"+invoice.tx_hash : invoice.chain==="polygon" ? "https://polygonscan.com/tx/"+invoice.tx_hash : invoice.chain==="avalanche" ? "https://snowtrace.io/tx/"+invoice.tx_hash : "#"} target="_blank" rel="noreferrer">View transaction <ExternalLink size={12}/></a>}
+                {invoice.status !== "paid" && <div style={{display:"grid",gap:8,marginTop:10}}><label style={{display:"grid",gap:5,fontSize:12}}>Transaction hash / signature<input value={transactionInputs[invoice.invoice_id] ?? invoice.tx_hash ?? ""} onChange={e=>setTransactionInputs(current=>({...current,[invoice.invoice_id]:e.target.value}))} placeholder={invoice.chain==="ethereum" ? "0x…" : "Paste transaction hash or signature"} style={{width:"100%"}} /></label><button className="wallet-btn" type="button" disabled={!!verifyingInvoice || !(invoice.tx_hash || transactionInputs[invoice.invoice_id]?.trim())} onClick={()=>retryVerification(order,invoice)}>{verifyingInvoice===invoice.invoice_id ? "Verifying…" : invoice.tx_hash ? "Retry payment verification" : "Submit transaction for verification"}</button></div>}
               </div>)}
             </div> : <p className="muted" style={{marginTop:12}}>No payment invoice has been issued for this order.</p>)}
           </article>)}
