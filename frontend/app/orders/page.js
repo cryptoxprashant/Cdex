@@ -29,6 +29,7 @@ export default function MyOrders() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
+  const [expandedOrder, setExpandedOrder] = useState("");
 
   const loadOrders = useCallback(async (token) => {
     setBusy(true); setError("");
@@ -105,9 +106,9 @@ export default function MyOrders() {
           {visible.map(order=><article key={order.id} className="panel" style={{padding:14}}>
             <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
               <div><div className="eyebrow">{order.product_code === "test_banner_10" ? "STAGING TEST ORDER" : "ORDER"}</div><b>{order.product_label}</b><div className="muted" style={{fontSize:12}}>Order ID: {order.id}</div><div className="muted" style={{fontSize:12}}>Created: {date(order.created_at)}</div></div>
-              <div style={{textAlign:"right"}}><b>{order.amount_usd} USDT</b><div className="muted">Payment: {statusLabel(order.payment_status)}</div><div className="muted">Review: {statusLabel(order.review_status)}</div></div>
+              <div style={{textAlign:"right"}}><b>{order.amount_usd} USDT</b><div className="muted">Payment: {statusLabel(order.payment_status)}</div><div className="muted">Review: {statusLabel(order.review_status)}</div><button type="button" className="wallet-btn" style={{marginTop:8}} aria-expanded={expandedOrder===order.id} onClick={()=>setExpandedOrder(current=>current===order.id?"":order.id)}>{expandedOrder===order.id?"Hide details":"View order details"}</button></div>
             </div>
-            {(order.invoices || []).length > 0 ? <div style={{display:"grid",gap:8,marginTop:12}}>
+            {expandedOrder===order.id && ((order.invoices || []).length > 0 ? <div style={{display:"grid",gap:8,marginTop:12}}>
               {order.invoices.map(invoice=><div key={invoice.invoice_id} className="payment-panel">
                 <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b><ReceiptText size={14} style={{verticalAlign:"middle"}}/> Payment · {invoice.chain} · {invoice.amount_display} {invoice.token_symbol}</b><span className="muted">{statusLabel(invoice.status)}</span></div>
                 <div className="muted" style={{fontSize:12}}>Invoice: {invoice.invoice_id}</div>
@@ -115,7 +116,7 @@ export default function MyOrders() {
                 <div className="muted" style={{fontSize:12}}>Invoice created: {date(invoice.created_at)} · Expires: {date(invoice.expires_at)}</div>
                 {invoice.tx_hash && <a className="muted" href={invoice.chain==="solana" ? "https://solscan.io/tx/"+invoice.tx_hash : invoice.chain==="ethereum" ? "https://etherscan.io/tx/"+invoice.tx_hash : invoice.chain==="bsc" ? "https://bscscan.com/tx/"+invoice.tx_hash : invoice.chain==="polygon" ? "https://polygonscan.com/tx/"+invoice.tx_hash : invoice.chain==="avalanche" ? "https://snowtrace.io/tx/"+invoice.tx_hash : "#"} target="_blank" rel="noreferrer">View transaction <ExternalLink size={12}/></a>}
               </div>)}
-            </div> : <p className="muted" style={{marginTop:12}}>No payment invoice has been issued for this order.</p>}
+            </div> : <p className="muted" style={{marginTop:12}}>No payment invoice has been issued for this order.</p>)}
           </article>)}
         </div>}
       <p className="muted" style={{marginTop:14,fontSize:12}}>Only orders belonging to the connected wallet and selected network are shown. Payment status is separate from admin review and publication approval.</p>
