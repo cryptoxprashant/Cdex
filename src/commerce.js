@@ -179,7 +179,14 @@ export async function activateOrderPlacements(client, order) {
     x_url: details.x_url || "",
     telegram_url: details.telegram_url || "",
     discord_url: details.discord_url || "",
-    other_links: details.other_links || "",
+    instagram_url: details.instagram_url || "",
+    facebook_url: details.facebook_url || "",
+    youtube_url: details.youtube_url || "",
+    medium_url: details.medium_url || "",
+    github_url: details.github_url || "",
+    reddit_url: details.reddit_url || "",
+    tiktok_url: details.tiktok_url || "",
+    other_links: details.other_social_links || details.other_links || "",
     artwork_url: details.artwork_url || ""
   };
   const insert = async (type, ref = null) => {
