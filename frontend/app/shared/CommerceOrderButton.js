@@ -107,6 +107,7 @@ function collectFormDetails(form) {
     tokens: tokenRefs,
     project_name: pick("project / token name"),
     token_name: pick("project / token name"),
+    token_symbol: pick("token symbol").toUpperCase(),
     contact_email: pick("contact email"),
     token_chain: chainCodes[pick("blockchain network").toLowerCase()] || pick("blockchain network").toLowerCase().replaceAll(" ", "_"),
     token_address: pick("token contract address"),
@@ -185,6 +186,7 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
       const joined = await post("/api/commerce/banner-waitlist", {
         contact_email: details.contact_email,
         project_name: details.project_name,
+        token_symbol: details.token_symbol,
         product_code: productCode
       });
       setWaitlistMessage(joined.already_joined
