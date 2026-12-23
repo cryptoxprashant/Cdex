@@ -14,6 +14,7 @@ const verifyLimiter = rateLimit({ windowMs: 60 * 1000, limit: 6, standardHeaders
 const EVM = new Set(["ethereum", "bsc", "polygon"]);
 
 export const COMMERCE_PRODUCTS = Object.freeze({
+  test_banner_10: { amount: 10, purpose: "test_only", label: "STAGING TEST ONLY · Scrolling banner · 10 USDT" },
   banner_standard_1d: { amount: 99, purpose: "advertising", label: "Scrolling banner · 24 hours" },
   banner_standard_3d: { amount: 199, purpose: "advertising", label: "Scrolling banner · 3 days" },
   banner_premium_15d: { amount: 599, purpose: "advertising", label: "Premium scrolling banner · 15 days" },
@@ -151,6 +152,8 @@ export function placementDuration(productCode) {
 }
 
 export async function activateOrderPlacements(client, order) {
+  // Test purchases must never create public placements, even after admin review.
+  if (order.product_code === "test_banner_10" || order.details?.test_only === true) return;
   const details = order.details || {};
   const code = order.product_code;
   const duration = placementDuration(code);
@@ -261,8 +264,12 @@ export function registerCommerceRoutes(app) {
       const productCode = clean(req.body?.product_code, 50);
       const product = COMMERCE_PRODUCTS[productCode];
       if (!product) return res.status(400).json({ error: "Unknown product or package" });
+      if (productCode === "test_banner_10" && process.env.CDEX_TEST_BANNER_CHECKOUT_ENABLED !== "true") {
+        return res.status(404).json({ error: "Staging banner test checkout is not enabled" });
+      }
       const metadata = req.body?.details && typeof req.body.details === "object" ? req.body.details : {};
       const details = {
+        ...(productCode === "test_banner_10" ? { test_only: true } : {}),
         project_name: clean(metadata.project_name, 120),
         contact_email: clean(metadata.contact_email, 254),
         token_name: clean(metadata.token_name, 120),
@@ -332,9 +339,6 @@ export function registerCommerceRoutes(app) {
   });
 
   app.post("/api/commerce/orders/:id/invoice", orderLimiter, requireWalletSession, async (req, res) => {
-    if (process.env.CDEX_PAYMENTS_ENABLED !== "true") {
-      return res.status(503).json({ error: "Checkout is temporarily disabled while payment verification is being tested" });
-    }
     try {
       const orderResult = await pool.query(
         "SELECT * FROM commerce_orders WHERE id=$1 AND wallet_address=$2 AND wallet_chain=$3",
@@ -342,6 +346,10 @@ export function registerCommerceRoutes(app) {
       );
       if (!orderResult.rows.length) return res.status(404).json({ error: "Order not found" });
       const order = orderResult.rows[0];
+      const testCheckoutEnabled = order.product_code === "test_banner_10" && process.env.CDEX_TEST_BANNER_CHECKOUT_ENABLED === "true";
+      if (process.env.CDEX_PAYMENTS_ENABLED !== "true" && !testCheckoutEnabled) {
+        return res.status(503).json({ error: "Checkout is temporarily disabled while payment verification is being tested" });
+      }
       if (order.payment_status === "paid") return res.status(409).json({ error: "Order is already paid" });
       const cfg = PAYMENT_CHAINS[order.wallet_chain];
       if (!cfg) return res.status(400).json({ error: "Unsupported payment network" });
