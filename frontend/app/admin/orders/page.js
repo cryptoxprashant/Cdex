@@ -45,7 +45,8 @@ export default function AdminOrdersPage() {
     setBusy(true); setError("");
     try {
       const data = await api("/api/admin/commerce/banner-waitlist");
-      setBannerWaitlist(Array.isArray(data.entries) ? data.entries : []);\n      setBannerWaitlistLoaded(true);
+      setBannerWaitlist(Array.isArray(data.entries) ? data.entries : []);
+      setBannerWaitlistLoaded(true);
     } catch (e) { setError(e.message || "Unable to load banner waiting list."); }
     finally { setBusy(false); }
   }
@@ -56,7 +57,8 @@ export default function AdminOrdersPage() {
       const data = await api("/api/admin/commerce/banner-waitlist/offer-next", { method: "POST", body: JSON.stringify({}) });
       setNotice(`Two-hour offer created for ${data.offer.project_name} (${data.offer.contact_email}). Contact the customer before ${new Date(data.offer.offer_expires_at).toLocaleString()}.`);
       const refreshed = await api("/api/admin/commerce/banner-waitlist");
-      setBannerWaitlist(Array.isArray(refreshed.entries) ? refreshed.entries : []);\n      setBannerWaitlistLoaded(true);
+      setBannerWaitlist(Array.isArray(refreshed.entries) ? refreshed.entries : []);
+      setBannerWaitlistLoaded(true);
     } catch (e) { setNotice(""); setError(e.message || "Unable to offer the next banner slot."); }
     finally { setBusy(false); }
   }
