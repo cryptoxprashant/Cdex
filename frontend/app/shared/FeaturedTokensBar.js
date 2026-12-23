@@ -3,18 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, ChevronDown } from "lucide-react";
-import { DEMO_FEATURED_TOKENS } from "./demoFeaturedTokens";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
-const DEMO_MODE = process.env.NEXT_PUBLIC_CDEX_FEATURED_DEMO_MODE === "true";
 
 export default function FeaturedTokensBar() {
-  const [tokens, setTokens] = useState(DEMO_MODE ? DEMO_FEATURED_TOKENS : []);
-  const [loaded, setLoaded] = useState(DEMO_MODE);
+  const [tokens, setTokens] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
-    if (DEMO_MODE) return undefined;
     let live = true;
     const load = () => fetch(API + "/api/promotions/featured-tokens", { cache: "no-store" })
       .then(response => { if (!response.ok) throw new Error("Unable to load featured tokens"); return response.json(); })
