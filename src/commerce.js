@@ -561,7 +561,7 @@ export function registerCommerceRoutes(app) {
     }
     try {
       const existing = await pool.query(
-        "SELECT id, product_code, product_label, amount_usd, payment_status, review_status FROM commerce_orders WHERE details->>'activation_test_fixture'='true' ORDER BY created_at DESC LIMIT 1"
+        "SELECT id, product_code, product_label, amount_usd, payment_status, review_status FROM commerce_orders WHERE details->>'activation_test_fixture'='true' AND review_status='pending' ORDER BY created_at DESC LIMIT 1"
       );
       if (existing.rows.length) return res.json({ order: existing.rows[0], reused: true, invoice_created: false });
       const id = crypto.randomUUID();
