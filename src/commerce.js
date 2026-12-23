@@ -264,7 +264,8 @@ export function registerCommerceRoutes(app) {
         "SELECT DISTINCT ON (lower(chain), lower(token_address)) chain, token_address, " +
         "payload->>'project_name' AS project_name, payload->>'token_name' AS token_name, payload->>'token_symbol' AS token_symbol, " +
         "payload->>'website_url' AS website_url, payload->>'x_url' AS x_url, " +
-        "payload->>'telegram_url' AS telegram_url, starts_at, ends_at " +
+        "payload->>'telegram_url' AS telegram_url, placement_type, " +
+        "payload->>'placement_tier' AS placement_tier, (payload->>'slot_number')::int AS slot_number, starts_at, ends_at " +
         "FROM commerce_placements WHERE placement_type IN ('front_featured','extended_featured') AND status='active' " +
         "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) " +
         "AND chain IS NOT NULL AND token_address IS NOT NULL " +
