@@ -154,12 +154,6 @@ export default function AdminOrdersPage() {
               <summary className="muted" style={{ cursor: "pointer" }}>Staging diagnostics (technical tests)</summary>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
                 <button className="outline-btn" disabled={busy} onClick={async () => {
-                  setBusy(true); setError(""); setNotice("Creating or reusing the staging-only banner activation test…");
-                  try { const result = await api("/api/admin/commerce/activation-test-fixture", { method: "POST", body: JSON.stringify({}) }); setNotice(result.reused ? "Existing staging test order loaded." : "Staging test order created."); await load(); }
-                  catch (e) { setError(e.message); setNotice(""); }
-                  finally { setBusy(false); }
-                }}>Create/reuse banner activation test</button>
-                <button className="outline-btn" disabled={busy} onClick={async () => {
                   setBusy(true); setError("");
                   try { await api("/api/admin/commerce/authorization-test-fixture", { method: "POST", body: JSON.stringify({}) }); setNotice("Unpaid authorization test created or reused."); await load(); }
                   catch (e) { setError(e.message); }
@@ -169,6 +163,15 @@ export default function AdminOrdersPage() {
                 <button className="outline-btn" disabled={busy} onClick={runCommunityAccessTest}>Run Community access test</button>
               </div>
             </details>
+            <button className="wallet-btn" disabled={busy} onClick={async () => {
+              setBusy(true); setError(""); setNotice("Creating or reusing the staging-only banner activation test…");
+              try {
+                const result = await api("/api/admin/commerce/activation-test-fixture", { method: "POST", body: JSON.stringify({}) });
+                setNotice(result.reused ? "Existing pending staging banner test loaded." : "Fresh staging banner test created. Find it in the order queue and click Approve & activate.");
+                await load();
+              } catch (e) { setError(e.message || "Unable to create staging banner test."); setNotice(""); }
+              finally { setBusy(false); }
+            }}>Create banner test</button>
             <button className="outline-btn" disabled={busy} onClick={load}><RefreshCw size={14}/> Refresh</button>
           </div>
         </div>
