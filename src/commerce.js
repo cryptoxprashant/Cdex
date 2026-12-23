@@ -21,6 +21,7 @@ export const COMMERCE_PRODUCTS = Object.freeze({
   front_featured_1d: { amount: 199, purpose: "featured_token", label: "Front Display · 1 day" },
   front_featured_3d: { amount: 399, purpose: "featured_token", label: "Front Display · 3 days" },
   front_featured_7d: { amount: 799, purpose: "featured_token", label: "Front Display · 7 days" },
+  lifetime_featured: { amount: 5999, purpose: "featured_token", label: "Lifetime Featured · permanent top placement" },
   extended_featured_1d: { amount: 49, purpose: "featured_token", label: "Extended List · 1 day" },
   extended_featured_3d: { amount: 99, purpose: "featured_token", label: "Extended List · 3 days" },
   extended_featured_7d: { amount: 199, purpose: "featured_token", label: "Extended List · 7 days" },
@@ -192,11 +193,18 @@ export async function activateOrderPlacements(client, order) {
   };
   if (code.startsWith("banner_standard_")) return insert("banner");
   if (code === "banner_premium_15d") return insert("premium_banner");
+  if (code === "lifetime_featured") {
+    const ref = (details.tokens || [])[0];
+    if (!ref) throw new Error("Lifetime Featured order is missing its token reference");
+    publicPayload.placement_tier = "lifetime";
+    publicPayload.slot_number = 0;
+    return insert("lifetime_featured", ref);
+  }
   if (code.startsWith("front_featured_") || code.startsWith("extended_featured_")) {
     const ref = (details.tokens || [])[0];
     if (!ref) throw new Error("Featured Token order is missing its token reference");
     const tier = code.startsWith("front_featured_") ? "front" : "extended";
-    const capacity = tier === "front" ? 14 : 16;
+    const capacity = tier === "front" ? 14 : Number.POSITIVE_INFINITY;
     await client.query("SELECT pg_advisory_xact_lock(hashtext('cdex-featured-' || $1))", [tier]);
     const placementType = tier === "front" ? "front_featured" : "extended_featured";
     const occupied = await client.query(
@@ -267,10 +275,10 @@ export function registerCommerceRoutes(app) {
         "payload->>'project_name' AS project_name, payload->>'token_name' AS token_name, payload->>'token_symbol' AS token_symbol, " +
         "payload->>'website_url' AS website_url, payload->>'x_url' AS x_url, payload->>'telegram_url' AS telegram_url, " +
         "placement_type, payload->>'placement_tier' AS placement_tier, (payload->>'slot_number')::int AS slot_number, starts_at, ends_at " +
-        "FROM commerce_placements WHERE placement_type IN ('front_featured','extended_featured') AND status='active' " +
+        "FROM commerce_placements WHERE placement_type IN ('lifetime_featured','front_featured','extended_featured') AND status='active' " +
         "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) AND chain IS NOT NULL AND token_address IS NOT NULL " +
         "ORDER BY placement_type, lower(chain), lower(token_address), starts_at DESC" +
-        ") AS active_featured ORDER BY CASE placement_type WHEN 'front_featured' THEN 0 ELSE 1 END, slot_number ASC"
+        ") AS active_featured ORDER BY CASE placement_type WHEN 'lifetime_featured' THEN 0 WHEN 'front_featured' THEN 1 ELSE 2 END, slot_number ASC"
       );
       res.json(result.rows);
     } catch { res.status(500).json({ error: "Unable to load featured tokens" }); }
