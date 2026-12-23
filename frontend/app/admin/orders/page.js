@@ -16,6 +16,7 @@ export default function AdminOrdersPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [bannerWaitlist, setBannerWaitlist] = useState([]);
 
   const api = useCallback(async (path, options = {}) => {
     const response = await fetch(API + path, {
@@ -38,6 +39,26 @@ export default function AdminOrdersPage() {
     } catch (e) { setError(e.message); setConnected(false); }
     finally { setBusy(false); }
   }, [api, filter, secret]);
+
+  async function loadBannerWaitlist() {
+    setBusy(true); setError("");
+    try {
+      const data = await api("/api/admin/commerce/banner-waitlist");
+      setBannerWaitlist(Array.isArray(data.entries) ? data.entries : []);
+    } catch (e) { setError(e.message || "Unable to load banner waiting list."); }
+    finally { setBusy(false); }
+  }
+
+  async function offerNextBannerSlot() {
+    setBusy(true); setError(""); setNotice("Checking capacity and offering the next available slot…");
+    try {
+      const data = await api("/api/admin/commerce/banner-waitlist/offer-next", { method: "POST", body: JSON.stringify({}) });
+      setNotice(`Two-hour offer created for ${data.offer.project_name} (${data.offer.contact_email}). Contact the customer before ${new Date(data.offer.offer_expires_at).toLocaleString()}.`);
+      const refreshed = await api("/api/admin/commerce/banner-waitlist");
+      setBannerWaitlist(Array.isArray(refreshed.entries) ? refreshed.entries : []);
+    } catch (e) { setNotice(""); setError(e.message || "Unable to offer the next banner slot."); }
+    finally { setBusy(false); }
+  }
 
   async function testUnpaidApprovalGuard(order) {
     setBusy(true); setError(""); setNotice("Testing backend rejection for the unpaid staging fixture…");
@@ -146,6 +167,21 @@ export default function AdminOrdersPage() {
     {error && <div className="notice warning" role="alert">{error}</div>}
     {notice && <div className="notice" role="status" aria-live="polite">{notice}</div>}
     {connected && <>
+      <section className="panel" style={{marginBottom:14}}>
+        <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"center"}}>
+          <div><h2 style={{margin:0}}>Banner waiting list</h2><p className="muted">FIFO queue. An offer reserves one slot for two hours.</p></div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <button className="outline-btn" disabled={busy} onClick={loadBannerWaitlist}>Load waiting list</button>
+            <button className="wallet-btn" disabled={busy} onClick={offerNextBannerSlot}>Offer next available slot · 2 hours</button>
+          </div>
+        </div>
+        {bannerWaitlist.length===0 ? <p className="muted">Load the queue to view waiting customers.</p> : <div style={{display:"grid",gap:8,marginTop:12}}>
+          {bannerWaitlist.map(item=><div key={item.id} className="payment-panel">
+            <b>{item.project_name}</b><div className="muted">{item.contact_email} · {item.product_code} · {item.status}</div>
+            {item.status==="offered" && <div className="muted">Offer expires: {new Date(item.offer_expires_at).toLocaleString()}</div>}
+          </div>)}
+        </div>}
+      </section>
       <section className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
           <h2>Order queue</h2>
