@@ -261,16 +261,16 @@ export function registerCommerceRoutes(app) {
   app.get("/api/promotions/featured-tokens", async (req, res) => {
     try {
       const result = await pool.query(
-        "SELECT DISTINCT ON (lower(chain), lower(token_address)) chain, token_address, " +
+        "SELECT chain, token_address, project_name, token_name, token_symbol, website_url, x_url, telegram_url, " +
+        "placement_type, placement_tier, slot_number, starts_at, ends_at FROM (" +
+        "SELECT DISTINCT ON (placement_type, lower(chain), lower(token_address)) chain, token_address, " +
         "payload->>'project_name' AS project_name, payload->>'token_name' AS token_name, payload->>'token_symbol' AS token_symbol, " +
-        "payload->>'website_url' AS website_url, payload->>'x_url' AS x_url, " +
-        "payload->>'telegram_url' AS telegram_url, placement_type, " +
-        "payload->>'placement_tier' AS placement_tier, (payload->>'slot_number')::int AS slot_number, starts_at, ends_at " +
+        "payload->>'website_url' AS website_url, payload->>'x_url' AS x_url, payload->>'telegram_url' AS telegram_url, " +
+        "placement_type, payload->>'placement_tier' AS placement_tier, (payload->>'slot_number')::int AS slot_number, starts_at, ends_at " +
         "FROM commerce_placements WHERE placement_type IN ('front_featured','extended_featured') AND status='active' " +
-        "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) " +
-        "AND chain IS NOT NULL AND token_address IS NOT NULL " +
-        "ORDER BY CASE placement_type WHEN 'front_featured' THEN 0 ELSE 1 END, " +
-        "(payload->>'slot_number')::int ASC, starts_at DESC"
+        "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) AND chain IS NOT NULL AND token_address IS NOT NULL " +
+        "ORDER BY placement_type, lower(chain), lower(token_address), starts_at DESC" +
+        ") AS active_featured ORDER BY CASE placement_type WHEN 'front_featured' THEN 0 ELSE 1 END, slot_number ASC"
       );
       res.json(result.rows);
     } catch { res.status(500).json({ error: "Unable to load featured tokens" }); }
