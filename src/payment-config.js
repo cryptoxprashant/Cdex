@@ -22,12 +22,6 @@ export const PAYMENT_CHAINS = Object.freeze({
     mint: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
     receiver: process.env.CDEX_SOLANA_USDT_RECEIVER || "A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un",
     decimals: 6, confirmations: "finalized", symbol: "USDT"
-  },
-  tron: {
-    rpc: () => process.env.TRON_GRID_URL || "https://api.trongrid.io",
-    token: "TXLAQ63Xg1NAzckPwKHvzw7CSEmLMEqcdj",
-    receiver: "TYU6y6NLK47q72RDjx8R8u1Rq2bqA4Muw8",
-    decimals: 6, confirmations: 20, symbol: "USDT"
   }
 });
 
