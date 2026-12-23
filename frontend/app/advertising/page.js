@@ -3,7 +3,7 @@
 import Shell from "../shared/Shell";
 import CommerceOrderButton from "../shared/CommerceOrderButton";
 import { useEffect, useState } from "react";
-import { Star, ShieldCheck, Clock3, Infinity, TrendingUp } from "lucide-react";
+import { Star, ShieldCheck, TrendingUp } from "lucide-react";
 
 const networks=["Ethereum","BNB Chain","Solana","Base","Polygon","Arbitrum","Avalanche","Optimism","Sonic","Tron","Robinhood Chain","Sui","TON","Aptos","Sei","zkSync Era","Linea","Scroll","Mantle","Berachain"];
 const featuredPlans=[
@@ -14,13 +14,11 @@ const featuredPlans=[
  {tier:"extended",code:"extended_featured_3d",name:"Extended List · 3 Days",price:99,detail:"One of 16 arrow-menu positions · 3 days"},
  {tier:"extended",code:"extended_featured_7d",name:"Extended List · 7 Days",price:199,detail:"One of 16 arrow-menu positions · 7 days"}
 ];
-const boosts=[{name:"24 hours",price:20},{name:"3 days",price:50},{name:"7 days",price:100},{name:"30 days",price:250}];
 const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||process.env.NEXT_PUBLIC_CDEX_API_URL||"https://cdex-backend-staging.onrender.com").replace(/\/$/,"");
 
 export default function Advertising(){
  const [kind,setKind]=useState("featured");
  const [featuredCode,setFeaturedCode]=useState("front_featured_1d");
- const [boostPlan,setBoostPlan]=useState("24 hours");
  const [premiumTier,setPremiumTier]=useState("1");
  const [paymentNetwork,setPaymentNetwork]=useState("ethereum");
  const [capacity,setCapacity]=useState(null);
@@ -48,11 +46,10 @@ export default function Advertising(){
    setWaitlistState({busy:false,message:data.already_joined?"This email and token are already on this package's waiting list.":"You're on the waiting list. No payment has been taken.",error:false});
   }catch(error){setWaitlistState({busy:false,message:error.message||"Unable to join the waiting list.",error:true});}
  };
- const selectedBoost=boosts.find(x=>x.name===boostPlan)||boosts[0];
  const premiumPrice=({"1":299,"2":499,"3":699})[premiumTier];
- const productCode=kind==="featured"?featuredCode:kind==="booster"?(boostPlan==="24 hours"?"booster_1d":boostPlan==="3 days"?"booster_3d":boostPlan==="7 days"?"booster_7d":"booster_30d"):`premium_info_${premiumTier}`;
- const price=kind==="featured"?selected.price:kind==="booster"?selectedBoost.price:premiumPrice;
- const productLabel=kind==="featured"?"Featured Token":kind==="booster"?"Token Booster":"Premium Token Information";
+ const productCode=kind==="featured"?featuredCode:`premium_info_${premiumTier}`;
+ const price=kind==="featured"?selected.price:premiumPrice;
+ const productLabel=kind==="featured"?"Featured Token":"Premium Token Information";
  return <Shell active="advertising"><div className="page-wrap cdex-advertising-page">
   <style jsx global>{`
    .cdex-advertising-page{width:min(1380px,100%);padding:20px 24px 30px}
@@ -86,8 +83,8 @@ export default function Advertising(){
   <section className="panel form-panel" id="order"><h2>Advertising order</h2><p className="muted">Provide the token's correct network and contract address. Token must already be approved for CDEX listing.</p>
    <form id="cdex-ad-order-form" onSubmit={e=>e.preventDefault()}>
     <div className="form-grid">
-     <label>Product<select value={kind} onChange={e=>setKind(e.target.value)}><option value="featured">Featured Token placement</option><option value="booster">Token Booster</option><option value="premium">Premium Token Information</option></select></label>
-     {kind==="featured"?<label>Featured Token package<select value={featuredCode} onChange={e=>setFeaturedCode(e.target.value)}>{featuredPlans.map(plan=><option key={plan.code} value={plan.code}>{plan.name} — {plan.price.toLocaleString("en-US")} USDT</option>)}</select></label>:kind==="booster"?<label>Booster duration<select value={boostPlan} onChange={e=>setBoostPlan(e.target.value)}>{boosts.map(x=><option key={x.name} value={x.name}>{x.name} — {x.price} USDT</option>)}</select></label>:<label>Premium information package<select value={premiumTier} onChange={e=>setPremiumTier(e.target.value)}><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
+     <label>Product<select value={kind} onChange={e=>setKind(e.target.value)}><option value="featured">Featured Token placement</option><option value="premium">Premium Token Information</option></select></label>
+     {kind==="featured"?<label>Featured Token package<select value={featuredCode} onChange={e=>setFeaturedCode(e.target.value)}>{featuredPlans.map(plan=><option key={plan.code} value={plan.code}>{plan.name} — {plan.price.toLocaleString("en-US")} USDT</option>)}</select></label>:<label>Premium information package<select value={premiumTier} onChange={e=>setPremiumTier(e.target.value)}><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
      <label>Project / token name<input required placeholder="Project or token name"/></label>
      <label>Token symbol<input required name="token_symbol" placeholder="e.g. CDEX" maxLength={20}/></label>
      <label>Blockchain network<select required defaultValue=""><option value="" disabled>Select token network</option>{networks.map(n=><option key={n}>{n}</option>)}</select></label>
