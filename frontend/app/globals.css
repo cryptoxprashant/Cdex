@@ -1102,7 +1102,7 @@
 .market-rankings .market-panel td{padding:7px 11px;font-size:10px;line-height:1.2}
 .market-rankings .market-panel tbody tr{height:42px}
 .market-rankings .market-panel .pair-cell{gap:6px;min-height:28px;line-height:1.15}
-.market-rankings .market-panel .pair-cell b{font-size:10px;line-height:1.2}
+.market-rankings .market-panel .pair-cell b{font-size:12px;line-height:1.2}
 .market-rankings .market-panel .pair-cell b small{font-size:8px}
 .market-rankings .market-panel .pair-cell span>small{font-size:8px;margin-top:2px;line-height:1.15}
 .market-rankings .market-panel .icon-btn{padding:3px}
