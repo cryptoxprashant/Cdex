@@ -35,7 +35,7 @@ export default function FeaturedTokensBar() {
     <section className="cdex-featured-bar" aria-label="Featured tokens">
       <div className="cdex-featured-list" aria-label={expanded ? "All featured tokens" : "Featured tokens"}>
         {!tokens.length && <span className="cdex-featured-empty">{loaded ? "No approved featured tokens yet" : "Loading featured tokens…"}</span>}
-        {tokens.slice(0, expanded ? tokens.length : 12).map(token => <Link className="cdex-featured-token" key={token.demo ? token.slug : token.chain + ":" + token.token_address} href={tokenLink(token)} title={tokenName(token)}>
+        {tokens.slice(0, expanded ? tokens.length : 14).map(token => <Link className="cdex-featured-token" key={token.demo ? token.slug : token.chain + ":" + token.token_address} href={tokenLink(token)} title={tokenName(token)}>
           <span className="cdex-featured-avatar">{tokenSymbol(token).slice(0, 2)}</span>
           <span className="cdex-featured-name">{tokenName(token)}</span><ChevronRight size={12}/>
         </Link>)}
