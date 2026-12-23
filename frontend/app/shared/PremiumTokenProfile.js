@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Globe, ExternalLink, MessageCircle } from "lucide-react";
 
-const API = (process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-y3zs.onrender.com").replace(/\/$/, "");
+const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 
 export default function PremiumTokenProfile({ chain, address }) {
   const [profile, setProfile] = useState(null);
