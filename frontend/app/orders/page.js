@@ -30,6 +30,8 @@ export default function MyOrders() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [expandedOrder, setExpandedOrder] = useState("");
+  const [verifyingInvoice, setVerifyingInvoice] = useState("");
+  const [verificationMessage, setVerificationMessage] = useState("");
 
   const loadOrders = useCallback(async (token) => {
     setBusy(true); setError("");
@@ -46,6 +48,25 @@ export default function MyOrders() {
       setError(e.message || "Unable to load order history.");
     } finally { setBusy(false); }
   }, []);
+
+  async function retryVerification(order, invoice) {
+    if (!session || !invoice.tx_hash) return;
+    setVerifyingInvoice(invoice.invoice_id); setVerificationMessage(""); setError("");
+    try {
+      const response = await fetch(API + "/api/commerce/orders/" + order.id + "/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session },
+        body: JSON.stringify({ tx_hash: invoice.tx_hash })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Verification could not be completed.");
+      setVerificationMessage(data.message || "Payment verified.");
+      await loadOrders(session);
+    } catch (e) {
+      setVerificationMessage(e.message || "Verification could not be completed.");
+      await loadOrders(session);
+    } finally { setVerifyingInvoice(""); }
+  }
 
   async function connect() {
     setBusy(true); setError("");
@@ -114,11 +135,12 @@ export default function MyOrders() {
                 <div className="muted" style={{fontSize:12}}>Invoice: {invoice.invoice_id}</div>
                 {invoice.tx_hash ? <div className="muted" style={{fontSize:12,overflowWrap:"anywhere"}}>Transaction: {invoice.tx_hash}</div> : <div className="muted" style={{fontSize:12}}>Transaction not submitted</div>}
                 <div className="muted" style={{fontSize:12}}>Invoice created: {date(invoice.created_at)} · Expires: {date(invoice.expires_at)}</div>
-                {invoice.tx_hash && <a className="muted" href={invoice.chain==="solana" ? "https://solscan.io/tx/"+invoice.tx_hash : invoice.chain==="ethereum" ? "https://etherscan.io/tx/"+invoice.tx_hash : invoice.chain==="bsc" ? "https://bscscan.com/tx/"+invoice.tx_hash : invoice.chain==="polygon" ? "https://polygonscan.com/tx/"+invoice.tx_hash : invoice.chain==="avalanche" ? "https://snowtrace.io/tx/"+invoice.tx_hash : "#"} target="_blank" rel="noreferrer">View transaction <ExternalLink size={12}/></a>}
+                {invoice.tx_hash && <><a className="muted" href={invoice.chain==="solana" ? "https://solscan.io/tx/"+invoice.tx_hash : invoice.chain==="ethereum" ? "https://etherscan.io/tx/"+invoice.tx_hash : invoice.chain==="bsc" ? "https://bscscan.com/tx/"+invoice.tx_hash : invoice.chain==="polygon" ? "https://polygonscan.com/tx/"+invoice.tx_hash : invoice.chain==="avalanche" ? "https://snowtrace.io/tx/"+invoice.tx_hash : "#"} target="_blank" rel="noreferrer">View transaction <ExternalLink size={12}/></a>{invoice.status !== "paid" && <div style={{marginTop:8}}><button className="wallet-btn" type="button" disabled={!!verifyingInvoice} onClick={()=>retryVerification(order,invoice)}>{verifyingInvoice===invoice.invoice_id ? "Verifying…" : "Retry payment verification"}</button></div>}</>}
               </div>)}
             </div> : <p className="muted" style={{marginTop:12}}>No payment invoice has been issued for this order.</p>)}
           </article>)}
         </div>}
+      {verificationMessage && <div className="notice" role="status" style={{marginTop:12}}>{verificationMessage}</div>}
       <p className="muted" style={{marginTop:14,fontSize:12}}>Only orders belonging to the connected wallet and selected network are shown. Payment status is separate from admin review and publication approval.</p>
     </section>}
   </div></Shell>;
