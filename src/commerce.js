@@ -293,6 +293,66 @@ export function registerCommerceRoutes(app) {
     }
   });
 
+  app.get("/api/admin/commerce/banner-waitlist", adminOnly, async (req, res) => {
+    try {
+      await pool.query("UPDATE banner_waitlist SET status='expired', updated_at=NOW() WHERE status='offered' AND offer_expires_at <= NOW()");
+      const result = await pool.query(
+        "SELECT id, contact_email, project_name, product_code, status, offered_at, offer_expires_at, created_at FROM banner_waitlist WHERE status IN ('waiting','offered') ORDER BY CASE WHEN status='offered' THEN 0 ELSE 1 END, created_at ASC LIMIT 200"
+      );
+      res.json({ entries: result.rows });
+    } catch {
+      res.status(500).json({ error: "Unable to load banner waiting list" });
+    }
+  });
+
+  app.post("/api/admin/commerce/banner-waitlist/offer-next", adminOnly, async (req, res) => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('cdex-banner-capacity-v1'))");
+      await client.query("UPDATE banner_waitlist SET status='expired', updated_at=NOW() WHERE status='offered' AND offer_expires_at <= NOW()");
+      const occupied = await client.query(
+        `SELECT COUNT(DISTINCT slot.order_id)::int AS occupied FROM (
+          SELECT p.order_id FROM commerce_placements p
+          WHERE p.placement_type IN ('banner','premium_banner') AND p.status='active'
+            AND p.starts_at <= NOW() AND (p.ends_at IS NULL OR p.ends_at > NOW())
+          UNION
+          SELECT o.id AS order_id FROM commerce_orders o
+          WHERE o.product_code IN ('banner_standard_1d','banner_standard_3d','banner_premium_15d')
+            AND o.payment_status='paid' AND o.review_status='pending'
+          UNION
+          SELECT i.commerce_order_id AS order_id FROM payment_invoices i
+          JOIN commerce_orders o ON o.id=i.commerce_order_id
+          WHERE o.product_code IN ('banner_standard_1d','banner_standard_3d','banner_premium_15d')
+            AND o.payment_status='unpaid' AND i.status='pending' AND i.expires_at > NOW()
+          UNION
+          SELECT w.id AS order_id FROM banner_waitlist w
+          WHERE w.status='offered' AND w.offer_expires_at > NOW()
+        ) slot`
+      );
+      if (Number(occupied.rows[0]?.occupied || 0) >= 3) {
+        await client.query("COMMIT");
+        return res.status(409).json({ error: "All 3 banner slots are occupied; no offer was issued.", occupied: Number(occupied.rows[0]?.occupied || 0) });
+      }
+      const next = await client.query(
+        "SELECT id, contact_email, project_name, product_code FROM banner_waitlist WHERE status='waiting' ORDER BY created_at ASC, id ASC FOR UPDATE SKIP LOCKED LIMIT 1"
+      );
+      if (!next.rows.length) {
+        await client.query("COMMIT");
+        return res.status(404).json({ error: "There are no customers waiting for a banner slot." });
+      }
+      const offered = await client.query(
+        "UPDATE banner_waitlist SET status='offered', offered_at=NOW(), offer_expires_at=NOW()+INTERVAL '2 hours', updated_at=NOW() WHERE id=$1 RETURNING id, contact_email, project_name, product_code, status, offered_at, offer_expires_at",
+        [next.rows[0].id]
+      );
+      await client.query("COMMIT");
+      res.json({ offer: offered.rows[0], message: "Two-hour offer created. Contact the customer using the email shown; the offer expires automatically." });
+    } catch {
+      await client.query("ROLLBACK");
+      res.status(500).json({ error: "Unable to issue the next banner offer" });
+    } finally { client.release(); }
+  });
+
   app.post("/api/commerce/orders", orderLimiter, requireWalletSession, async (req, res) => {
     try {
       const productCode = clean(req.body?.product_code, 50);
@@ -474,6 +534,10 @@ export function registerCommerceRoutes(app) {
                WHERE o.product_code IN ('banner_standard_1d','banner_standard_3d','banner_premium_15d')
                  AND o.payment_status='unpaid' AND i.status='pending'
                  AND i.expires_at > NOW()
+               UNION
+               SELECT w.id AS order_id
+               FROM banner_waitlist w
+               WHERE w.status='offered' AND w.offer_expires_at > NOW()
              ) slot`
           );
           const occupied = Number(capacity.rows[0]?.occupied || 0);
