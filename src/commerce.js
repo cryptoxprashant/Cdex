@@ -405,23 +405,74 @@ export function registerCommerceRoutes(app) {
       if (order.payment_status === "paid") return res.status(409).json({ error: "Order is already paid" });
       const cfg = PAYMENT_CHAINS[order.wallet_chain];
       if (!cfg) return res.status(400).json({ error: "Unsupported payment network" });
-      const existing = await pool.query(
-        "SELECT id, amount_display, token_symbol, chain, token_contract, receiver_address, expires_at FROM payment_invoices WHERE commerce_order_id=$1 AND status='pending' AND (expires_at > NOW() OR tx_hash IS NOT NULL) ORDER BY created_at DESC LIMIT 1",
-        [order.id]
-      );
-      if (existing.rows.length) return res.json({ invoice: existing.rows[0] });
-      const id = crypto.randomUUID();
-      const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
-      const atomic = atomicAmount(order.amount_usd, cfg.decimals);
-      const token = cfg.token || cfg.mint;
-      await pool.query(
-        `INSERT INTO payment_invoices
-         (id, purpose, wallet_address, chain, token_contract, receiver_address, amount_atomic,
-          amount_display, token_symbol, status, expires_at, commerce_order_id)
-         VALUES ($1,'commerce_order',$2,$3,$4,$5,$6,$7,$8,'pending',$9,$10)`,
-        [id, order.wallet_address, order.wallet_chain, token, cfg.receiver, atomic, order.amount_usd, cfg.symbol, expiresAt, order.id]
-      );
-      res.status(201).json({ invoice: { id, amount_display: order.amount_usd, token_symbol: cfg.symbol, chain: order.wallet_chain, token_contract: token, receiver_address: cfg.receiver, expires_at: expiresAt.toISOString() } });
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        // Serialize banner slot reservations so two customers cannot claim the final slot.
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('cdex-banner-capacity-v1'))");
+        const existing = await client.query(
+          "SELECT id, amount_display, token_symbol, chain, token_contract, receiver_address, expires_at FROM payment_invoices WHERE commerce_order_id=$1 AND status='pending' AND (expires_at > NOW() OR tx_hash IS NOT NULL) ORDER BY created_at DESC LIMIT 1",
+          [order.id]
+        );
+        if (existing.rows.length) {
+          await client.query("COMMIT");
+          return res.json({ invoice: existing.rows[0] });
+        }
+        const isBanner = order.product_code === "banner_standard_1d" ||
+          order.product_code === "banner_standard_3d" || order.product_code === "banner_premium_15d";
+        if (isBanner) {
+          const capacity = await client.query(
+            `SELECT COUNT(DISTINCT slot.order_id)::int AS occupied
+             FROM (
+               SELECT p.order_id
+               FROM commerce_placements p
+               WHERE p.placement_type IN ('banner','premium_banner')
+                 AND p.status='active' AND p.starts_at <= NOW()
+                 AND (p.ends_at IS NULL OR p.ends_at > NOW())
+               UNION
+               SELECT o.id AS order_id
+               FROM commerce_orders o
+               WHERE o.product_code IN ('banner_standard_1d','banner_standard_3d','banner_premium_15d')
+                 AND o.payment_status='paid' AND o.review_status='pending'
+               UNION
+               SELECT i.commerce_order_id AS order_id
+               FROM payment_invoices i
+               JOIN commerce_orders o ON o.id=i.commerce_order_id
+               WHERE o.product_code IN ('banner_standard_1d','banner_standard_3d','banner_premium_15d')
+                 AND o.payment_status='unpaid' AND i.status='pending'
+                 AND i.expires_at > NOW()
+             ) slot`
+          );
+          const occupied = Number(capacity.rows[0]?.occupied || 0);
+          if (occupied >= 3) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({
+              error: "All 3 banner slots are currently reserved. Join the banner waiting list; no payment has been taken.",
+              code: "BANNER_CAPACITY_FULL",
+              capacity: 3,
+              occupied
+            });
+          }
+        }
+        const id = crypto.randomUUID();
+        const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+        const atomic = atomicAmount(order.amount_usd, cfg.decimals);
+        const token = cfg.token || cfg.mint;
+        await client.query(
+          `INSERT INTO payment_invoices
+           (id, purpose, wallet_address, chain, token_contract, receiver_address, amount_atomic,
+            amount_display, token_symbol, status, expires_at, commerce_order_id)
+           VALUES ($1,'commerce_order',$2,$3,$4,$5,$6,$7,$8,'pending',$9,$10)`,
+          [id, order.wallet_address, order.wallet_chain, token, cfg.receiver, atomic, order.amount_usd, cfg.symbol, expiresAt, order.id]
+        );
+        await client.query("COMMIT");
+        res.status(201).json({ invoice: { id, amount_display: order.amount_usd, token_symbol: cfg.symbol, chain: order.wallet_chain, token_contract: token, receiver_address: cfg.receiver, expires_at: expiresAt.toISOString() } });
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
     } catch (error) {
       res.status(500).json({ error: "Unable to create payment invoice" });
     }
