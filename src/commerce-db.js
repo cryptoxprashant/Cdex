@@ -67,6 +67,7 @@ export async function initializeCommerceDatabase() {
       id UUID PRIMARY KEY,
       contact_email TEXT NOT NULL,
       project_name TEXT NOT NULL,
+      token_symbol TEXT NOT NULL DEFAULT '',
       product_code TEXT NOT NULL CHECK (product_code IN ('banner_standard_1d','banner_standard_3d','banner_premium_15d')),
       status TEXT NOT NULL DEFAULT 'waiting'
         CHECK (status IN ('waiting','offered','accepted','expired','cancelled')),
@@ -75,6 +76,8 @@ export async function initializeCommerceDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    ALTER TABLE banner_waitlist ADD COLUMN IF NOT EXISTS token_symbol TEXT NOT NULL DEFAULT '';
 
     CREATE INDEX IF NOT EXISTS banner_waitlist_queue_idx
       ON banner_waitlist (created_at ASC)
