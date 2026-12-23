@@ -145,7 +145,21 @@ function validateTokenRef(item) {
   const chain = clean(item?.chain, 40).toLowerCase();
   const address = clean(item?.address, 128);
   if (!/^[a-z0-9_-]{2,40}$/.test(chain) || !address) throw new Error("Each token needs a network and contract address");
-  return { chain, address };
+  return { chain, address,
+    token_name: clean(item?.token_name, 120),
+    token_symbol: clean(item?.token_symbol, 20).toUpperCase(),
+    project_name: clean(item?.project_name || item?.token_name, 120),
+    project_description: clean(item?.project_description, 2000),
+    website_url: clean(item?.website_url, 500),
+    x_url: clean(item?.x_url, 500), telegram_url: clean(item?.telegram_url, 500),
+    discord_url: clean(item?.discord_url, 500), instagram_url: clean(item?.instagram_url, 500),
+    facebook_url: clean(item?.facebook_url, 500), youtube_url: clean(item?.youtube_url, 500),
+    medium_url: clean(item?.medium_url, 500), github_url: clean(item?.github_url, 500),
+    reddit_url: clean(item?.reddit_url, 500), tiktok_url: clean(item?.tiktok_url, 500),
+    other_social_links: clean(item?.other_social_links, 1000),
+    project_logo_url: clean(item?.project_logo_url, 1000),
+    token_background_url: clean(item?.token_background_url, 1000)
+  };
 }
 
 
@@ -241,9 +255,20 @@ export async function activateOrderPlacements(client, order) {
     for (const ref of refs) {
       const tokenPayload = {
         ...publicPayload,
-        project_name: ref.token_name || publicPayload.project_name,
+        project_name: ref.project_name || ref.token_name || publicPayload.project_name,
         token_name: ref.token_name || publicPayload.token_name,
-        token_symbol: ref.token_symbol || publicPayload.token_symbol
+        token_symbol: ref.token_symbol || publicPayload.token_symbol,
+        project_description: ref.project_description || "",
+        website_url: ref.website_url || "",
+        x_url: ref.x_url || "", telegram_url: ref.telegram_url || "",
+        discord_url: ref.discord_url || "", instagram_url: ref.instagram_url || "",
+        facebook_url: ref.facebook_url || "", youtube_url: ref.youtube_url || "",
+        medium_url: ref.medium_url || "", github_url: ref.github_url || "",
+        reddit_url: ref.reddit_url || "", tiktok_url: ref.tiktok_url || "",
+        other_links: ref.other_social_links || "",
+        project_logo_url: ref.project_logo_url || "",
+        logo_url: ref.project_logo_url || "",
+        token_background_url: ref.token_background_url || ""
       };
       await insert("premium_information", ref, tokenPayload);
     }
