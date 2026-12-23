@@ -44,6 +44,11 @@ export default function PromotionBanner() {
   }, []);
 
   if (!items.length) return <div className="promo-strip"><Link href="/advertising" className="promo-empty">THE CDEX · Advertise on THE CDEX — CLICK HERE</Link></div>;
+  if (items.length === 1) {
+    return <div className="promo-strip promo-strip-single" aria-label="Sponsored banner">
+      <BannerCard item={items[0]}/>
+    </div>;
+  }
   const repeated = [...items, ...items];
   const duration = Math.max(45, items.length * 20);
   return <div className="promo-strip" aria-label="Sponsored banners">

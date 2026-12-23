@@ -1149,3 +1149,175 @@
 .market-rankings .market-panel .mono{font-size:11px}
 .market-rankings .market-panel .positive,.market-rankings .market-panel .negative{font-size:12px;font-weight:700}
 .market-rankings .market-panel .icon-btn svg,.market-rankings .market-panel .row-arrow svg{width:16px;height:16px}
+
+
+
+/* =========================================================
+   THE CDEX — Final visual polish
+   Refined dark market-terminal system; presentation only.
+   No API, payment, wallet, authorization or data-flow changes.
+   ========================================================= */
+:root{
+  --bg:#070b12;
+  --panel:#0d1420;
+  --panel2:#111c2b;
+  --line:#223247;
+  --line-soft:#1a293b;
+  --text:#edf3fb;
+  --muted:#8b9bb0;
+  --cyan:#64c9ec;
+  --green:#39d6a4;
+  --red:#f17f8c;
+  --gold:#d9b66d;
+  --radius:10px;
+  --shadow-panel:0 10px 30px rgba(0,0,0,.18);
+}
+html{scroll-behavior:smooth}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.005em;-webkit-font-smoothing:antialiased}
+::selection{background:rgba(91,190,231,.28);color:#fff}
+:focus-visible{outline:2px solid #64c9ec!important;outline-offset:2px}
+button,a,input,select,textarea{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .16s ease}
+button{font-weight:600}
+.topbar{
+  height:68px;padding:0 24px;
+  background:rgba(7,12,20,.94);
+  border-bottom:1px solid rgba(100,142,180,.18);
+  box-shadow:0 6px 24px rgba(0,0,0,.16)
+}
+.brand{gap:11px;letter-spacing:1.25px;font-weight:700}
+.brand-mark{width:32px;height:32px;border-radius:9px;box-shadow:0 0 22px rgba(77,174,222,.16)}
+.live-pill{border-radius:999px;padding:5px 10px;background:rgba(45,212,160,.055);border-color:rgba(45,212,160,.22)}
+.top-actions{gap:13px}
+.cdex-global-search{height:36px;border:1px solid var(--line);border-radius:8px;background:#0b1420;padding:0 10px;gap:8px;color:#7f91a8}
+.cdex-global-search:focus-within{border-color:#397da1;box-shadow:0 0 0 3px rgba(65,158,203,.10)}
+.cdex-global-search input{min-width:150px;color:var(--text);font-size:12px}
+.cdex-network-select{height:36px;border:1px solid var(--line);border-radius:8px;background:#0b1420;color:#c9d6e5;padding:0 10px;font-size:11px}
+.wallet-btn,.refresh-btn{border-radius:8px;min-height:36px;padding:9px 14px;background:linear-gradient(135deg,#12364a,#102638);border-color:#2e718f;box-shadow:inset 0 1px rgba(255,255,255,.04)}
+.wallet-btn:hover,.refresh-btn:hover{background:linear-gradient(135deg,#17475e,#153349);border-color:#4a9fc1;transform:translateY(-1px)}
+.layout{gap:0}
+.sidebar{padding:19px 12px;background:linear-gradient(180deg,#0a111c,#080e17);border-right-color:rgba(100,142,180,.16)}
+.side-head{padding:2px 10px 16px;font-weight:700}
+.nav-list{gap:4px}
+.nav-list a{min-height:39px;padding:0 11px;border:1px solid transparent;border-radius:8px;color:#a5b4c7;font-size:12px;gap:11px}
+.nav-list a svg{width:16px;height:16px;opacity:.82}
+.nav-list a:hover{background:#111e2d;border-color:#1c3046;color:#e7f2ff}
+.nav-list a.active{background:linear-gradient(100deg,rgba(48,132,171,.2),rgba(30,76,112,.12));border-color:rgba(83,169,207,.25);color:#9cddf6;box-shadow:inset 2px 0 #5bc4e7}
+.nav-label{margin:19px 10px 7px;color:#60738b;font-size:9px;font-weight:800;letter-spacing:1.5px}
+.main-area{background:radial-gradient(ellipse at 48% 0%,rgba(30,65,97,.12),transparent 48%),#080e17}
+.page-wrap{max-width:1800px;padding:24px 26px 32px}
+.eyebrow{font-size:9px;font-weight:800;letter-spacing:1.7px;color:#76a9c4}
+h1,h2,h3{letter-spacing:-.025em}
+.page-wrap>h1,.page-wrap h1{color:#f0f5fc;font-weight:750;letter-spacing:-.04em}
+.subtitle,.muted{color:#91a1b6;line-height:1.65}
+.panel,.market-panel,.stat-card,.price-card,.form-panel{
+  background:linear-gradient(160deg,rgba(17,28,43,.96),rgba(11,19,30,.98));
+  border:1px solid rgba(94,128,163,.2);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-panel)
+}
+.panel-heading{border-bottom:1px solid rgba(100,139,174,.16)}
+.panel-heading h2,.panel-heading h3{font-weight:700;color:#eaf2fb}
+.stats-grid{gap:12px}
+.stat-card{position:relative;overflow:hidden;min-height:90px;padding:15px 17px;border-radius:10px}
+.stat-card:after{content:"";position:absolute;right:-25px;top:-35px;width:100px;height:100px;border-radius:50%;background:rgba(75,163,207,.055);pointer-events:none}
+.stat-card>span{color:#8da0b7;font-size:9px;font-weight:800;letter-spacing:1.15px}
+.stat-card>strong{color:#f1f6fc;font-size:22px;font-weight:750;letter-spacing:-.04em}
+.market-panel{overflow:hidden}
+.market-panel th{background:#0b1522;color:#8195ac;font-size:9px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}
+.market-panel td{border-bottom:1px solid rgba(83,112,144,.12);color:#c8d5e4}
+.market-panel tbody tr{transition:background .14s ease}
+.market-panel tbody tr:hover{background:rgba(62,129,168,.075)}
+.pair-cell b{color:#eef4fb;font-weight:700}
+.pair-cell span>small,.market-panel td small{color:#8092a8}
+.coin-logo{border-radius:50%;box-shadow:0 0 0 1px rgba(160,190,220,.16)}
+.search-box,.market-tools input,.market-tools select{border-radius:8px}
+input,select,textarea{accent-color:#5ab9dc}
+input:not([type=checkbox]):not([type=radio]),select,textarea{
+  border-color:#2a3c52;
+  background-color:#0b1522;
+  color:#e5eef8;
+  border-radius:8px
+}
+input::placeholder,textarea::placeholder{color:#71849b}
+input:focus,select:focus,textarea:focus{border-color:#4a9dc2!important;box-shadow:0 0 0 3px rgba(74,157,194,.11)}
+button:disabled{filter:saturate(.55)}
+.outline-btn,.text-link{border-radius:8px}
+.promo-strip{border-bottom:1px solid rgba(100,142,180,.16);background:#0b1420}
+.promo-card{border-right-color:rgba(100,142,180,.16)}
+.promo-empty{font-weight:700;letter-spacing:.035em;color:#b8dced}
+.promo-card-copy{line-height:1.5}
+.community-dock{
+  border:1px solid rgba(88,145,185,.24);
+  border-radius:12px;
+  background:linear-gradient(160deg,#101d2d,#0b1420);
+  box-shadow:0 14px 36px rgba(0,0,0,.28)
+}
+.community-dock-head{border-bottom:1px solid rgba(100,142,180,.16)}
+.community-dock-title h2{font-size:14px;letter-spacing:-.02em}
+.private-chip{border-radius:999px;padding:4px 8px;background:rgba(217,182,109,.08);border:1px solid rgba(217,182,109,.22);color:#d9bd83}
+.community-dock select{border-radius:8px}
+.community-room-title{border-radius:8px;background:#132338}
+.community-message{border-radius:9px}
+.footer{color:#657990;border-top:1px solid rgba(100,142,180,.12)}
+/* Consistent controls and surfaces for commerce, membership and profile pages. */
+.form-panel{padding:20px}
+.form-panel h2{font-size:17px}
+.form-grid label{color:#aabbd0;font-size:11px;font-weight:650;gap:7px}
+.form-grid input,.form-grid select,.form-grid textarea{min-height:40px;padding:9px 11px}
+.price-card{padding:19px}
+.price-card strong{font-size:30px;letter-spacing:-.04em}
+.price-card .tier-label,.tier-label{color:#83b9d2;font-size:9px;font-weight:800;letter-spacing:1.25px}
+.price-card li{color:#b6c5d7;line-height:1.6}
+.premium-profile,.showcase-profile{border:1px solid rgba(94,145,180,.2);border-radius:12px;background:linear-gradient(145deg,#111f30,#0b1420)}
+.premium-project-link{border-color:#263c53;border-radius:8px;background:rgba(7,15,25,.42)}
+/* Scrollbars remain subtle and usable across dense market data panels. */
+*{scrollbar-color:#30465e #0a111b;scrollbar-width:thin}
+*::-webkit-scrollbar{width:8px;height:8px}
+*::-webkit-scrollbar-track{background:#0a111b}
+*::-webkit-scrollbar-thumb{background:#2a4058;border:2px solid #0a111b;border-radius:99px}
+*::-webkit-scrollbar-thumb:hover{background:#3d607e}
+@media(max-width:1100px){
+  .topbar{padding:0 16px}
+  .page-wrap{padding:20px 18px 28px}
+}
+@media(max-width:760px){
+  .topbar{height:auto;min-height:62px;padding:10px 12px;gap:8px;flex-wrap:wrap}
+  .brand{font-size:12px;gap:8px}
+  .live-pill{display:none}
+  .top-actions{gap:7px;flex-wrap:wrap;justify-content:flex-end}
+  .cdex-global-search{order:3;flex:1 1 100%;min-width:0}
+  .cdex-global-search input{width:100%;min-width:0}
+  .network-status{display:none}
+  .page-wrap{padding:16px 12px 24px}
+  .panel,.market-panel,.stat-card,.price-card,.form-panel{border-radius:9px}
+  .form-panel{padding:14px}
+  .stat-card{min-height:72px;padding:11px}
+  .stat-card>strong{font-size:18px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+
+
+/* Homepage review refinements: improve dense market-data legibility. */
+@media (min-width: 1101px) {
+  .main-area > .page-wrap:not(.coin-detail-page) { padding: 22px 24px 30px; }
+  .main-area > .page-wrap:not(.coin-detail-page) .market-panel th {
+    padding: 12px 13px; font-size: 10px; letter-spacing: .75px;
+  }
+  .main-area > .page-wrap:not(.coin-detail-page) .market-panel td {
+    padding: 13px 13px; font-size: 12px; line-height: 1.35;
+  }
+  .main-area > .page-wrap:not(.coin-detail-page) .pair-cell b { font-size: 13px; }
+  .main-area > .page-wrap:not(.coin-detail-page) .pair-cell span>small { font-size: 10px; }
+}
+.brand { font-size: 15px; }
+.brand-mark { width: 35px; height: 35px; font-size: 19px; }
+.side-head { padding-bottom: 17px; }
+.nav-label { margin-top: 21px; }
+.promo-strip { min-height: 34px; }
+@media (max-width: 760px) {
+  .brand { font-size: 12px; }
+  .brand-mark { width: 30px; height: 30px; }
+  .main-area > .page-wrap:not(.coin-detail-page) .market-panel td { padding: 10px 9px; }
+}
