@@ -16,12 +16,14 @@ export default function Premium() {
       .cdex-premium-page .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
       .cdex-premium-page label{display:flex;flex-direction:column;gap:6px;font-size:11px;color:#b9c5d4}
       .cdex-premium-page input,.cdex-premium-page select,.cdex-premium-page textarea{width:100%;padding:9px;background:#0a111c;color:#eef3fa;border:1px solid #2b394d;border-radius:5px;font-size:12px}
+      .cdex-premium-page input[type=file]{padding:7px;color:#aebbd0}
+      .cdex-premium-page .cdex-token-information{grid-column:1/-1}
       .cdex-premium-page .payment-panel{padding:14px;background:#101a29;border:1px solid #28364a;border-radius:7px}
       .cdex-premium-page .payment-network-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
       .cdex-premium-page .payment-network{padding:10px;border:1px solid #2b394d;background:#0b1421;color:#eaf0f7;border-radius:5px;text-align:left;cursor:pointer}
       .cdex-premium-page .payment-network.selected{border-color:#d3ad58;background:#172438}
       .cdex-premium-page .payment-network span{display:block;font-size:10px;color:#94a3b8;margin-top:4px}
-      @media(max-width:620px){.cdex-premium-page .form-grid,.cdex-premium-page .payment-network-grid{grid-template-columns:1fr}}
+      @media(max-width:620px){.cdex-premium-page .form-grid,.cdex-premium-page .payment-network-grid,.cdex-premium-page .cdex-token-information{grid-template-columns:1fr!important}}
     `}</style>
 
     <div className="eyebrow">PROJECT SERVICES / PREMIUM</div>
