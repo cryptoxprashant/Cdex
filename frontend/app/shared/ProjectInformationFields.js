@@ -10,39 +10,39 @@ export function PaymentNetworkSelector({ value, onChange }) {
   return <div className="payment-network-grid">{PAYMENT_NETWORKS.map(method=><button type="button" key={method.id} className={value===method.id?"payment-network selected":"payment-network"} onClick={()=>onChange(method.id)}><b>{method.name}</b><span>{method.standard}</span></button>)}</div>;
 }
 
+const SOCIAL_FIELDS = [
+  ["website_url","Website URL","https://project.com"],
+  ["x_url","X / Twitter URL","https://x.com/..."],
+  ["telegram_url","Telegram URL","https://t.me/..."],
+  ["discord_url","Discord URL","https://discord.gg/..."],
+  ["instagram_url","Instagram URL","https://instagram.com/..."],
+  ["facebook_url","Facebook URL","https://facebook.com/..."],
+  ["youtube_url","YouTube URL","https://youtube.com/..."],
+  ["medium_url","Medium URL","https://medium.com/..."],
+  ["github_url","GitHub URL","https://github.com/..."],
+  ["reddit_url","Reddit URL","https://reddit.com/..."],
+  ["tiktok_url","TikTok URL","https://tiktok.com/@..."],
+  ["other_social_links","Other social links","Other official profiles"]
+];
+
 export default function ProjectInformationFields({ tier = 1 }) {
   return <>
-    <label>Project / token name<input required name="project_name" placeholder="Project or token name"/></label>
-    <label>Token symbol<input required name="token_symbol" placeholder="e.g. CDEX" maxLength={20}/></label>
-    <label>Blockchain network<select required name="blockchain_network" defaultValue=""><option value="" disabled>Select token network</option>{TOKEN_NETWORKS.map(n=><option key={n}>{n}</option>)}</select></label>
-    <label>Token contract address<input required name="token_contract_address" placeholder="Token contract address"/></label>
-    {Number(tier) >= 2 && <>
-      <div style={{gridColumn:"1 / -1"}}>TOKEN 2 DETAILS</div>
-      <label>Token 2 name<input required name="additional_token_2_name" placeholder="Second project or token name"/></label>
-      <label>Token 2 symbol<input required name="additional_token_2_symbol" placeholder="Second token symbol" maxLength={20}/></label>
-      <label>Token 2 blockchain network<select required name="additional_token_2_network" defaultValue=""><option value="" disabled>Select token network</option>{TOKEN_NETWORKS.map(n=><option key={n}>{n}</option>)}</select></label>
-      <label>Token 2 contract address<input required name="additional_token_2_contract_address" placeholder="Second token contract address"/></label>
-    </>}
-    {Number(tier) >= 3 && <>
-      <div style={{gridColumn:"1 / -1"}}>TOKEN 3 DETAILS</div>
-      <label>Token 3 name<input required name="additional_token_3_name" placeholder="Third project or token name"/></label>
-      <label>Token 3 symbol<input required name="additional_token_3_symbol" placeholder="Third token symbol" maxLength={20}/></label>
-      <label>Token 3 blockchain network<select required name="additional_token_3_network" defaultValue=""><option value="" disabled>Select token network</option>{TOKEN_NETWORKS.map(n=><option key={n}>{n}</option>)}</select></label>
-      <label>Token 3 contract address<input required name="additional_token_3_contract_address" placeholder="Third token contract address"/></label>
-    </>}
-    <label>Contact email<input type="email" required name="contact_email" placeholder="you@project.com"/></label>
-    <label>Website URL<input type="url" name="website_url" placeholder="https://project.com"/></label>
-    <label>X / Twitter URL<input type="url" name="x_url" placeholder="https://x.com/..."/></label>
-    <label>Telegram URL<input type="url" name="telegram_url" placeholder="https://t.me/..."/></label>
-    <label>Discord URL<input type="url" name="discord_url" placeholder="https://discord.gg/..."/></label>
-    <label>Instagram URL<input type="url" name="instagram_url" placeholder="https://instagram.com/..."/></label>
-    <label>Facebook URL<input type="url" name="facebook_url" placeholder="https://facebook.com/..."/></label>
-    <label>YouTube URL<input type="url" name="youtube_url" placeholder="https://youtube.com/..."/></label>
-    <label>Medium URL<input type="url" name="medium_url" placeholder="https://medium.com/..."/></label>
-    <label>GitHub URL<input type="url" name="github_url" placeholder="https://github.com/..."/></label>
-    <label>Reddit URL<input type="url" name="reddit_url" placeholder="https://reddit.com/..."/></label>
-    <label>TikTok URL<input type="url" name="tiktok_url" placeholder="https://tiktok.com/@..."/></label>
-    <label>Other social links<input name="other_social_links" placeholder="Other official profiles"/></label>
-    <label style={{gridColumn:"1 / -1"}}>Project description<textarea name="project_description" rows="3" placeholder="Project overview and official information"/></label>
+    {Array.from({length: Math.min(3, Math.max(1, Number(tier) || 1))}, (_, index) => {
+      const n = index + 1;
+      const prefix = `token_${n}_`;
+      const title = n === 1 ? "TOKEN 1 DETAILS" : `TOKEN ${n} DETAILS`;
+      return <div key={n} className="cdex-token-information" style={{gridColumn:"1 / -1",display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:"10px 14px",padding:"14px",border:"1px solid #28364a",borderRadius:7,marginTop:8}}>
+        <div style={{gridColumn:"1 / -1",fontWeight:700,color:"#eaf0f7"}}>{title} — independent project information</div>
+        <label>Token {n} name<input required name={prefix+"name"} placeholder="Project or token name"/></label>
+        <label>Token {n} symbol<input required name={prefix+"symbol"} placeholder="e.g. CDEX" maxLength={20}/></label>
+        <label>Token {n} blockchain network<select required name={prefix+"network"} defaultValue=""><option value="" disabled>Select token network</option>{TOKEN_NETWORKS.map(network=><option key={network}>{network}</option>)}</select></label>
+        <label>Token {n} contract address<input required name={prefix+"address"} placeholder="Token contract address"/></label>
+        <label>Token {n} logo<input type="file" name={prefix+"logo_file"} accept="image/png,image/jpeg,image/webp,image/gif"/></label>
+        <label>Token {n} background image<input type="file" name={prefix+"background_file"} accept="image/png,image/jpeg,image/webp,image/gif"/></label>
+        {SOCIAL_FIELDS.map(([field,label,placeholder])=><label key={field}>Token {n} {label}<input name={prefix+field} type={field==="other_social_links"?"text":"url"} placeholder={placeholder}/></label>)}
+        <label style={{gridColumn:"1 / -1"}}>Token {n} project description<textarea name={prefix+"description"} rows="3" placeholder="Describe this token and its project"/></label>
+      </div>;
+    })}
+    <label style={{gridColumn:"1 / -1"}}>Order contact email<input type="email" required name="contact_email" placeholder="you@project.com"/></label>
   </>;
 }
