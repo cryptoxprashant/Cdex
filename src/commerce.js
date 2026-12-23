@@ -377,7 +377,6 @@ export function registerCommerceRoutes(app) {
 
 
   app.post("/api/commerce/orders/:id/verify", verifyLimiter, requireWalletSession, async (req, res) => {
-    if (process.env.CDEX_PAYMENTS_ENABLED !== "true") return res.status(503).json({ error: "Checkout is temporarily disabled while payment verification is being tested" });
     const txHash = clean(req.body?.tx_hash, 150);
     if (!txHash) return res.status(400).json({ error: "Transaction hash or signature is required" });
     try {
@@ -385,11 +384,15 @@ export function registerCommerceRoutes(app) {
       try {
         await client.query("BEGIN");
         const found = await client.query(
-          "SELECT i.* FROM payment_invoices i JOIN commerce_orders o ON o.id=i.commerce_order_id WHERE o.id=$1 AND o.wallet_address=$2 AND o.wallet_chain=$3 AND i.status='pending' AND i.expires_at > NOW() ORDER BY i.created_at DESC LIMIT 1 FOR UPDATE OF i",
+          "SELECT i.*, o.product_code FROM payment_invoices i JOIN commerce_orders o ON o.id=i.commerce_order_id WHERE o.id=$1 AND o.wallet_address=$2 AND o.wallet_chain=$3 AND i.status='pending' AND i.expires_at > NOW() ORDER BY i.created_at DESC LIMIT 1 FOR UPDATE OF i",
           [req.params.id, req.walletSession.wallet_address, req.walletSession.chain]
         );
         if (!found.rows.length) throw new Error("Active payment invoice not found");
         const invoice = found.rows[0];
+        const testCheckoutEnabled = invoice.product_code === "test_banner_10" && process.env.CDEX_TEST_BANNER_CHECKOUT_ENABLED === "true";
+        if (process.env.CDEX_PAYMENTS_ENABLED !== "true" && !testCheckoutEnabled) {
+          throw new Error("Checkout is temporarily disabled while payment verification is being tested");
+        }
         const normalizedHash = EVM.has(invoice.chain) ? txHash.toLowerCase() : txHash;
         if (invoice.tx_hash && invoice.tx_hash !== normalizedHash) throw new Error("A transaction has already been submitted for this invoice. Contact CDEX admin if it needs correction.");
         const duplicate = await client.query(
