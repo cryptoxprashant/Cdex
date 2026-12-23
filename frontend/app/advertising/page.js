@@ -15,7 +15,7 @@ const featuredPlans=[
  {tier:"extended",code:"extended_featured_7d",name:"Extended List · 7 Days",price:199,detail:"One of 16 arrow-menu positions · 7 days"}
 ];
 const boosts=[{name:"24 hours",price:20},{name:"3 days",price:50},{name:"7 days",price:100},{name:"30 days",price:250}];
-const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||process.env.NEXT_PUBLIC_CDEX_API_URL||"https://cdex-backend-staging.onrender.com").replace(/\\/$/,"");
+const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||process.env.NEXT_PUBLIC_CDEX_API_URL||"https://cdex-backend-staging.onrender.com").replace(/\/$/,"");
 
 export default function Advertising(){
  const [kind,setKind]=useState("featured");
