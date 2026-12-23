@@ -260,6 +260,39 @@ export function registerCommerceRoutes(app) {
     } catch { res.status(500).json({ error: "Unable to load approved project profile" }); }
   });
 
+  app.post("/api/commerce/banner-waitlist", orderLimiter, async (req, res) => {
+    try {
+      const email = clean(req.body?.contact_email, 254).toLowerCase();
+      const projectName = clean(req.body?.project_name, 120);
+      const productCode = clean(req.body?.product_code, 50);
+      if (!email || !email.includes("@") || !projectName) {
+        return res.status(400).json({ error: "Project name and valid contact email are required" });
+      }
+      if (!["banner_standard_1d","banner_standard_3d","banner_premium_15d"].includes(productCode)) {
+        return res.status(400).json({ error: "Choose a valid banner package" });
+      }
+      const existing = await pool.query(
+        "SELECT id, status, created_at FROM banner_waitlist WHERE lower(contact_email)=lower($1) AND product_code=$2 AND status IN ('waiting','offered') ORDER BY created_at ASC LIMIT 1",
+        [email, productCode]
+      );
+      if (existing.rows.length) {
+        return res.json({ waitlist: existing.rows[0], already_joined: true });
+      }
+      const id = crypto.randomUUID();
+      const created = await pool.query(
+        "INSERT INTO banner_waitlist (id,contact_email,project_name,product_code) VALUES ($1,$2,$3,$4) RETURNING id,status,created_at",
+        [id, email, projectName, productCode]
+      );
+      const position = await pool.query(
+        "SELECT COUNT(*)::int AS position FROM banner_waitlist WHERE status='waiting' AND created_at <= $1",
+        [created.rows[0].created_at]
+      );
+      res.status(201).json({ waitlist: created.rows[0], position: position.rows[0]?.position || 1, payment_required: false });
+    } catch {
+      res.status(500).json({ error: "Unable to join the banner waiting list" });
+    }
+  });
+
   app.post("/api/commerce/orders", orderLimiter, requireWalletSession, async (req, res) => {
     try {
       const productCode = clean(req.body?.product_code, 50);
