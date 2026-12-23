@@ -212,10 +212,12 @@ export function registerCommerceRoutes(app) {
   app.get("/api/promotions/banner", async (req, res) => {
     try {
       const result = await pool.query(
-        "SELECT id, placement_type, payload, starts_at, ends_at FROM commerce_placements " +
-        "WHERE placement_type IN ('banner','premium_banner') AND status='active' " +
-        "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) " +
-        "ORDER BY CASE WHEN placement_type='premium_banner' THEN 0 ELSE 1 END, starts_at DESC LIMIT 20"
+        "SELECT p.id, p.placement_type, p.payload, p.starts_at, p.ends_at FROM commerce_placements p " +
+        "LEFT JOIN commerce_orders o ON o.id=p.order_id " +
+        "WHERE p.placement_type IN ('banner','premium_banner') AND p.status='active' " +
+        "AND p.starts_at <= NOW() AND (p.ends_at IS NULL OR p.ends_at > NOW()) " +
+        "AND COALESCE(o.details->>'activation_test_fixture','false') <> 'true' " +
+        "ORDER BY CASE WHEN p.placement_type='premium_banner' THEN 0 ELSE 1 END, p.starts_at DESC LIMIT 20"
       );
       res.json(result.rows);
     } catch { res.status(500).json({ error: "Unable to load active promotions" }); }
