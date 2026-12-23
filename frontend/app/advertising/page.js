@@ -2,7 +2,7 @@
 
 import Shell from "../shared/Shell";
 import CommerceOrderButton from "../shared/CommerceOrderButton";
-import ProjectInformationFields, { PAYMENT_NETWORKS } from "../shared/ProjectInformationFields";
+import ProjectInformationFields, { PaymentNetworkSelector } from "../shared/ProjectInformationFields";
 import { useEffect, useState } from "react";
 import { Star, ShieldCheck, TrendingUp } from "lucide-react";
 
@@ -94,7 +94,7 @@ export default function Advertising(){
      <ProjectInformationFields tier={kind==="premium"?premiumTier:1}/>
     </div>
     <div className="payment-panel"><div className="eyebrow">PAYMENT METHOD</div><h3>Pay with supported stablecoin</h3><p className="muted">Select one of the four enabled payment networks.</p>
-     <div className="payment-network-grid">{PAYMENT_NETWORKS.map(method=><button type="button" key={method.id} className={paymentNetwork===method.id?"payment-network selected":"payment-network"} onClick={()=>setPaymentNetwork(method.id)}><b>{method.name}</b><span>{method.standard}</span></button>)}</div>
+     <PaymentNetworkSelector value={paymentNetwork} onChange={setPaymentNetwork}/>
      <p className="payment-warning">Payment verification is followed by separate administrator approval. Check the selected network before paying.</p>
     </div>
     {kind==="featured"&&selectedTierFull&&<div className="waitlist-panel"><h3>{selected.tier==="front"?"Front Display":"Extended List"} is currently full</h3><p className="muted">All {selectedCapacity?.capacity} positions are occupied. Join the waiting list; no payment is taken.</p>
