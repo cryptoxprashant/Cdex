@@ -195,6 +195,37 @@ export async function activateOrderPlacements(client, order) {
 }
 
 export function registerCommerceRoutes(app) {
+  // Public, read-only banner availability check. Does not create orders or invoices.
+  app.get("/api/commerce/banner-capacity", async (req, res) => {
+    try {
+      await pool.query("UPDATE banner_waitlist SET status='expired', updated_at=NOW() WHERE status='offered' AND offer_expires_at <= NOW()");
+      const result = await pool.query(`
+        SELECT COUNT(DISTINCT slot.order_id)::int AS occupied FROM (
+          SELECT p.order_id FROM commerce_placements p
+          WHERE p.placement_type IN ('banner','premium_banner') AND p.status='active'
+            AND p.starts_at <= NOW() AND (p.ends_at IS NULL OR p.ends_at > NOW())
+          UNION
+          SELECT o.id AS order_id FROM commerce_orders o
+          WHERE o.product_code IN ('banner_standard_1d','banner_standard_3d','banner_premium_15d')
+            AND o.payment_status='paid' AND o.review_status='pending'
+          UNION
+          SELECT i.commerce_order_id AS order_id FROM payment_invoices i
+          JOIN commerce_orders o ON o.id=i.commerce_order_id
+          WHERE o.product_code IN ('banner_standard_1d','banner_standard_3d','banner_premium_15d')
+            AND o.payment_status='unpaid' AND i.status='pending' AND i.expires_at > NOW()
+          UNION
+          SELECT w.id AS order_id FROM banner_waitlist w
+          WHERE w.status='offered' AND w.offer_expires_at > NOW()
+        ) slot
+      `);
+      const occupied = Number(result.rows[0]?.occupied || 0);
+      res.set("Cache-Control", "no-store");
+      res.json({ capacity: 3, occupied, full: occupied >= 3 });
+    } catch {
+      res.status(500).json({ error: "Unable to check banner availability" });
+    }
+  });
+
   app.get("/api/promotions/featured-tokens", async (req, res) => {
     try {
       const result = await pool.query(
