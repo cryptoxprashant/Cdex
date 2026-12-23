@@ -11,7 +11,6 @@ function BannerCard({ item }) {
   const href = payload.destination_url || payload.website_url || "/advertising";
   const socials = SOCIALS.filter(([, key]) => /^https?:\/\//i.test(String(payload[key] || "")));
   return <article className="promo-card">
-    <span className="promo-live">{item?.placement_type === "premium_banner" ? "PREMIUM" : "SPONSORED"}</span>
     {payload.artwork_url && <a className="promo-artwork" href={payload.artwork_url} target="_blank" rel="noreferrer" aria-label="View sponsored artwork">
       <img src={payload.artwork_url} alt={payload.project_name ? payload.project_name + " banner artwork" : "Sponsored banner artwork"}/>
     </a>}
@@ -46,7 +45,7 @@ export default function PromotionBanner() {
 
   if (!items.length) return <div className="promo-strip"><Link href="/advertising" className="promo-empty">THE CDEX · Advertise on THE CDEX — CLICK HERE</Link></div>;
   const repeated = [...items, ...items];
-  const duration = Math.max(24, items.length * 13);
+  const duration = Math.max(45, items.length * 20);
   return <div className="promo-strip" aria-label="Sponsored banners">
     <div className="promo-track" style={{ animationDuration: duration + "s" }}>
       {repeated.map((item, index) => <BannerCard key={String(item.id || index) + "-" + index} item={item}/>)}
