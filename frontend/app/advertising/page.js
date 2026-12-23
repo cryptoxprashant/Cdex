@@ -7,8 +7,8 @@ import {ArrowUpRight,ShieldCheck,UploadCloud,Megaphone,Clock3,Image as ImageIcon
 const networks=["Ethereum","BNB Chain","Solana","Base","Polygon","Arbitrum","Avalanche","Optimism","Sonic","Tron","Robinhood Chain","Sui","TON","Aptos","Sei","zkSync Era","Linea","Scroll","Mantle","Berachain"];
 const paymentMethods=[
  {id:"ethereum",name:"Ethereum",standard:"USDT · ERC-20",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
- {id:"bsc",name:"BNB Smart Chain",standard:"USDT · BEP-20",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
- {id:"polygon",name:"Polygon",standard:"USDT · Polygon",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
+ {id:"bsc",name:"BNB Smart Chain",standard:"BSC-USD · BEP-20",asset:"BSC-USD",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
+ {id:"polygon",name:"Polygon",standard:"USDT0 · Polygon",asset:"USDT0",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
  {id:"solana",name:"Solana",standard:"USDT · SPL",asset:"USDT",address:"A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"},
 
 ];
