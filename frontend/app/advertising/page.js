@@ -35,6 +35,7 @@ export default function Advertising(){
   check(); const timer=setInterval(check,30000);
   return()=>{live=false;clearInterval(timer);};
  },[]);
+ const selected=featuredPlans.find(x=>x.code===featuredCode)||featuredPlans[0];
  const selectedTier=selected.tier==="front"?"front":"extended";
  const selectedCapacity=capacity?.[selectedTier];
  const selectedTierFull=Boolean(selectedCapacity?.full);
