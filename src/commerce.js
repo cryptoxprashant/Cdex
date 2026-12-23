@@ -317,7 +317,14 @@ export function registerCommerceRoutes(app) {
           `SELECT id, product_code, product_label, amount_usd, payment_status, review_status, created_at
            FROM commerce_orders
            WHERE wallet_address=$1 AND wallet_chain=$2 AND product_code=$3 AND payment_status<>'paid'
-           ORDER BY created_at DESC LIMIT 1`,
+           ORDER BY
+             EXISTS (
+               SELECT 1 FROM payment_invoices pi
+               WHERE pi.commerce_order_id=commerce_orders.id
+                 AND pi.status='pending' AND pi.tx_hash IS NOT NULL
+             ) DESC,
+             created_at DESC
+           LIMIT 1`,
           [req.walletSession.wallet_address, req.walletSession.chain, productCode]
         );
         if (existingTestOrder.rows.length) {
