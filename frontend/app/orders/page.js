@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { connectAndAuthenticate } from "../shared/CommerceOrderButton";
 import { Wallet, RefreshCw, ReceiptText, ExternalLink, Clock3, CheckCircle2, AlertCircle } from "lucide-react";
 
-const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\\/$/, "");
+const API = process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com";
 const CHAINS = [
   ["ethereum","Ethereum"],["bsc","BNB Chain"],["polygon","Polygon"],["avalanche","Avalanche"],["solana","Solana"]
 ];
