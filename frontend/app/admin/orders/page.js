@@ -182,26 +182,26 @@ export default function AdminOrdersPage() {
               <div><strong>{order.product_label}</strong><div className="muted">{order.product_code} · {order.amount_usd} USDT</div><div className="muted">{order.wallet_chain} · {order.wallet_address}</div><div className="muted">Payment: {order.payment_status} · Review: {order.review_status}</div><div className="muted">Order: {order.id}</div></div>
               <span className="tier-label">{order.payment_status?.toUpperCase()}</span>
             </div>
-            <div style={{ marginTop: 10, padding: 12, borderRadius: 8, background: "#101925", overflowWrap: "anywhere" }}>
-              <b>Submitted details</b>
-              {order.details?.artwork_url && <div style={{ margin: "10px 0" }}>
-                <img src={order.details.artwork_url} alt="Submitted advertising artwork" style={{ display: "block", maxWidth: "100%", maxHeight: 220, objectFit: "contain", borderRadius: 6, border: "1px solid #26384c", background: "#080f19" }} />
-                <a href={order.details.artwork_url} target="_blank" rel="noreferrer" className="text-link">Open submitted artwork ↗</a>
-              </div>}
-              <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, color: "#b7c4d3" }}>{JSON.stringify(order.details || {}, null, 2)}</pre>
-            </div>
-            <label style={{ marginTop: 10 }}>Review note<input value={notes[order.id] ?? order.review_note ?? ""} onChange={e => setNotes(prev => ({ ...prev, [order.id]: e.target.value }))} placeholder="Record authorization check or moderation reason" /></label>
-            {order.product_code?.startsWith("premium_info_")&&<label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
-              <input type="checkbox" checked={authorization[order.id] ?? order.authorization_verified ?? false} onChange={e=>setAuthorization(prev=>({ ...prev, [order.id]: e.target.checked }))}/>
-              I independently verified the token owner or authorized representative for every token in this order.
-            </label>}
+            <details style={{ marginTop: 12, padding: 12, borderRadius: 8, background: "#101925", border: "1px solid #26384c" }}>
+              <summary style={{ cursor: "pointer", fontWeight: 700 }}>Review details · transaction, wallet, artwork and submission</summary>
+              <div style={{ marginTop: 12, overflowWrap: "anywhere" }}>
+                {order.details?.artwork_url && <div style={{ margin: "10px 0" }}>
+                  <img src={order.details.artwork_url} alt="Submitted advertising artwork" style={{ display: "block", maxWidth: "100%", maxHeight: 220, objectFit: "contain", borderRadius: 6, border: "1px solid #26384c", background: "#080f19" }} />
+                  <a href={order.details.artwork_url} target="_blank" rel="noreferrer" className="text-link">Open submitted artwork ↗</a>
+                </div>}
+                <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, color: "#b7c4d3" }}>{JSON.stringify(order.details || {}, null, 2)}</pre>
+                <label style={{ marginTop: 10 }}>Review note<input value={notes[order.id] ?? order.review_note ?? ""} onChange={e => setNotes(prev => ({ ...prev, [order.id]: e.target.value }))} placeholder="Optional review note" /></label>
+                {order.product_code?.startsWith("premium_info_")&&<label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
+                  <input type="checkbox" checked={authorization[order.id] ?? order.authorization_verified ?? false} onChange={e=>setAuthorization(prev=>({ ...prev, [order.id]: e.target.checked }))}/>
+                  I independently verified the token owner or authorized representative for every token in this order.
+                </label>}
+              </div>
+            </details>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-              <button className="outline-btn" disabled={busy || !order.product_code?.startsWith("premium_info_") || !(authorization[order.id] ?? order.authorization_verified)} onClick={() => review(order, "pending")}>Save authorization check</button>
               <button className="wallet-btn" disabled={busy || order.payment_status !== "paid"} onClick={() => review(order, "approved")}><CheckCircle2 size={14}/> {busy ? "Processing…" : "Approve & activate"}</button>
               {order.id === "b99bff0c-8d1a-4486-a6d7-1148b1209779" && order.payment_status === "unpaid" && <button className="outline-btn" disabled={busy} onClick={() => testUnpaidApprovalGuard(order)}>Test backend unpaid-approval guard</button>}
               {order.details?.premium_authorization_test_fixture === "true" && order.payment_status === "paid" && order.review_status === "pending" && <button className="outline-btn" disabled={busy} onClick={() => testPremiumAuthorizationGuard(order)}>Test Premium authorization guard</button>}
               <button className="outline-btn" disabled={busy} onClick={() => review(order, "rejected")}><XCircle size={14}/> Reject</button>
-              {order.review_status !== "pending" && <button className="outline-btn" disabled={busy} onClick={() => review(order, "pending")}>Reopen review</button>}
             </div>
           </article>)}
         </div>}
