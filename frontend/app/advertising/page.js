@@ -1,7 +1,7 @@
 "use client";
 import Shell from "../shared/Shell";
 import CommerceOrderButton from "../shared/CommerceOrderButton";
-import {useState} from "react";
+import {useState,useEffect} from "react";
 import {ArrowUpRight,ShieldCheck,UploadCloud,Megaphone,Clock3,Image as ImageIcon,Copy,Wallet,CheckCircle2} from "lucide-react";
 
 const networks=["Ethereum","BNB Chain","Solana","Base","Polygon","Arbitrum","Avalanche","Optimism","Sonic","Tron","Robinhood Chain","Sui","TON","Aptos","Sei","zkSync Era","Linea","Scroll","Mantle","Berachain"];
@@ -24,6 +24,13 @@ export default function Advertising(){
  const [premiumTier,setPremiumTier]=useState("1");
  const [fileName,setFileName]=useState("");
  const [txHash,setTxHash]=useState("");
+ const [bannerCapacity,setBannerCapacity]=useState(null);
+ const [waitEmail,setWaitEmail]=useState("");
+ const [waitProject,setWaitProject]=useState("");
+ const [waitBusy,setWaitBusy]=useState(false);
+ const [waitMessage,setWaitMessage]=useState("");
+ useEffect(()=>{let live=true; fetch((process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-staging.onrender.com").replace(/\\/$/,"")+"/api/commerce/banner-capacity",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("Availability check failed");return r.json()}).then(data=>{if(live)setBannerCapacity(data)}).catch(()=>{if(live)setBannerCapacity({unavailable:true})});return()=>{live=false}},[]);
+ async function joinWaitlist(e){e.preventDefault();setWaitBusy(true);setWaitMessage("");try{const response=await fetch((process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-staging.onrender.com").replace(/\\/$/,"")+"/api/commerce/banner-waitlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contact_email:waitEmail,project_name:waitProject,product_code:kind==="premium_banner"?"banner_premium_15d":bannerPlan==="1"?"banner_standard_3d":"banner_standard_1d"})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Unable to join the waiting list");setWaitMessage(data.already_joined?"This email is already on the waiting list.":`You’re on the waiting list. Position: ${data.position||"confirmed"}. No payment has been taken.`)}catch(error){setWaitMessage(error.message)}finally{setWaitBusy(false)}}
  const [submitted,setSubmitted]=useState(false);
  const selectedBanner=bannerPlans[Number(bannerPlan)];
  const selectedBoost=boosts.find(x=>x.name===boostPlan);
@@ -79,6 +86,8 @@ export default function Advertising(){
   </div>
   <section className="panel" style={{marginTop:14}}><h2>Premium Token Information packages</h2><p className="muted">A dedicated information space on each token's Coin Details page. Only the token owner or a verified authorized representative may submit or update project details. Approval is separate from payment.</p><div className="boost-grid"><div className="boost-option"><b>299 USDT</b><span>1 token</span></div><div className="boost-option"><b>499 USDT</b><span>2 tokens</span></div><div className="boost-option"><b>699 USDT</b><span>3 tokens</span></div></div></section>
   <section className="panel" style={{marginTop:14}}><h2>Token Booster</h2><p className="muted">Paid featured visibility, visibly labelled BOOSTED. Boosts do not change organic market rankings, prices or trading volume.</p><div className="boost-grid">{boosts.map(x=><button type="button" key={x.name} className={boostPlan===x.name?"boost-option selected":"boost-option"} onClick={()=>{setBoostPlan(x.name);setKind("booster")}}><b>{x.price} USDT</b><span>{x.name}</span></button>)}</div></section>
+  {bannerCapacity?.full&&<section className="panel" style={{marginTop:14,border:"1px solid #d49b3d"}}><h2>All 3 banner slots are currently reserved</h2><p className="muted">Join the banner waiting list. No wallet connection or payment is required. We’ll contact you when a slot becomes available.</p><form onSubmit={joinWaitlist} className="form-grid"><label>Project name<input required value={waitProject} onChange={e=>setWaitProject(e.target.value)} placeholder="Project or token name"/></label><label>Contact email<input required type="email" value={waitEmail} onChange={e=>setWaitEmail(e.target.value)} placeholder="you@project.com"/></label><button className="wallet-btn" type="submit" disabled={waitBusy}>{waitBusy?"Joining…":"Join Waiting List"}</button></form>{waitMessage&&<p className="muted" role="status">{waitMessage}</p>}</section>}
+  {bannerCapacity?.unavailable&&<p className="muted" role="status">Banner availability could not be checked right now. Please try again shortly.</p>}
   <section className="panel form-panel" id="order"><h2>Advertising order form</h2><p className="muted">Enter your project details and choose the service.</p>
    <form id="cdex-ad-order-form" onSubmit={e=>e.preventDefault()}>
     <div className="form-grid">
