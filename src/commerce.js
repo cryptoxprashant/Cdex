@@ -310,6 +310,20 @@ export function registerCommerceRoutes(app) {
         }
         details.tokens = refs;
       }
+      // The staging-only $10 test checkout is resumable: refreshing the page
+      // must not create a second order for the same connected wallet/network.
+      if (productCode === "test_banner_10") {
+        const existingTestOrder = await pool.query(
+          `SELECT id, product_code, product_label, amount_usd, payment_status, review_status, created_at
+           FROM commerce_orders
+           WHERE wallet_address=$1 AND wallet_chain=$2 AND product_code=$3 AND payment_status<>'paid'
+           ORDER BY created_at DESC LIMIT 1`,
+          [req.walletSession.wallet_address, req.walletSession.chain, productCode]
+        );
+        if (existingTestOrder.rows.length) {
+          return res.json({ order: existingTestOrder.rows[0], payment_enabled: process.env.CDEX_PAYMENTS_ENABLED === "true", resumed: true });
+        }
+      }
       const id = crypto.randomUUID();
       const result = await pool.query(
         `INSERT INTO commerce_orders
@@ -354,7 +368,7 @@ export function registerCommerceRoutes(app) {
       const cfg = PAYMENT_CHAINS[order.wallet_chain];
       if (!cfg) return res.status(400).json({ error: "Unsupported payment network" });
       const existing = await pool.query(
-        "SELECT id, amount_display, token_symbol, chain, token_contract, receiver_address, expires_at FROM payment_invoices WHERE commerce_order_id=$1 AND status='pending' AND expires_at > NOW() ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, amount_display, token_symbol, chain, token_contract, receiver_address, expires_at FROM payment_invoices WHERE commerce_order_id=$1 AND status='pending' AND (expires_at > NOW() OR tx_hash IS NOT NULL) ORDER BY created_at DESC LIMIT 1",
         [order.id]
       );
       if (existing.rows.length) return res.json({ invoice: existing.rows[0] });
