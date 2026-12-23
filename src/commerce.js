@@ -167,6 +167,7 @@ export async function activateOrderPlacements(client, order) {
   const publicPayload = {
     project_name: details.project_name || "",
     token_name: details.token_name || "",
+    token_symbol: details.token_symbol || "",
     ad_text: details.ad_text || "",
     project_description: details.project_description || "",
     website_url: details.website_url || "",
@@ -240,7 +241,7 @@ export function registerCommerceRoutes(app) {
     try {
       const result = await pool.query(
         "SELECT DISTINCT ON (lower(chain), lower(token_address)) chain, token_address, " +
-        "payload->>'project_name' AS project_name, payload->>'token_name' AS token_name, " +
+        "payload->>'project_name' AS project_name, payload->>'token_name' AS token_name, payload->>'token_symbol' AS token_symbol, " +
         "payload->>'website_url' AS website_url, payload->>'x_url' AS x_url, " +
         "payload->>'telegram_url' AS telegram_url, starts_at, ends_at " +
         "FROM commerce_placements WHERE placement_type='featured_token' AND status='active' " +
@@ -411,6 +412,7 @@ export function registerCommerceRoutes(app) {
         project_name: clean(metadata.project_name, 120),
         contact_email: clean(metadata.contact_email, 254),
         token_name: clean(metadata.token_name, 120),
+        token_symbol: clean(metadata.token_symbol, 20).toUpperCase(),
         token_chain: clean(metadata.token_chain, 40).toLowerCase(),
         token_address: clean(metadata.token_address, 128),
         ad_text: clean(metadata.ad_text, 500),
