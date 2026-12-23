@@ -31,14 +31,13 @@ export default function BoostedTokensSection({ pairs = [] }) {
     const symbol = payload.token_symbol || (pair?.token0_address?.toLowerCase() === String(item.token_address).toLowerCase() ? pair?.token0_symbol : pair?.token1_symbol) || "TOKEN";
     return { ...item, pair, symbol, name: payload.token_name || payload.project_name || symbol };
   });
-  if (loaded && !items.length) return null;
   return <section className="cdex-boosted-section" aria-label="Boosted tokens">
     <div className="cdex-boosted-heading"><div>
       <span className="cdex-boosted-kicker"><Sparkles size={13}/> PAID TOKEN PROMOTION</span>
       <h2>Boosted Tokens <span>{items.length}</span></h2>
       <p>Active Token Booster placements across supported networks</p>
     </div><Link href="/advertising" className="cdex-boosted-cta">Boost a token <ArrowUpRight size={14}/></Link></div>
-    {!loaded ? <div className="cdex-boosted-empty">Loading active boosts…</div> : <div className="cdex-boosted-grid">
+    {!loaded ? <div className="cdex-boosted-empty">Loading active boosts…</div> : !items.length ? <div className="cdex-boosted-empty">No active boosted tokens yet. Approved Token Booster promotions will appear here automatically.</div> : <div className="cdex-boosted-grid">
       {items.map((item, index) => <Link key={item.chain + ":" + item.token_address + ":" + index}
         href={item.pair ? `/coin/${encodeURIComponent(item.chain)}/${encodeURIComponent(item.pair.pair_address)}` : "/advertising"} className="cdex-boosted-card">
         <span className="cdex-boosted-icon"><Sparkles size={16}/></span>
