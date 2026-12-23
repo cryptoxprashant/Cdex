@@ -143,7 +143,8 @@ export default function CommerceOrderButton({ productCode, formId = "cdex-ad-ord
       if (productCode.startsWith("booster_") && (!details.token_chain || !details.token_address)) throw new Error("Select the token network and enter its contract address for Token Booster.");
       const auth = await connectAndAuthenticate(chain);
       setSession(auth.session);
-      const artworkFile = form.querySelector('input[type="file"]')?.files?.[0];
+      // The isolated 10 USDT staging test must not upload or publish banner artwork.
+      const artworkFile = productCode === "test_banner_10" ? null : form.querySelector('input[type="file"]')?.files?.[0];
       if (artworkFile) {
         const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/gif"];
         if (!allowedTypes.includes(artworkFile.type)) throw new Error("Artwork must be PNG, JPG, WEBP or GIF.");
