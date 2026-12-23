@@ -327,6 +327,27 @@ export function registerCommerceRoutes(app) {
     } catch { res.status(500).json({ error: "Unable to load approved project profile" }); }
   });
 
+  app.get("/api/commerce/featured-capacity", async (req, res) => {
+    try {
+      const result = await pool.query(
+        "SELECT placement_type, COUNT(DISTINCT (payload->>'slot_number'))::int AS occupied " +
+        "FROM commerce_placements WHERE placement_type IN ('front_featured','extended_featured') " +
+        "AND status='active' AND starts_at<=NOW() AND (ends_at IS NULL OR ends_at>NOW()) GROUP BY placement_type"
+      );
+      const counts = Object.fromEntries(result.rows.map(row => [row.placement_type, Number(row.occupied || 0)]));
+      const front = counts.front_featured || 0;
+      const extended = counts.extended_featured || 0;
+      res.set("Cache-Control", "no-store");
+      res.json({
+        front: { capacity: 14, occupied: front, available: Math.max(0,14-front), full: front >= 14 },
+        extended: { capacity: 16, occupied: extended, available: Math.max(0,16-extended), full: extended >= 16 },
+        checked_at: new Date().toISOString()
+      });
+    } catch {
+      res.status(500).json({ error: "Unable to check Featured Token availability" });
+    }
+  });
+
   app.post("/api/commerce/banner-waitlist", orderLimiter, async (req, res) => {
     try {
       const email = clean(req.body?.contact_email, 254).toLowerCase();
@@ -336,8 +357,21 @@ export function registerCommerceRoutes(app) {
       if (!email || !email.includes("@") || !projectName || !tokenSymbol) {
         return res.status(400).json({ error: "Project name, token symbol and valid contact email are required" });
       }
-      if (!["banner_standard_1d","banner_standard_3d","banner_premium_15d"].includes(productCode)) {
-        return res.status(400).json({ error: "Choose a valid banner package" });
+      const featuredWaitlistCodes = ["front_featured_1d","front_featured_3d","front_featured_7d","extended_featured_1d","extended_featured_3d","extended_featured_7d"];
+      if (!["banner_standard_1d","banner_standard_3d","banner_premium_15d", ...featuredWaitlistCodes].includes(productCode)) {
+        return res.status(400).json({ error: "Choose a valid advertising package" });
+      }
+      if (featuredWaitlistCodes.includes(productCode)) {
+        const tier = productCode.startsWith("front_") ? "front_featured" : "extended_featured";
+        const limit = tier === "front_featured" ? 14 : 16;
+        const active = await pool.query(
+          "SELECT COUNT(DISTINCT (payload->>'slot_number'))::int AS occupied FROM commerce_placements " +
+          "WHERE placement_type=$1 AND status='active' AND starts_at<=NOW() AND (ends_at IS NULL OR ends_at>NOW())",
+          [tier]
+        );
+        if (Number(active.rows[0]?.occupied || 0) < limit) {
+          return res.status(409).json({ error: "A position is currently available. Please use the paid order form instead of joining the waiting list.", available: true });
+        }
       }
       const existing = await pool.query(
         "SELECT id, status, created_at FROM banner_waitlist WHERE lower(contact_email)=lower($1) AND upper(token_symbol)=upper($2) AND product_code=$3 AND status IN ('waiting','offered') ORDER BY created_at ASC LIMIT 1",
