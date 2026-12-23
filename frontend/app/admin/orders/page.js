@@ -16,7 +16,7 @@ export default function AdminOrdersPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [bannerWaitlist, setBannerWaitlist] = useState([]);
+  const [bannerWaitlist, setBannerWaitlist] = useState([]);\n  const [bannerWaitlistLoaded, setBannerWaitlistLoaded] = useState(false);
 
   const api = useCallback(async (path, options = {}) => {
     const response = await fetch(API + path, {
@@ -44,7 +44,7 @@ export default function AdminOrdersPage() {
     setBusy(true); setError("");
     try {
       const data = await api("/api/admin/commerce/banner-waitlist");
-      setBannerWaitlist(Array.isArray(data.entries) ? data.entries : []);
+      setBannerWaitlist(Array.isArray(data.entries) ? data.entries : []);\n      setBannerWaitlistLoaded(true);
     } catch (e) { setError(e.message || "Unable to load banner waiting list."); }
     finally { setBusy(false); }
   }
@@ -55,7 +55,7 @@ export default function AdminOrdersPage() {
       const data = await api("/api/admin/commerce/banner-waitlist/offer-next", { method: "POST", body: JSON.stringify({}) });
       setNotice(`Two-hour offer created for ${data.offer.project_name} (${data.offer.contact_email}). Contact the customer before ${new Date(data.offer.offer_expires_at).toLocaleString()}.`);
       const refreshed = await api("/api/admin/commerce/banner-waitlist");
-      setBannerWaitlist(Array.isArray(refreshed.entries) ? refreshed.entries : []);
+      setBannerWaitlist(Array.isArray(refreshed.entries) ? refreshed.entries : []);\n      setBannerWaitlistLoaded(true);
     } catch (e) { setNotice(""); setError(e.message || "Unable to offer the next banner slot."); }
     finally { setBusy(false); }
   }
@@ -175,7 +175,7 @@ export default function AdminOrdersPage() {
             <button className="wallet-btn" disabled={busy} onClick={offerNextBannerSlot}>Offer next available slot · 2 hours</button>
           </div>
         </div>
-        {bannerWaitlist.length===0 ? <p className="muted">Load the queue to view waiting customers.</p> : <div style={{display:"grid",gap:8,marginTop:12}}>
+        {!bannerWaitlistLoaded ? <p className="muted">Select “Load waiting list” to check for customers.</p> : bannerWaitlist.length===0 ? <p className="muted" role="status" style={{marginTop:12}}>Waiting list checked: no customers are currently waiting or holding an offer.</p> : <div style={{display:"grid",gap:8,marginTop:12}}>
           {bannerWaitlist.map(item=><div key={item.id} className="payment-panel">
             <b>{item.project_name}</b><div className="muted">{item.contact_email} · {item.product_code} · {item.status}</div>
             {item.status==="offered" && <div className="muted">Offer expires: {new Date(item.offer_expires_at).toLocaleString()}</div>}
