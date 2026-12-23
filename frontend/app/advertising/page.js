@@ -7,8 +7,8 @@ import {ArrowUpRight,ShieldCheck,UploadCloud,Megaphone,Clock3,Image as ImageIcon
 const networks=["Ethereum","BNB Chain","Solana","Base","Polygon","Arbitrum","Avalanche","Optimism","Sonic","Tron","Robinhood Chain","Sui","TON","Aptos","Sei","zkSync Era","Linea","Scroll","Mantle","Berachain"];
 const paymentMethods=[
  {id:"ethereum",name:"Ethereum",standard:"USDT · ERC-20",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
- {id:"bsc",name:"BNB Smart Chain",standard:"BSC-USD · BEP-20",asset:"BSC-USD",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
- {id:"polygon",name:"Polygon",standard:"USDT0 · Polygon",asset:"USDT0",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
+ {id:"bsc",name:"BNB Smart Chain",standard:"USDT · BEP-20",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
+ {id:"polygon",name:"Polygon",standard:"USDT · Polygon",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
  {id:"solana",name:"Solana",standard:"USDT · SPL",asset:"USDT",address:"A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"},
 
 ];
@@ -112,11 +112,11 @@ export default function Advertising(){
     <label>Project description<textarea rows="4" placeholder="Describe your project and the information users should know"/></label>
     <label className="upload-control"><span>Upload banner image / project artwork</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>setFileName(e.target.files?.[0]?.name||"")}/><small>{fileName||"PNG, JPG, WEBP or GIF · maximum 5 MB. Upload begins after wallet verification."}</small></label>
     <div className="payment-panel">
-     <div className="eyebrow">PAYMENT METHOD</div><h3>Pay with the supported stablecoin</h3><p className="muted">Choose the network your wallet will use to sign in. Checkout is not active yet; do not send funds.</p>
+     <div className="eyebrow">PAYMENT METHOD</div><h3>Pay with the supported stablecoin</h3><p className="muted">Choose the network your wallet will use to sign in and receive a payment invoice.</p>
      <div className="payment-network-grid">{paymentMethods.map(method=><button type="button" key={method.id} className={paymentNetwork===method.id?"payment-network selected":"payment-network"} onClick={()=>setPaymentNetwork(method.id)}><b>{method.name}</b><span>{method.standard}</span></button>)}</div>
-     <p className="payment-warning">Payments are disabled during verification. Do not transfer USDT or BSC-USD to any receiving address yet. Your order can be submitted for review without making a payment.</p>
+     <p className="payment-warning">A payment invoice is issued only after your wallet is authenticated. Check the network, token, amount, receiver address and expiry before sending funds. Payment verification is followed by separate admin approval.</p>
     </div>
-    <div className="order-total"><span>{productLabel} · {kind==="test"?"Ethereum":selectedPayment.name}</span><strong>{price} USDT</strong></div>
+    <div className="order-total"><span>{productLabel} · {kind==="test"?"Ethereum":selectedPayment.name}</span><strong>{price} {selectedPayment.asset}</strong></div>
     <CommerceOrderButton productCode={productCode} formId="cdex-ad-order-form" paymentNetwork={paymentNetwork} label="Connect wallet and submit order"/> 
     {submitted&&<div className="notice warning" role="status">Order preview only. Payment checkout remains disabled until verification is complete.</div>}
    </form>
