@@ -10,7 +10,7 @@ const paymentMethods=[
  {id:"bsc",name:"BNB Smart Chain",standard:"BSC-USD · BEP-20",asset:"BSC-USD",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
  {id:"polygon",name:"Polygon",standard:"USDT0 · Polygon",asset:"USDT0",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"},
  {id:"solana",name:"Solana",standard:"USDT · SPL",asset:"USDT",address:"A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"},
- {id:"avalanche",name:"Avalanche C-Chain",standard:"USDT · ERC-20",asset:"USDT",address:"0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E"}
+
 ];
 const bannerPlans=[{name:"24 hours",price:99,days:1},{name:"3 days",price:199,days:3}];
 const premiumBanner={name:"15 days",price:599,days:15};
