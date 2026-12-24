@@ -48,7 +48,7 @@ export default function Advertising(){
  const premiumPrice=({"1":299,"2":499,"3":699})[premiumTier];
  const productCode=kind==="featured"?featuredCode:`premium_info_${premiumTier}`;
  const price=kind==="featured"?selected.price:premiumPrice;
- const productLabel=kind==="featured"?"Featured Token": "Premium Token Information";
+ const productLabel=kind==="featured"?"Featured Token": "Update Your Token Information with THE CDEX";
  return <Shell active="advertising"><div className="page-wrap cdex-advertising-page">
   <style jsx global>{`
    .cdex-advertising-page{width:min(1380px,100%);padding:20px 24px 30px}
@@ -88,10 +88,10 @@ export default function Advertising(){
    <div className="pricing-grid" style={{gridTemplateColumns:"minmax(0,1fr)"}}><div className="price-card"><span className="tier-label">Lifetime Featured</span><strong>5,999 <small>USDT</small></strong><p>Pinned above all timed Featured Tokens. No expiry; remains visible until an administrator removes it.</p></div></div>
   </section>
   <section className="panel" style={{padding:14,marginTop:12}}><h2>How Featured Token approval works</h2><p className="muted">Payment verification and administrator approval are both required before publication. Lifetime Featured does not expire; timed packages expire automatically.</p></section>
-  <section className="panel form-panel" id="order"><h2>Advertising order</h2><p className="muted">Provide the token's correct network and contract address. Token must already be approved for CDEX listing.</p>
+  <section className="panel form-panel" id="order"><h2>Advertising &amp; Token Information Order</h2><p className="muted">Choose Featured Token promotion or update your token information with THE CDEX. Each token has its own profile, links, logo and background image.</p>
    <form id="cdex-ad-order-form" onSubmit={e=>e.preventDefault()}>
     <div className="form-grid">
-     <label>Product<select value={kind} onChange={e=>setKind(e.target.value)}><option value="featured">Featured Token placement</option><option value="premium">Premium Token Information</option></select></label>
+     <label>Product<select value={kind} onChange={e=>setKind(e.target.value)}><option value="featured">Featured Token placement</option><option value="premium">Update Your Token Information with THE CDEX</option></select></label>
      {kind==="featured"?<label>Featured Token package<select value={featuredCode} onChange={e=>setFeaturedCode(e.target.value)}>{featuredPlans.map(plan=><option key={plan.code} value={plan.code}>{plan.name} — {plan.price.toLocaleString("en-US")} USDT</option>)}</select></label>:<label>Premium information package<select value={premiumTier} onChange={e=>setPremiumTier(e.target.value)}><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
      <ProjectInformationFields tier={kind==="premium"?premiumTier:1}/>
     </div>
