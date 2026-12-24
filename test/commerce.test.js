@@ -55,7 +55,7 @@ test("USDT invoice amounts convert to exact base units", () => {
 test("the four currently enabled payment rails are configured", () => {
   assert.deepEqual(Object.keys(PAYMENT_CHAINS).sort(), ["bsc", "ethereum", "polygon", "solana"]);
   assert.equal(PAYMENT_CHAINS.ethereum.token, "0xdAC17F958D2ee523a2206206994597C13D831ec7");
-  assert.equal(PAYMENT_CHAINS.bsc.symbol, "USDT");
+  assert.equal(PAYMENT_CHAINS.bsc.symbol, "BSC-USD");
   assert.equal(PAYMENT_CHAINS.polygon.symbol, "USDT");
   assert.equal(PAYMENT_CHAINS.solana.mint, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB");
   for (const [name, chain] of Object.entries(PAYMENT_CHAINS)) {
