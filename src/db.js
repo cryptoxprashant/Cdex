@@ -28,6 +28,8 @@ export async function initializeDatabase() {
       liquidity_usd NUMERIC,
       liquidity_status TEXT DEFAULT 'unknown',
       price_usd NUMERIC,
+      token0_price_usd NUMERIC,
+      token1_price_usd NUMERIC,
       volume_24h_usd NUMERIC,
       price_change_24h NUMERIC,
       price_change_5m NUMERIC,
@@ -54,6 +56,8 @@ export async function initializeDatabase() {
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS token0_image_url TEXT;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS token1_image_url TEXT;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS price_usd NUMERIC;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS token0_price_usd NUMERIC;
+    ALTER TABLE pairs ADD COLUMN IF NOT EXISTS token1_price_usd NUMERIC;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS volume_24h_usd NUMERIC;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS price_change_24h NUMERIC;
     ALTER TABLE pairs ADD COLUMN IF NOT EXISTS price_change_5m NUMERIC;

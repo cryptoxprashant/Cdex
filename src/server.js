@@ -166,6 +166,129 @@ app.get("/api/networks", async (req, res) => {
   }
 });
 
+// Shared token-price service: resolve by the selected token contract, never by
+// assuming the pool's base/quote orientation. Short cache + request coalescing
+// keeps the Demo API budget predictable while exposing explicit data freshness.
+const marketPriceCache = new Map();
+const marketPriceRequests = new Map();
+const marketPriceLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
+const MARKET_PRICE_CACHE_MS = 15000;
+const MARKET_PRICE_STALE_MAX_MS = 120000;
+const finitePositive = value => {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : null;
+};
+const mappedValue = (object, address) => {
+  if (!object || typeof object !== "object") return null;
+  const key = Object.keys(object).find(item => item.toLowerCase() === address.toLowerCase());
+  return key ? object[key] : null;
+};
+
+app.get("/api/market/price/:chain/:tokenAddress", marketPriceLimiter, async (req, res) => {
+  const chain = String(req.params.chain || "").toLowerCase();
+  const tokenAddress = String(req.params.tokenAddress || "").trim();
+  const network = NETWORKS.find(item => item.id === chain);
+  if (!network) return res.status(400).json({ error: "Unsupported network" });
+  if (!tokenAddress || tokenAddress.length > 128 || /[/?#]/.test(tokenAddress)) {
+    return res.status(400).json({ error: "Invalid token address" });
+  }
+  if (!process.env.COINGECKO_API_KEY) {
+    return res.status(503).json({ error: "Market data provider is not configured" });
+  }
+
+  const key = chain + ":" + tokenAddress.toLowerCase();
+  const cached = marketPriceCache.get(key);
+  if (cached && Date.now() - cached.fetchedAt < MARKET_PRICE_CACHE_MS) {
+    res.set("X-CDEX-Price-Cache", "HIT");
+    return res.json({ ...cached.value, cache: "hit" });
+  }
+
+  try {
+    let pending = marketPriceRequests.get(key);
+    if (!pending) {
+      pending = (async () => {
+        const params = new URLSearchParams({
+          include_market_cap: "true",
+          include_24hr_vol: "true",
+          include_24hr_price_change: "true",
+          include_total_reserve_in_usd: "true"
+        });
+        const url = `https://api.coingecko.com/api/v3/onchain/simple/networks/${encodeURIComponent(network.geckoId)}/token_price/${encodeURIComponent(tokenAddress)}?${params}`;
+        const response = await fetch(url, {
+          headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
+          signal: AbortSignal.timeout(15000)
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const error = new Error(body?.errors?.[0]?.detail || body?.error || "Market price provider request failed");
+          error.status = response.status === 429 ? 429 : 502;
+          throw error;
+        }
+        const attrs = body?.data?.attributes || {};
+        const price = finitePositive(mappedValue(attrs.token_prices, tokenAddress));
+        if (price === null) {
+          const error = new Error("No valid USD price is currently available for this token address");
+          error.status = 404;
+          throw error;
+        }
+        const fetchedAt = Date.now();
+        const lastTradeRaw = mappedValue(attrs.last_trade_timestamp, tokenAddress);
+        const lastTradeAt = lastTradeRaw ? new Date(lastTradeRaw).toISOString() : null;
+        const value = {
+          chain,
+          network: network.geckoId,
+          token_address: tokenAddress,
+          price_usd: price,
+          market_cap_usd: finitePositive(mappedValue(attrs.market_cap_usd, tokenAddress)),
+          volume_24h_usd: finitePositive(mappedValue(attrs.h24_volume_usd, tokenAddress)),
+          price_change_24h: (() => {
+            const value = mappedValue(attrs.h24_price_change_percentage, tokenAddress);
+            return value === null || value === undefined || !Number.isFinite(Number(value)) ? null : Number(value);
+          })(),
+          liquidity_usd: finitePositive(mappedValue(attrs.total_reserve_in_usd, tokenAddress)),
+          last_trade_at: lastTradeAt,
+          source: "GeckoTerminal On-chain API",
+          fetched_at: new Date(fetchedAt).toISOString(),
+          stale: false
+        };
+        marketPriceCache.set(key, { value, fetchedAt });
+        if (marketPriceCache.size > 2000) {
+          for (const [cacheKey, entry] of marketPriceCache) {
+            if (Date.now() - entry.fetchedAt > MARKET_PRICE_STALE_MAX_MS) marketPriceCache.delete(cacheKey);
+          }
+          if (marketPriceCache.size > 2000) marketPriceCache.delete(marketPriceCache.keys().next().value);
+        }
+        return value;
+      })();
+      marketPriceRequests.set(key, pending);
+    } else {
+      res.set("X-CDEX-Price-Cache", "COALESCED");
+    }
+
+    const value = await pending;
+    res.set("X-CDEX-Price-Cache", "MISS");
+    return res.json({ ...value, cache: "miss" });
+  } catch (error) {
+    const stale = marketPriceCache.get(key);
+    if (stale && Date.now() - stale.fetchedAt <= MARKET_PRICE_STALE_MAX_MS) {
+      res.set("X-CDEX-Price-Cache", "STALE");
+      return res.json({
+        ...stale.value,
+        stale: true,
+        stale_age_ms: Date.now() - stale.fetchedAt,
+        warning: "Provider refresh failed; showing the last known valid price."
+      });
+    }
+    return res.status(error.status || 502).json({
+      error: error.message || "Unable to load token market price.",
+      provider_status: error.status || null
+    });
+  } finally {
+    marketPriceRequests.delete(key);
+  }
+});
+
 let coingeckoTestLastRun = 0;
 
 app.get("/api/test/coingecko", async (req, res) => {
