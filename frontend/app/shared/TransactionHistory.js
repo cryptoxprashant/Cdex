@@ -14,7 +14,17 @@ const EXPLORERS = {
   avalanche: "https://snowtrace.io/tx/",
   optimism: "https://optimistic.etherscan.io/tx/",
   fantom: "https://sonicscan.org/tx/",
-  tron: "https://tronscan.org/#/transaction/"
+  tron: "https://tronscan.org/#/transaction/",
+  robinhood: "https://explorer.robinhoodchain.com/tx/",
+  sui: "https://suiscan.xyz/mainnet/tx/",
+  ton: "https://tonviewer.com/transaction/",
+  aptos: "https://explorer.aptoslabs.com/txn/",
+  sei: "https://seitrace.com/tx/",
+  zksync: "https://explorer.zksync.io/tx/",
+  linea: "https://lineascan.build/tx/",
+  scroll: "https://scrollscan.com/tx/",
+  mantle: "https://mantlescan.xyz/tx/",
+  berachain: "https://berascan.com/tx/"
 };
 const short = value => value ? value.slice(0, 6) + "…" + value.slice(-4) : "—";
 const amount = value => value == null || !Number.isFinite(Number(value)) ? "—" : Number(value).toLocaleString("en-US", { maximumFractionDigits: 6 });
@@ -49,10 +59,26 @@ export default function TransactionHistory({ chain, address, apiBase = API }) {
 
   useEffect(() => {
     if (!chain || !address) return;
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [chain, address]);
+    let live = true;
+    let activeController = null;
+    const refresh = () => {
+      if (!live || document.visibilityState === "hidden") return;
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
+      load(controller.signal);
+    };
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    const onVisibility = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      activeController?.abort();
+    };
+  }, [chain, address, apiBase]);
 
   return <section className="transaction-feed">
     <div className="transaction-feed-toolbar">
