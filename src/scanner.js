@@ -105,7 +105,10 @@ function pairValues(network, resource, included = []) {
     token1_image_url: quoteImageUrl,
     liquidity_usd: numeric(a.reserve_in_usd),
     liquidity_status: numeric(a.reserve_in_usd) === null ? "unknown" : "available",
-    price_usd: numeric(a.base_token_price_usd),
+    // token0 is GeckoTerminal base; token1 is GeckoTerminal quote.
+    token0_price_usd: numeric(a.base_token_price_usd),
+    token1_price_usd: numeric(a.quote_token_price_usd),
+    price_usd: numeric(a.base_token_price_usd), // legacy field remains token0/base price
     volume_24h_usd: numeric(a.volume_usd?.h24),
     price_change_5m: numeric(changes.m5),
     price_change_1h: numeric(changes.h1),
@@ -130,13 +133,13 @@ async function savePool(network, resource, included = []) {
       chain, pair_address, token0_address, token1_address,
       token0_symbol, token1_symbol, token0_image_url, token1_image_url,
       liquidity_usd, liquidity_status,
-      price_usd, volume_24h_usd, price_change_5m, price_change_1h,
+      price_usd, token0_price_usd, token1_price_usd, volume_24h_usd, price_change_5m, price_change_1h,
       price_change_6h, price_change_24h, buys_24h, sells_24h,
       fdv_usd, market_cap_usd, pair_created_at, dex_id, pair_url,
       market_checked_at, last_updated
     ) VALUES (
-      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,
-      $19,$20,$21,$22,$23,NOW(),NOW()
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
+      $21,$22,$23,$24,$25,NOW(),NOW()
     )
     ON CONFLICT (chain, pair_address) DO UPDATE SET
       token0_address = COALESCE(EXCLUDED.token0_address, pairs.token0_address),
@@ -151,6 +154,8 @@ async function savePool(network, resource, included = []) {
         ELSE pairs.liquidity_status
       END,
       price_usd = COALESCE(EXCLUDED.price_usd, pairs.price_usd),
+      token0_price_usd = COALESCE(EXCLUDED.token0_price_usd, pairs.token0_price_usd),
+      token1_price_usd = COALESCE(EXCLUDED.token1_price_usd, pairs.token1_price_usd),
       volume_24h_usd = COALESCE(EXCLUDED.volume_24h_usd, pairs.volume_24h_usd),
       price_change_5m = COALESCE(EXCLUDED.price_change_5m, pairs.price_change_5m),
       price_change_1h = COALESCE(EXCLUDED.price_change_1h, pairs.price_change_1h),
@@ -169,7 +174,7 @@ async function savePool(network, resource, included = []) {
       row.chain, row.pair_address, row.token0_address, row.token1_address,
       row.token0_symbol, row.token1_symbol, row.token0_image_url,
       row.token1_image_url, row.liquidity_usd, row.liquidity_status,
-      row.price_usd, row.volume_24h_usd,
+      row.price_usd, row.token0_price_usd, row.token1_price_usd, row.volume_24h_usd,
       row.price_change_5m, row.price_change_1h, row.price_change_6h,
       row.price_change_24h, row.buys_24h, row.sells_24h, row.fdv_usd,
       row.market_cap_usd, row.pair_created_at, row.dex_id, row.pair_url
