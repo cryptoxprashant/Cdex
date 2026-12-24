@@ -1819,7 +1819,7 @@ button:disabled{filter:saturate(.55)}
    rather than beginning beside the chart toolbar. */
 @media(min-width:1101px){
  .coin-detail-page .coin-detail-layout>.coin-info-column{
-   margin-top:-45px!important;
+   margin-top:-55px!important;
    position:sticky!important;
    top:10px!important;
    align-self:start!important;
