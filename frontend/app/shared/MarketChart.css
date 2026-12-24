@@ -29,3 +29,7 @@
  .app-shell:has(.pc-chart) .topbar{height:auto;min-height:62px;flex-wrap:wrap;gap:8px}
  .app-shell:has(.pc-chart) .top-actions{min-width:0;max-width:100%;flex-wrap:wrap;flex:1 1 300px}
 }
+@media(max-width:1100px){
+ /* Recovered desktop negative margins must not widen a tablet document. */
+ .main-area>.coin-detail-page:has(.pc-chart){width:100%!important;max-width:100%!important;margin-left:0!important}
+}

@@ -146,3 +146,12 @@ test('quote-token candles are rejected instead of displayed as the selected base
  await expect(page.locator('.pc-chart')).toContainText('quote-token candles cannot price this token');
  await expect(page.locator('.pc-status')).not.toContainText('300 candles · 1h');
 });
+
+test('recovered Coin Details does not overflow the document at desktop tablet or phone widths',async({page})=>{
+ for(const width of [1280,768,390]){
+  await page.setViewportSize({width,height:844});
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+  await expect(page.getByRole('heading',{name:'Token information',exact:true})).toBeAttached();
+  await expect(page.locator('.pc-chart')).toBeAttached();
+ }
+});
