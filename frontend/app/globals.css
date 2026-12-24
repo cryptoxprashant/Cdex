@@ -1376,3 +1376,33 @@ button:disabled{filter:saturate(.55)}
 @media(max-width:720px){
   .sidebar .nav-list-compact a{height:36px;min-height:36px}
 }
+
+
+/* Extra-compact sidebar navigation; no Workspace heading. */
+.sidebar{padding-top:8px;padding-bottom:10px}
+.sidebar .side-head-compact{
+  min-height:20px;
+  height:20px;
+  padding:0 3px 4px;
+  margin:0 0 3px;
+  justify-content:flex-end;
+  border:0;
+}
+.sidebar .side-head-compact .collapse-btn{padding:2px 5px;height:20px}
+.sidebar .nav-list-compact{gap:1px;padding:0}
+.sidebar .nav-list-compact a{
+  height:29px;
+  min-height:29px;
+  padding:0 9px;
+  gap:9px;
+  font-size:10.5px;
+}
+.sidebar .nav-list-compact a svg{width:14px;height:14px;flex-basis:14px}
+.sidebar .nav-list-compact .nav-label{
+  margin:7px 9px 3px;
+  padding-top:5px;
+  font-size:7.5px;
+}
+.sidebar .nav-list-compact a[href="/orders"]{margin-top:1px}
+.sidebar .side-networks{margin-top:5px}
+.sidebar .side-networks>.nav-label{margin-top:7px}
