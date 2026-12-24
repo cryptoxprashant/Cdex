@@ -49,7 +49,7 @@ export default function GlobalCommunityDock({activeChain="",activeAddress=""}){
     {current?<div key={selected} className="community-dock-room">
       <div className="community-room-title"><strong>{current.token0_symbol||"Token"} Room</strong><span>{current.chain}</span></div>
       {!memberActive&&<CommunityMembershipButton tokenChain={current.chain} tokenAddress={current.token0_address} onMembershipActive={()=>setMemberActive(true)}/>}
-      <TokenCommunityChat key={selected} tokenChain={current.chain} tokenAddress={current.token0_address} onAccessGranted={()=>setMemberActive(true)}/>
+      <TokenCommunityChat key={selected} tokenChain={current.chain} tokenAddress={current.token0_address} tokenName={current.token0_symbol||"Token"} onAccessGranted={()=>setMemberActive(true)}/>
     </div>:<div className="community-dock-empty"><RefreshCw size={17}/><span>{loading?"Loading token rooms…":"Token rooms will appear when market pairs are available."}</span></div>}
     <p className="community-dock-foot">{MEMBERSHIP_USD} USDT / 30 days · Membership checked by the backend for every room request.</p>
     </>}
