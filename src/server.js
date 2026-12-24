@@ -544,7 +544,7 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
         tx_hash: txHash,
         from_token_amount: a.from_token_amount ?? a.amount_in ?? null,
         to_token_amount: a.to_token_amount ?? a.amount_out ?? null,
-        volume_usd: a.volume_in_usd ?? a.volume_usd ?? null,
+        volume_usd: a.volume_in_usd ?? a.volume_out_usd ?? a.volume_usd ?? null,
         price_from_usd: a.price_from_in_usd ?? a.price_usd ?? null,
         price_to_usd: a.price_to_in_usd ?? null,
         anomalous: Boolean(a.is_anomalous)
