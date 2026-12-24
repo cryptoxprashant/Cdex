@@ -27,7 +27,7 @@ Implemented and locally tested:
 - Full normal-staging suite:38 total,35 passed,3 failed. The same three failures were reproduced on unchanged base before modifications: catalogue expected set omits existing Featured products, payment-rail assertion expects Tron but current configuration has four rails, and banner metadata assertion omits existing profile fields. No assertions removed, skipped or relaxed.
 - Separate PR42 unchanged:56 unit/regression tests passed;17 local desktop/mobile browser scenarios passed and1 intentional desktop-wheel scenario skipped on mobile. These use intercepted fixture API data and are not fresh live-provider acceptance.
 - Independent frontend freshness patch:5 pure label tests passed; frontend production build passed. Its live preview result is tracked separately.
-- Dependency audit: installation reported4 moderate vulnerabilities; detailed `npm audit --omit=dev` could not run without an existing lockfile. No force-upgrade or claim of a clean security audit. Lockfile/reproducible dependency review remains a launch gate.
+- Dependency audit: initial audit required a lockfile. Recovered by generating a disposable lockfile outside all repository worktrees, without changing project runtime versions. `npm audit --omit=dev` reports4 moderate,0 high,0 critical findings in the Solana dependency tree (`@solana/web3.js`, `jayson`, `stream-json`, `uuid`); suggested fix includes a major SDK upgrade. No force-upgrade, exploit attempt or clean-security claim. Reproducible lockfile and SDK compatibility remediation remain launch gates.
 
 ## Durable-state migration proposal — WAIT FOR APPROVAL
 
@@ -118,3 +118,19 @@ Before production:
 - [ ] Record previous production frontend/backend SHAs, domain routing and database snapshot/restore point; obtain explicit production approval.
 - [ ] Staged production rollout with error/latency/quota monitoring and abort thresholds; do not run now.
 - [ ] Roll back frontend/backend to recorded prior releases without undoing payment verification or deleting data; additive database tables remain until separate reviewed cleanup.
+
+
+## Published execution updates
+
+- Backend draft PR43: https://github.com/cryptoxprashant/Cdex/pull/43 . First published implementation SHA `c0106016893bd558ce2936703f2da999092c04fd`; later documentation-only commit recorded by GitHub PR head. No Render deployment occurred.
+- Independent frontend PR44: https://github.com/cryptoxprashant/Cdex/pull/44 . Published SHA `87654d9557c8acde94d38501a0cec0be5461ac95`; exact READY staging preview https://cdex-staging-g8d5rccig-cryptoxprashant-8907.vercel.app . Verified deployment Git SHA and branch. Desktop1280x800 loaded500 capped Solana stored rows with unverified labels, switched network and filtered to an empty state. Mobile390x844 rendered real stored rows and unverified labels; vertical scroll worked, right-side columns clipped and horizontal access remained unverified. Liquidity route also loaded stored rows and labels. Mobile acceptance remains FAIL/incomplete, not a full pass. Initial browser wait timeout recovered with a fresh session.
+- Detected branch-isolation risk: existing Vercel API-base variables were scoped only to older branches. Under an approved Vercel plan, added the public staging API URL ONLY to Preview branch `launch/market-freshness-labels`, then rebuilt that exact SHA. No production env value or other branch variable changed. Other newly created backend-only PR previews have NOT been browsed or certified; their default frontend fallback is not an isolated backend validation.
+- Independent payment PR45: https://github.com/cryptoxprashant/Cdex/pull/45 . Published SHA `82160ab163e97928b10ae44c7de6929eafa44444`. New Polygon configured-rail fixture failed with ethers bad-address-checksum. Corrected checksum casing only, same20-byte token address and receiver; shape-validated EVM invoice identity comparison preserves historical casing while keeping Solana exact/case-sensitive. Nine new offline tests now pass; full branch suite29 total,26 passed, same3 baseline failures remain. No real invoice, transfer, database write, customer activation, production setting or enabled-rail change.
+- PR42 was not edited. Its56 unit tests and17 local fixture browser scenarios passed again, with1 explicit mobile skip. Live chart gesture acceptance remains incomplete.
+
+### Remaining decisions/access that cannot be replaced by more source inspection
+
+1. Approve/reject the additive market-only storage proposal above for durable quotas/observation timestamps and worker leases. No SQL or schema migration has run; this approval is not implied by general staging implementation authorization.
+2. Connected read-only Render service configuration/logs/runtime, CoinGecko usage and Neon project/branch identity/metrics are unavailable. A runtime or authorized staging deployment path must exist before backend/live-network certification. Database isolation must be established before any live data-writing checkout/community/advertising tests.
+3. Live payment/wallet/admin test identities are unavailable. No request for private keys, admin token values or user-run scripts is made. Tron remains unconfigured rather than silently enabled with guessed credentials/receiver.
+4. Final production rollout, migrations, paid upgrades or actual transfers remain unapproved. No resource spend beyond authorized existing staging preview builds was activated. Exact total monthly cost is not measurable with current telemetry access; no promise of all20 live networks within$68 has been made.
