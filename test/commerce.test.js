@@ -52,18 +52,16 @@ test("USDT invoice amounts convert to exact base units", () => {
   assert.equal(atomicAmount("1.2", 6), "1200000");
 });
 
-test("only the five approved payment rails are configured", () => {
-  assert.deepEqual(Object.keys(PAYMENT_CHAINS).sort(), ["bsc", "ethereum", "polygon", "solana", "tron"]);
+test("the four currently enabled payment rails are configured", () => {
+  assert.deepEqual(Object.keys(PAYMENT_CHAINS).sort(), ["bsc", "ethereum", "polygon", "solana"]);
   assert.equal(PAYMENT_CHAINS.ethereum.token, "0xdAC17F958D2ee523a2206206994597C13D831ec7");
   assert.equal(PAYMENT_CHAINS.bsc.symbol, "USDT");
   assert.equal(PAYMENT_CHAINS.polygon.symbol, "USDT");
   assert.equal(PAYMENT_CHAINS.solana.mint, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB");
-  assert.equal(PAYMENT_CHAINS.tron.decimals, 6);
-  assert.equal(PAYMENT_CHAINS.tron.receiver, "TYU6y6NLK47q72RDjx8R8u1Rq2bqA4Muw8");
   for (const [name, chain] of Object.entries(PAYMENT_CHAINS)) {
     assert.equal(chain.receiver, name === "solana"
       ? "A8jr1iTkWxXTdN6WYv1Unt3J7se27K2FoLGw8JUfg7un"
-      : name === "tron" ? "TYU6y6NLK47q72RDjx8R8u1Rq2bqA4Muw8" : "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E");
+      : "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E");
   }
 });
 
@@ -393,9 +391,10 @@ test("banner activation creates the correct placement types and campaign duratio
     assert.ok(calls[0].params[6].getTime() >= startedAt + days * 86400000);
     assert.ok(calls[0].params[6].getTime() <= Date.now() + days * 86400000);
     assert.deepEqual(JSON.parse(calls[0].params[5]), {
-      project_name: "Example", token_name: "", ad_text: "Launch", project_description: "",
+      project_name: "Example", token_name: "", token_symbol: "", ad_text: "Launch", project_description: "",
       website_url: "https://example.com", destination_url: "", x_url: "", telegram_url: "",
-      discord_url: "", other_links: "", artwork_url: ""
+      discord_url: "", instagram_url: "", facebook_url: "", youtube_url: "", medium_url: "",
+      github_url: "", reddit_url: "", tiktok_url: "", other_links: "", artwork_url: ""
     });
   }
 });
