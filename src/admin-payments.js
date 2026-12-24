@@ -1,3 +1,4 @@
+import { beginPaymentTransaction, claimPaymentTransaction, recordVerifiedPayment } from "./payment-ownership.js";
 import crypto from "node:crypto";
 import { pool } from "./db.js";
 import { verifyChainPayment, activateMembership, paymentToleranceAtomic } from "./payments.js";
@@ -13,10 +14,10 @@ function adminOnly(req, res, next) {
   next();
 }
 
-export function registerAdminPaymentRoutes(app) {
+export function registerAdminPaymentRoutes(app, { database = pool, verify = verifyChainPayment, activate = activateMembership } = {}) {
   app.get("/api/admin/payments/summary", adminOnly, async (req, res) => {
     try {
-      const result = await pool.query(`
+      const result = await database.query(`
         SELECT
           COUNT(*) FILTER (WHERE status='pending' AND expires_at > NOW())::int AS pending_count,
           COUNT(*) FILTER (WHERE status='paid')::int AS paid_count,
@@ -53,7 +54,7 @@ export function registerAdminPaymentRoutes(app) {
         const n = values.length;
         where.push("(i.id::text ILIKE $" + n + " OR i.wallet_address ILIKE $" + n + " OR COALESCE(i.tx_hash,'') ILIKE $" + n + ")");
       }
-      const result = await pool.query(
+      const result = await database.query(
         `SELECT i.id, i.purpose, i.wallet_address, i.chain, i.token_symbol,
                 i.amount_display::text AS amount_display, i.status, i.tx_hash,
                 i.created_at, i.paid_at, i.expires_at, i.receiver_address,
@@ -74,9 +75,9 @@ export function registerAdminPaymentRoutes(app) {
     const decision = String(req.body?.status || "").toLowerCase();
     const note = String(req.body?.note || "").trim().slice(0, 1000);
     if (!["approved", "rejected"].includes(decision)) return res.status(400).json({ error: "Review status must be approved or rejected" });
-    const client = await pool.connect();
+    const client = await database.connect();
     try {
-      await client.query("BEGIN");
+      await beginPaymentTransaction(client);
       const found = await client.query("SELECT * FROM payment_invoices WHERE id=$1 FOR UPDATE", [req.params.id]);
       if (!found.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Payment invoice not found" }); }
       const invoice = found.rows[0];
@@ -93,21 +94,11 @@ export function registerAdminPaymentRoutes(app) {
         await client.query("COMMIT");
         return res.json({ id: invoice.id, status: "rejected" });
       }
-      const event = await verifyChainPayment(invoice.chain, invoice.tx_hash, invoice, paymentToleranceAtomic(invoice.chain));
-      await client.query(
-        "INSERT INTO payment_events (chain, tx_hash, event_index, invoice_id, wallet_address, amount_atomic) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING",
-        [invoice.chain, invoice.tx_hash, event.eventIndex, invoice.id, invoice.wallet_address, event.amountAtomic]
-      );
-      const recorded = await client.query(
-        "SELECT invoice_id, wallet_address, amount_atomic FROM payment_events WHERE chain=$1 AND tx_hash=$2 AND event_index=$3 FOR UPDATE",
-        [invoice.chain, invoice.tx_hash, event.eventIndex]
-      );
-      const prior = recorded.rows[0];
-      if (!prior || prior.invoice_id !== invoice.id || prior.wallet_address !== invoice.wallet_address || String(prior.amount_atomic) !== String(event.amountAtomic)) {
-        throw new Error("This blockchain transfer is already assigned to another invoice");
-      }
+      const event = await verify(invoice.chain, invoice.tx_hash, invoice, paymentToleranceAtomic(invoice.chain));
+      const txHash = await claimPaymentTransaction(client, invoice, invoice.tx_hash);
+      await recordVerifiedPayment(client, invoice, txHash, event);
       if (invoice.purpose === "community_membership") {
-        const expiresAt = await activateMembership(client, invoice);
+        const expiresAt = await activate(client, invoice);
         await client.query(
           "UPDATE community_memberships SET review_status='approved', review_note=$2, reviewed_by='configured-admin', reviewed_at=NOW() WHERE lower(wallet_address)=lower($1) AND chain=$3 AND token_chain=$4 AND lower(token_address)=lower($5)",
           [invoice.wallet_address, note, invoice.chain,
@@ -117,7 +108,8 @@ export function registerAdminPaymentRoutes(app) {
         await client.query("UPDATE payment_invoices SET status='paid', paid_at=NOW(), membership_expires_at=$2 WHERE id=$1", [invoice.id, expiresAt]);
       } else if (invoice.purpose === "commerce_order" && invoice.commerce_order_id) {
         await client.query("UPDATE payment_invoices SET status='paid', paid_at=NOW() WHERE id=$1", [invoice.id]);
-        await client.query("UPDATE commerce_orders SET payment_status='paid', paid_at=NOW(), updated_at=NOW() WHERE id=$1 AND payment_status='unpaid'", [invoice.commerce_order_id]);
+        const order = await client.query("UPDATE commerce_orders SET payment_status='paid', paid_at=NOW(), updated_at=NOW() WHERE id=$1 AND payment_status='unpaid' RETURNING id", [invoice.commerce_order_id]);
+        if (order.rows.length !== 1) throw new Error("Order cannot accept another payment");
       } else {
         throw new Error("Unsupported payment invoice purpose");
       }

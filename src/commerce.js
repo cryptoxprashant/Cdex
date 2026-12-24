@@ -1,9 +1,10 @@
+import { verifyCommerceInvoice } from "./commerce-payment.js";
 import crypto from "node:crypto";
 import { JsonRpcProvider, getAddress } from "ethers";
 import { Connection } from "@solana/web3.js";
 import bs58 from "bs58";
 import { pool } from "./db.js";
-import { requireWalletSession, findSolanaUsdtTransfer, findEvmUsdtTransfer, verifyChainPayment, isWithinInvoiceWindow, isCommunityMembershipActive } from "./payments.js";
+import { requireWalletSession, findSolanaUsdtTransfer, findEvmUsdtTransfer, verifyChainPayment, isWithinInvoiceWindow } from "./payments.js";
 import { PAYMENT_CHAINS, matchesPaymentConfig } from "./payment-config.js";
 
 const COMMERCE_PAYMENT_TOLERANCE_USD = "0.05";
@@ -40,7 +41,15 @@ const isUrl = value => {
 };
 const clean = (value, max = 500) => String(value ?? "").trim().slice(0, max);
 
+export function isSyntheticOrder(order) {
+  const details = order?.details || {};
+  return ['authorization_test_fixture', 'premium_authorization_test_fixture', 'activation_test_fixture']
+    .some(key => details[key] === true || details[key] === 'true') ||
+    ['AUTHORIZATION_TEST_FIXTURE', 'PREMIUM_AUTHORIZATION_TEST_FIXTURE', 'STAGING_ACTIVATION_FIXTURE'].includes(order?.wallet_address);
+}
+
 export function approvalGuardError(order, decision) {
+  if (decision === "approved" && isSyntheticOrder(order)) return "Synthetic test orders cannot grant customer entitlements";
   return decision === "approved" && order?.payment_status !== "paid"
     ? "Only paid orders can be approved"
     : null;
@@ -75,12 +84,12 @@ export function atomicAmount(amount, decimals) {
   return atomic.toString();
 }
 
-async function verifyEvm(chain, txHash, invoice) {
+export async function verifyEvm(chain, txHash, invoice, { createProvider = url => new JsonRpcProvider(url) } = {}) {
   const cfg = PAYMENT_CHAINS[chain];
   if (!matchesPaymentConfig(chain, invoice)) throw new Error("Invoice token or receiver does not match the approved payment configuration");
   const rpc = cfg?.rpc();
   if (!rpc) throw new Error(`${chain} RPC endpoint is not configured`);
-  const provider = new JsonRpcProvider(rpc);
+  const provider = createProvider(rpc);
   const network = await provider.getNetwork();
   if (Number(network.chainId) !== cfg.chainId) throw new Error("RPC network mismatch");
   const receipt = await provider.getTransactionReceipt(txHash);
@@ -96,7 +105,7 @@ async function verifyEvm(chain, txHash, invoice) {
     throw new Error("Transaction sender does not match the signed-in wallet");
   }
   const match = findEvmUsdtTransfer(
-    receipt.logs, invoice, invoice.token_contract, invoice.receiver_address,
+    receipt.logs, invoice, cfg.token, cfg.receiver,
     BigInt(atomicAmount(COMMERCE_PAYMENT_TOLERANCE_USD, cfg.decimals))
   );
   if (!match) throw new Error("No exact stablecoin transfer to the CDEX wallet was found");
@@ -162,6 +171,8 @@ export function placementDuration(productCode) {
 }
 
 export async function activateOrderPlacements(client, order) {
+  // Defense in depth for historical fixtures; do not delete or rewrite records.
+  if (isSyntheticOrder(order)) throw new Error("Synthetic test orders cannot create placements");
   // Test purchases must never create public placements, even after admin review.
   if (order.product_code === "test_banner_10" || order.details?.test_only === true) return;
   const details = order.details || {};
@@ -242,7 +253,7 @@ export async function activateOrderPlacements(client, order) {
   }
 }
 
-export function registerCommerceRoutes(app) {
+export function registerCommerceRoutes(app, { database = pool } = {}) {
   // Public, read-only banner availability check. Does not create orders or invoices.
   app.get("/api/commerce/banner-capacity", async (req, res) => {
     try {
@@ -700,159 +711,27 @@ export function registerCommerceRoutes(app) {
     const txHash = clean(req.body?.tx_hash, 150);
     if (!txHash) return res.status(400).json({ error: "Transaction hash or signature is required" });
     try {
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        const found = await client.query(
-          "SELECT i.*, o.product_code FROM payment_invoices i JOIN commerce_orders o ON o.id=i.commerce_order_id WHERE o.id=$1 AND o.wallet_address=$2 AND o.wallet_chain=$3 AND i.status='pending' AND (i.expires_at > NOW() OR i.tx_hash=$4 OR (i.chain IN ('ethereum','bsc','polygon','avalanche') AND lower(i.tx_hash)=lower($4))) ORDER BY i.created_at DESC LIMIT 1 FOR UPDATE OF i",
-          [req.params.id, req.walletSession.wallet_address, req.walletSession.chain, txHash]
-        );
-        if (!found.rows.length) throw new Error("Active payment invoice not found");
-        const invoice = found.rows[0];
-        const testCheckoutEnabled = invoice.product_code === "test_banner_10" && process.env.CDEX_TEST_BANNER_CHECKOUT_ENABLED === "true";
-        if (process.env.CDEX_PAYMENTS_ENABLED !== "true" && !testCheckoutEnabled) {
-          throw new Error("Checkout is temporarily disabled while payment verification is being tested");
+      const result = await verifyCommerceInvoice({
+        database: pool, orderId: req.params.id,
+        wallet: req.walletSession.wallet_address, chain: req.walletSession.chain, txHash,
+        verify: verifyTransfer,
+        assertEnabled: invoice => {
+          const testCheckoutEnabled = invoice.product_code === "test_banner_10" && process.env.CDEX_TEST_BANNER_CHECKOUT_ENABLED === "true";
+          if (process.env.CDEX_PAYMENTS_ENABLED !== "true" && !testCheckoutEnabled) {
+            throw new Error("Checkout is temporarily disabled while payment verification is being tested");
+          }
         }
-        const normalizedHash = EVM.has(invoice.chain) ? txHash.toLowerCase() : txHash;
-        if (invoice.tx_hash && invoice.tx_hash !== normalizedHash) throw new Error("A transaction has already been submitted for this invoice. Contact CDEX admin if it needs correction.");
-        const duplicate = await client.query(
-          "SELECT id FROM payment_invoices WHERE chain=$1 AND lower(tx_hash)=lower($2) AND id<>$3 LIMIT 1",
-          [invoice.chain, normalizedHash, invoice.id]
-        );
-        if (duplicate.rows.length) throw new Error("This transaction has already been submitted for another invoice");
-        // Verify the submitted transaction against the invoice before marking the order paid.
-        // This performs the live chain/RPC checks, including the configured confirmation threshold.
-        await verifyTransfer(invoice, normalizedHash);
-        await client.query(
-          "UPDATE payment_invoices SET tx_hash=$2, status='paid' WHERE id=$1",
-          [invoice.id, normalizedHash]
-        );
-        await client.query(
-          "UPDATE commerce_orders SET payment_status='paid', paid_at=NOW() WHERE id=$1 AND payment_status<>'paid'",
-          [invoice.commerce_order_id]
-        );
-        await client.query("COMMIT");
-        res.json({ status: "paid_pending_admin_review", order_id: invoice.commerce_order_id, message: "Blockchain payment verified. The order is paid and awaiting admin approval." });
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-      } finally { client.release(); }
+      });
+      res.json({ status: "paid_pending_admin_review", order_id: result.orderId,
+        message: "Blockchain payment verified. The order is paid and awaiting admin approval." });
     } catch (error) {
       res.status(400).json({ status: "pending", error: error.message || "Unable to submit transaction" });
     }
   });
 
 
-  app.post("/api/admin/commerce/community-access-test", adminOnly, async (req, res) => {
-    if (process.env.CDEX_TEST_CHECKOUT_ONLY !== "true" || process.env.CDEX_AUTHORIZATION_TEST_FIXTURE_ENABLED !== "true") {
-      return res.status(404).json({ error: "Community access test is not enabled" });
-    }
-    const now = Date.now();
-    const cases = [
-      { name: "paid_unexpired", membership: { payment_status: "paid", expires_at: new Date(now + 86400000).toISOString() }, expected: true },
-      { name: "unpaid_unexpired", membership: { payment_status: "pending", expires_at: new Date(now + 86400000).toISOString() }, expected: false },
-      { name: "paid_expired", membership: { payment_status: "paid", expires_at: new Date(now - 1000).toISOString() }, expected: false },
-      { name: "wrong_token_or_wallet", membership: null, expected: false }
-    ];
-    const results = cases.map(item => {
-      const actual = isCommunityMembershipActive(item.membership, now);
-      return { name: item.name, expected: item.expected, actual, passed: actual === item.expected };
-    });
-    res.json({ test_only: true, database_rows_created: false, invoice_created: false, membership_records_changed: false,
-      passed: results.every(item => item.passed), results });
-  });
-
-  app.post("/api/admin/commerce/authorization-test-fixture", adminOnly, async (req, res) => {
-    if (process.env.CDEX_TEST_CHECKOUT_ONLY !== "true" || process.env.CDEX_AUTHORIZATION_TEST_FIXTURE_ENABLED !== "true") {
-      return res.status(404).json({ error: "Authorization test fixture is not enabled" });
-    }
-    try {
-      const existing = await pool.query(
-        "SELECT id, product_code, product_label, amount_usd, payment_status, review_status FROM commerce_orders WHERE details->>'authorization_test_fixture'='true' AND payment_status='unpaid' AND review_status='pending' ORDER BY created_at DESC LIMIT 1"
-      );
-      if (existing.rows.length) return res.json({ order: existing.rows[0], reused: true });
-      const id = crypto.randomUUID();
-      const details = {
-        authorization_test_fixture: "true",
-        project_name: "CDEX Authorization Workflow Test",
-        token_name: "Authorization Test Token",
-        contact_email: "test-only@invalid.example",
-        tokens: [{ chain: "solana", address: "AUTHORIZATION_TEST_FIXTURE_ONLY" }],
-        project_description: "Synthetic staging-only record. No payment invoice is created. Do not approve."
-      };
-      const result = await pool.query(
-        `INSERT INTO commerce_orders
-         (id, wallet_address, wallet_chain, product_code, product_label, amount_usd, payment_status, review_status, details)
-         VALUES ($1,'AUTHORIZATION_TEST_FIXTURE','solana','premium_info_1',$2,299,'unpaid','pending',$3::jsonb)
-         RETURNING id, product_code, product_label, amount_usd, payment_status, review_status, created_at`,
-        [id, COMMERCE_PRODUCTS.premium_info_1.label + " · TEST ONLY", JSON.stringify(details)]
-      );
-      res.status(201).json({ order: result.rows[0], reused: false, invoice_created: false });
-    } catch {
-      res.status(500).json({ error: "Unable to create authorization test fixture" });
-    }
-  });
-
-  app.post("/api/admin/commerce/authorization-paid-test-fixture", adminOnly, async (req, res) => {
-    if (process.env.CDEX_TEST_CHECKOUT_ONLY !== "true" || process.env.CDEX_AUTHORIZATION_TEST_FIXTURE_ENABLED !== "true") {
-      return res.status(404).json({ error: "Authorization test fixture is not enabled" });
-    }
-    try {
-      const existing = await pool.query(
-        "SELECT id, product_code, product_label, amount_usd, payment_status, review_status FROM commerce_orders WHERE details->>'premium_authorization_test_fixture'='true' AND payment_status='paid' AND review_status='pending' ORDER BY created_at DESC LIMIT 1"
-      );
-      if (existing.rows.length) return res.json({ order: existing.rows[0], reused: true, invoice_created: false, blockchain_payment: false });
-      const id = crypto.randomUUID();
-      const details = {
-        premium_authorization_test_fixture: "true",
-        project_name: "CDEX Premium Authorization Guard Test",
-        token_name: "Synthetic Authorization Test Token",
-        contact_email: "test-only@invalid.example",
-        tokens: [{ chain: "solana", address: "AUTHORIZATION_TEST_FIXTURE_ONLY" }],
-        project_description: "Synthetic staging-only paid fixture. No blockchain payment or invoice exists. Do not approve."
-      };
-      const result = await pool.query(
-        `INSERT INTO commerce_orders
-         (id, wallet_address, wallet_chain, product_code, product_label, amount_usd, payment_status, paid_at, review_status, authorization_verified, details)
-         VALUES ($1,'PREMIUM_AUTHORIZATION_TEST_FIXTURE','solana','premium_info_1',$2,299,'paid',NOW(),'pending',FALSE,$3::jsonb)
-         RETURNING id, product_code, product_label, amount_usd, payment_status, review_status, created_at`,
-        [id, COMMERCE_PRODUCTS.premium_info_1.label + " · AUTHORIZATION TEST ONLY", JSON.stringify(details)]
-      );
-      res.status(201).json({ order: result.rows[0], reused: false, invoice_created: false, blockchain_payment: false });
-    } catch {
-      res.status(500).json({ error: "Unable to create paid authorization test fixture" });
-    }
-  });
-
-  app.post("/api/admin/commerce/activation-test-fixture", adminOnly, async (req, res) => {
-    if (process.env.CDEX_TEST_CHECKOUT_ONLY !== "true" || process.env.CDEX_AUTHORIZATION_TEST_FIXTURE_ENABLED !== "true") {
-      return res.status(404).json({ error: "Activation test fixture is not enabled" });
-    }
-    try {
-      const existing = await pool.query(
-        "SELECT id, product_code, product_label, amount_usd, payment_status, review_status FROM commerce_orders WHERE details->>'activation_test_fixture'='true' AND review_status='pending' ORDER BY created_at DESC LIMIT 1"
-      );
-      if (existing.rows.length) return res.json({ order: existing.rows[0], reused: true, invoice_created: false });
-      const id = crypto.randomUUID();
-      const details = {
-        activation_test_fixture: "true",
-        project_name: "CDEX Staging Banner Activation Test",
-        ad_text: "STAGING TEST ONLY · CDEX banner activation verification",
-        destination_url: "https://example.com",
-        project_description: "Synthetic staging-only paid fixture. No blockchain payment or invoice exists. Approve only to verify staging placement activation."
-      };
-      const result = await pool.query(
-        `INSERT INTO commerce_orders
-         (id, wallet_address, wallet_chain, product_code, product_label, amount_usd, payment_status, paid_at, review_status, details)
-         VALUES ($1,'STAGING_ACTIVATION_FIXTURE','solana','banner_standard_1d',$2,99,'paid',NOW(),'pending',$3::jsonb)
-         RETURNING id, product_code, product_label, amount_usd, payment_status, review_status, created_at`,
-        [id, COMMERCE_PRODUCTS.banner_standard_1d.label + " · STAGING TEST ONLY", JSON.stringify(details)]
-      );
-      res.status(201).json({ order: result.rows[0], reused: false, invoice_created: false, blockchain_payment: false });
-    } catch {
-      res.status(500).json({ error: "Unable to create activation test fixture" });
-    }
-  });
+  // No HTTP test-fixture generators are registered. Tests create synthetic
+  // records only in disposable databases, never through an application route.
 
   app.get("/api/admin/commerce/orders", adminOnly, async (req, res) => {
     try {
@@ -887,7 +766,7 @@ export function registerCommerceRoutes(app) {
     const decision = clean(req.body?.status, 20);
     const note = clean(req.body?.note, 1000);
     if (!["approved", "rejected", "pending"].includes(decision)) return res.status(400).json({ error: "Invalid review decision" });
-    const client = await pool.connect();
+    const client = await database.connect();
     try {
       await client.query("BEGIN");
       if (String(req.params.id).startsWith("community:")) {
@@ -897,6 +776,12 @@ export function registerCommerceRoutes(app) {
         if (decision === "approved" && membership.rows[0].payment_status !== "paid") {
           await client.query("ROLLBACK");
           return res.status(409).json({ error: "Only verified paid memberships can be approved" });
+        }
+        // The locked row is authoritative. A duplicate request is a no-op,
+        // including timestamps, expiry, review metadata and audit events.
+        if (decision === "approved" && membership.rows[0].review_status === "approved") {
+          await client.query("COMMIT");
+          return res.json({ id: req.params.id, review_status: decision, already_reviewed: true });
         }
         if (decision === "approved") {
           await client.query(

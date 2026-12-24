@@ -1,130 +1,197 @@
 "use client";
-import {useEffect,useMemo,useRef,useState} from "react";
-import {createChart,createSeriesMarkers,CandlestickSeries,LineSeries,HistogramSeries} from "lightweight-charts";
-import "./MarketChart.css";
-import {Activity,Brush,ChevronDown,Crosshair,Minus,MousePointer2,Plus,RefreshCw,Slash,Trash2,Type,MoveHorizontal,MoveVertical,RectangleHorizontal,ArrowLeftRight,Magnet,PanelBottom,Settings2,Maximize2,Minimize2} from "lucide-react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {createChart,createSeriesMarkers,CandlestickSeries,LineSeries,HistogramSeries} from 'lightweight-charts';
+import {normalizeChartCandles,chartSeriesCandles,candleHistoryNotice,buildTradeMarkers} from './chart-data.mjs';
+import {DEFINITIONS,PANE_KINDS,initialIndicators,study,indicatorPoints,validateSettings} from './chart-indicators.mjs';
+import {DRAWING_TOOLS,anchorCount,storageKey,encodeDrawings,decodeDrawings,historyStep,DrawingPrimitive,BandPrimitive,logicalToTime,hitTest,moveDrawing} from './chart-drawings.mjs';
+import './MarketChart.css';
 
-const TIMEFRAMES=["1m","5m","15m","1h","4h","1d","1w","1M"];
-const OVERLAYS=["SMA 20","SMA 50","WMA 20","VWMA 20","VWAP","Ichimoku Cloud","Supertrend 10 3","Bollinger Bands","Donchian Channels"];
-const PANES=["RSI 14","Stochastic RSI 14 14 3 3","MACD 12 26 9","Stochastic 14 3","ADX 14","CCI 20","ATR 14","ROC 12","OBV","MFI 14","Williams %R"];
-const TOOLS=[["cursor","Select"],["crosshair","Crosshair"],["trend","Trend line"],["ray","Ray"],["horizontal","Horizontal line"],["vertical","Vertical line"],["channel","Parallel channel"],["rectangle","Rectangle"],["fib","Fibonacci retracement"],["brush","Brush"],["text","Text"],["measure","Measure"]];
-const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||"https://cdex-backend-staging.onrender.com").replace(/\/$/,"");
-const COLORS=["#f6c85f","#42a5f5","#c084fc","#fb923c","#2dd4bf","#e879f9","#a3e635","#f87171"];
-const fmt=v=>!Number.isFinite(v)?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:v<.01?10:5}).format(v);
-const ema=(a,n)=>{const k=2/(n+1);let p=null;return a.map(v=>(p=p===null?v:v*k+p*(1-k)))};
-const sma=(a,n)=>a.map((_,i)=>i<n-1?null:a.slice(i-n+1,i+1).reduce((x,y)=>x+y,0)/n);
-function bollinger(rows){const c=rows.map(x=>x.close),mid=sma(c,20);return {mid,upper:mid.map((m,i)=>m==null?null:m+2*Math.sqrt(c.slice(i-19,i+1).reduce((s,v)=>s+(v-m)**2,0)/20)),lower:mid.map((m,i)=>m==null?null:m-2*Math.sqrt(c.slice(i-19,i+1).reduce((s,v)=>s+(v-m)**2,0)/20))}}
-function calcOverlay(name,rows){
- const c=rows.map(x=>x.close),h=rows.map(x=>x.high),l=rows.map(x=>x.low),v=rows.map(x=>x.volume);
- const rolling=(arr,n)=>arr.map((_,i)=>i<n-1?null:arr.slice(i-n+1,i+1).reduce((a,b)=>a+b,0)/n);
- if(name.startsWith("EMA "))return [ema(c,Number(name.split(" ")[1]))];
- if(name.startsWith("SMA "))return [sma(c,Number(name.split(" ")[1]))];
- if(name.startsWith("WMA"))return [c.map((_,i)=>{if(i<19)return null;const a=c.slice(i-19,i+1);return a.reduce((sum,x,j)=>sum+x*(j+1),0)/210})];
- if(name.startsWith("VWMA"))return [c.map((_,i)=>{if(i<19)return null;const a=rows.slice(i-19,i+1),vol=a.reduce((z,r)=>z+r.volume,0);return vol?a.reduce((z,r)=>z+r.close*r.volume,0)/vol:null})];
- if(name==="VWAP"){let pv=0,vol=0;return [rows.map(r=>{pv+=(r.high+r.low+r.close)/3*r.volume;vol+=r.volume;return vol?pv/vol:r.close})]}
- if(name==="Ichimoku Cloud"){
-  const mid=(n)=>c.map((_,i)=>{if(i<n-1)return null;const hh=Math.max(...h.slice(i-n+1,i+1)),ll=Math.min(...l.slice(i-n+1,i+1));return (hh+ll)/2});
-  return [mid(9),mid(26),mid(52)];
- }
- if(name.startsWith("Supertrend")){
-  const atr=rows.map((r,i)=>{if(i<10)return null;let sum=0;for(let j=i-9;j<=i;j++){const p=rows[j-1]?.close??rows[j].open;sum+=Math.max(rows[j].high-rows[j].low,Math.abs(rows[j].high-p),Math.abs(rows[j].low-p))}return sum/10});
-  const line=[];let trend=1,prev=0;
-  rows.forEach((r,i)=>{if(atr[i]==null){line.push(null);return}const basic=(r.high+r.low)/2-3*atr[i];const upper=(r.high+r.low)/2+3*atr[i];if(i&&r.close>prev)trend=1;else if(i&&r.close<prev)trend=-1;prev=trend===1?Math.max(basic,prev||basic):Math.min(upper,prev||upper);line.push(trend===1?basic:upper)});
-  return [line];
- }
- if(name==="Bollinger Bands"){const b=bollinger(rows);return [b.upper,b.mid,b.lower]}
- if(name==="Donchian Channels")return [h.map((_,i)=>i<19?null:Math.max(...h.slice(i-19,i+1))),c.map((_,i)=>i<19?null:(Math.max(...h.slice(i-19,i+1))+Math.min(...l.slice(i-19,i+1)))/2),l.map((_,i)=>i<19?null:Math.min(...l.slice(i-19,i+1)))]
- return [];
-}
-function calcPane(name,rows){
- const c=rows.map(x=>x.close),h=rows.map(x=>x.high),l=rows.map(x=>x.low),v=rows.map(x=>x.volume);
- const rsi=(period=14)=>{let ag=0,al=0;return c.map((_,i)=>{if(i===period){for(let j=1;j<=period;j++){const d=c[j]-c[j-1];ag+=Math.max(d,0);al+=Math.max(-d,0)}}else if(i>period){const d=c[i]-c[i-1];ag=(ag*(period-1)+Math.max(d,0))/period;al=(al*(period-1)+Math.max(-d,0))/period}if(i<period)return null;return al===0?100:100-100/(1+ag/al)})};
- if(name.startsWith("RSI"))return rsi(14);
- if(name.startsWith("Stochastic RSI")){const r=rsi(14),k=r.map((x,i)=>{if(i<27||x==null)return null;const a=r.slice(i-13,i+1).filter(Number.isFinite),lo=Math.min(...a),hi=Math.max(...a);return hi===lo?50:(x-lo)/(hi-lo)*100});return {a:k,b:sma(k,3)}}
- if(name.startsWith("MACD")){const a=ema(c,12),b=ema(c,26),m=a.map((x,i)=>x-b[i]),sig=ema(m,9);return {a:m,b:sig,h:m.map((x,i)=>x-sig[i])}}
- if(name.startsWith("Stochastic")){const k=c.map((x,i)=>{if(i<13)return null;const hi=Math.max(...h.slice(i-13,i+1)),lo=Math.min(...l.slice(i-13,i+1));return hi===lo?50:(x-lo)/(hi-lo)*100});return {a:k,b:sma(k,3)}}
- if(name.startsWith("ADX")){const tr=[],plus=[],minus=[];rows.forEach((r,i)=>{const prev=rows[i-1];tr.push(prev?Math.max(r.high-r.low,Math.abs(r.high-prev.close),Math.abs(r.low-prev.close)):r.high-r.low);plus.push(prev&&r.high-prev.high>prev.low-r.low?Math.max(r.high-prev.high,0):0);minus.push(prev&&prev.low-r.low>r.high-prev.high?Math.max(prev.low-r.low,0):0)});const smooth=a=>a.map((_,i)=>i<14?null:a.slice(i-13,i+1).reduce((x,y)=>x+y,0));const at=smooth(tr),p=smooth(plus),m=smooth(minus),dx=c.map((_,i)=>at[i]?100*Math.abs(100*p[i]/at[i]-100*m[i]/at[i])/(100*p[i]/at[i]+100*m[i]/at[i]||1):null);return dx.map((_,i)=>i<27||dx[i]==null?null:dx.slice(i-13,i+1).reduce((a,b)=>a+(b||0),0)/14)}
- if(name.startsWith("CCI"))return c.map((x,i)=>{if(i<19)return null;const tp=rows.slice(i-19,i+1).map(r=>(r.high+r.low+r.close)/3),m=tp.reduce((a,b)=>a+b,0)/20,d=tp.reduce((a,b)=>a+Math.abs(b-m),0)/20;return d?(tp[19]-m)/(.015*d):0})
- if(name.startsWith("ATR"))return c.map((x,i)=>{if(i<14)return null;const tr=rows.slice(i-13,i+1).map((r,j)=>Math.max(r.high-r.low,Math.abs(r.high-(rows[i-13+j-1]?.close??r.open)),Math.abs(r.low-(rows[i-13+j-1]?.close??r.open))));return tr.reduce((a,b)=>a+b,0)/14})
- if(name.startsWith("ROC"))return c.map((x,i)=>i<12||!c[i-12]?null:(x/c[i-12]-1)*100)
- if(name==="OBV"){let n=0;return c.map((x,i)=>{if(i&&x>c[i-1])n+=v[i];else if(i&&x<c[i-1])n-=v[i];return n})}
- if(name.startsWith("MFI"))return c.map((x,i)=>{if(i<14)return null;let p=0,n=0;for(let j=i-13;j<=i;j++){const t=(h[j]+l[j]+c[j])/3,prev=(h[j-1]+l[j-1]+c[j-1])/3,f=t*v[j];if(t>prev)p+=f;else n+=f}return n?100-100/(1+p/n):100})
- if(name==="Williams %R")return c.map((x,i)=>{if(i<13)return null;const hi=Math.max(...h.slice(i-13,i+1)),lo=Math.min(...l.slice(i-13,i+1));return hi===lo?0:(hi-x)/(hi-lo)*-100})
- return [];
-}
-function points(rows,values){return rows.map((r,i)=>values[i]==null?null:{time:r.time,value:values[i]}).filter(Boolean)}
-function IndicatorPane({name,rows,onRemove,mainChartRef}){
- const host=useRef(null),chart=useRef(null),series=useRef([]);
- const [expanded,setExpanded]=useState(false);
- const paneHeight=expanded?240:150;
- useEffect(()=>{if(!host.current)return;const el=host.current;const c=createChart(el,{width:el.clientWidth,height:paneHeight,layout:{background:{color:"#07111d"},textColor:"#91a4b8",fontFamily:"Arial",fontSize:10},grid:{vertLines:{color:"#152438"},horzLines:{color:"#152438"}},rightPriceScale:{borderColor:"#24374b"},timeScale:{visible:true,borderColor:"#24374b",timeVisible:true,secondsVisible:false},handleScroll:{mouseWheel:false,pressedMouseMove:false},handleScale:{mouseWheel:false,axisPressedMouseMove:false}});chart.current=c;
- const rs=calcPane(name,rows);const add=(vals,color,width=1.7)=>{const s=c.addSeries(LineSeries,{color,lineWidth:width,priceLineVisible:false,lastValueVisible:true});s.setData(points(rows,vals));series.current.push(s)};
- if(name.startsWith("MACD")){add(rs.a,"#32a8ff");add(rs.b,"#ff9f43");const hist=c.addSeries(HistogramSeries,{priceLineVisible:false,lastValueVisible:false});hist.setData(rows.map((r,i)=>({time:r.time,value:rs.h[i]||0,color:rs.h[i]>=0?"#19c78499":"#ea394399"})));series.current.push(hist)}
- else if(name.startsWith("Stochastic")){add(rs.a,"#32a8ff");add(rs.b,"#ff9f43")}
- else add(rs,name.startsWith("RSI")?"#c084fc": "#4ecdc4");
- if(name.startsWith("RSI")||name.startsWith("Stochastic")||name==="Williams %R"){const levels=name.startsWith("RSI")?[30,70]:name.startsWith("Stochastic")?[20,80]:[-80,-20];levels.forEach(v=>{const s=c.addSeries(LineSeries,{color:"#71849a55",lineStyle:2,lineWidth:1,priceLineVisible:false,lastValueVisible:false});s.setData(rows.map(r=>({time:r.time,value:v})));series.current.push(s)})}
- const resize=new ResizeObserver(es=>{if(es[0])c.applyOptions({width:es[0].contentRect.width,height:paneHeight})});resize.observe(el);
- c.timeScale().fitContent();const initialRange=mainChartRef.current?.timeScale().getVisibleLogicalRange();if(initialRange)c.timeScale().setVisibleLogicalRange(initialRange);
- const sync=range=>{if(range&&chart.current){try{c.timeScale().setVisibleLogicalRange(range)}catch{}}};mainChartRef.current?.timeScale().subscribeVisibleLogicalRangeChange(sync);
- return()=>{resize.disconnect();mainChartRef.current?.timeScale().unsubscribeVisibleLogicalRangeChange(sync);c.remove();chart.current=null;series.current=[]}
- },[name,rows,mainChartRef,paneHeight]);
- return <div className={"pro-indicator-pane"+(expanded?" expanded":"")} style={{display:"grid",gridTemplateColumns:"120px minmax(0,1fr)",width:"100%",minHeight:paneHeight,flex:"0 0 auto",overflow:"visible"}}><div className="pro-pane-label"><b>{name}</b><span>{name.startsWith("MACD")?"12, 26, 9":name.startsWith("RSI")?"14":name.startsWith("Stochastic")?"14, 3, 3":""}</span><button onClick={()=>setExpanded(v=>!v)} aria-label={expanded?"Shrink "+name:"Expand "+name}>{expanded?"−":"↕"}</button><button onClick={onRemove} aria-label={"Remove "+name}>×</button></div><div ref={host} className="pro-pane-chart" style={{height:paneHeight}}/></div>
-}
-export default function MarketChart({chain,address,pairSymbol,apiBase=API}){
- const host=useRef(null),chartRef=useRef(null),candleRef=useRef(null),seriesRef=useRef([]),overlayRef=useRef(null),rowsCountRef=useRef(0),fitKeyRef=useRef("");
- const [tf,setTf]=useState("5m"),[candles,setCandles]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState("");
- const [tradeEvents,setTradeEvents]=useState([]),[tradeMarkerStatus,setTradeMarkerStatus]=useState("");
- const [overlays,setOverlays]=useState([]),[panes,setPanes]=useState([]),[indicatorOpen,setIndicatorOpen]=useState(false),[indicatorSearch,setIndicatorSearch]=useState(""),[tool,setTool]=useState("cursor"),[drawings,setDrawings]=useState([]),[pending,setPending]=useState(null),[preview,setPreview]=useState(null),[selected,setSelected]=useState(-1),[drawLabel,setDrawLabel]=useState(""),[brushPoints,setBrushPoints]=useState([]);
- const [expanded,setExpanded]=useState(true),[emaItems,setEmaItems]=useState([{id:1,period:9,color:"#f6c85f",width:3,visible:false},{id:2,period:20,color:"#42a5f5",width:3,visible:false}]),[nextEma,setNextEma]=useState(3),[emaSettings,setEmaSettings]=useState(false),[plotWidth,setPlotWidth]=useState(1000),[plotHeight,setPlotHeight]=useState(560);
- const rows=useMemo(()=>candles.filter(r=>Array.isArray(r)&&r.length>=6&&r.slice(0,6).every(v=>Number.isFinite(Number(v)))).map(r=>{const time=Math.floor(Number(r[0])>1e12?Number(r[0])/1000:Number(r[0]));const open=Number(r[1]),high=Number(r[2]),low=Number(r[3]),close=Number(r[4]),volume=Math.max(0,Number(r[5])||0);return {time,open,high:Math.max(high,open,close),low:Math.min(low,open,close),close,volume}}).filter(r=>r.time>0&&r.open>0&&r.high>0&&r.low>0&&r.close>0&&r.high>=r.low).sort((a,b)=>a.time-b.time).filter((r,i,a)=>!i||r.time>a[i-1].time),[candles]);
- const pricePrecision=useMemo(()=>{const prices=rows.flatMap(r=>[r.open,r.high,r.low,r.close]).filter(v=>v>0);if(!prices.length)return 8;const smallest=Math.min(...prices);return Math.max(2,Math.min(12,Math.ceil(-Math.log10(smallest))+2))},[rows]);
+const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||'https://cdex-backend-staging.onrender.com').replace(/\/$/,'');
+const INTERVALS={'1m':60,'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400,'1w':604800,'1M':2592000};
+const TIMEFRAMES=Object.keys(INTERVALS);
+const COLORS=['#f6c85f','#42a5f5','#c084fc','#2dd4bf','#fb923c'];
+const money=value=>!Number.isFinite(value)?'—':new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumSignificantDigits:8}).format(value);
+const label=c=>`${c.kind}${c.settings.period?' '+c.settings.period:''}`;
+const historyEmpty=()=>({past:[],present:[],future:[]});
 
- rowsCountRef.current=rows.length;
- useEffect(()=>{if(!chain||!address)return;const ac=new AbortController();let live=true;(async()=>{setLoading(true);setError("");try{const r=await fetch(`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/ohlcv?timeframe=${encodeURIComponent(tf)}`,{cache:"no-store",signal:ac.signal});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||"Unable to load chart data");if(live)setCandles(Array.isArray(j.candles)?j.candles:[])}catch(e){if(e.name!=="AbortError"&&live){setCandles([]);setError(e.message||"Unable to load chart data")}}finally{if(live)setLoading(false)}})();return()=>{live=false;ac.abort()}},[chain,address,tf,apiBase]);
- useEffect(()=>{if(!chain||!address){setTradeEvents([]);return}const ac=new AbortController();let live=true;setTradeMarkerStatus("Loading recent swaps…");(async()=>{try{const response=await fetch(`${API}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/trades?limit=100`,{cache:"no-store",signal:ac.signal});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.error||"Trade markers unavailable");const values=(Array.isArray(body.trades)?body.trades:[]).map(t=>{const stamp=typeof t.timestamp==="number"?(t.timestamp>1e12?Math.floor(t.timestamp/1000):t.timestamp):Math.floor(new Date(t.timestamp).getTime()/1000);if(!Number.isFinite(stamp)||stamp<=0)return null;return {time:stamp,kind:String(t.kind||"swap").toLowerCase()}}).filter(Boolean);if(live){setTradeEvents(values);setTradeMarkerStatus(values.length?`${values.length} recent swaps returned`:"No recent swaps returned")}}catch(e){if(e.name!=="AbortError"&&live){setTradeEvents([]);setTradeMarkerStatus("Trade data unavailable: "+(e.message||"provider error"))}}})();return()=>{live=false;ac.abort()}},[chain,address]);
- const tradeMarkers=useMemo(()=>{if(rows.length<2||!tradeEvents.length)return[];const interval=({ "1m":60,"5m":300,"15m":900,"1h":3600,"4h":14400,"1d":86400,"1w":604800,"1M":2592000 })[tf]||300;const buckets=new Map();for(const trade of tradeEvents){let nearest=null,distance=Infinity;for(const candle of rows){const d=Math.abs(candle.time-trade.time);if(d<distance){distance=d;nearest=candle}}if(!nearest||distance>interval/2)continue;const key=nearest.time;const item=buckets.get(key)||{time:key,buy:0,sell:0,swap:0};if(trade.kind==="buy")item.buy++;else if(trade.kind==="sell")item.sell++;else item.swap++;buckets.set(key,item)}return [...buckets.values()].sort((a,b)=>a.time-b.time).map(item=>{const hasBuy=item.buy>0,hasSell=item.sell>0;return {time:item.time,position:hasBuy&&!hasSell?"belowBar":"aboveBar",color:hasBuy&&!hasSell?"#16c784":hasSell&&!hasBuy?"#ea3943":"#8b9bad",shape:hasBuy&&!hasSell?"arrowUp":hasSell&&!hasBuy?"arrowDown":"circle",text:[item.buy?`B ${item.buy}`:null,item.sell?`S ${item.sell}`:null,item.swap?`SW ${item.swap}`:null].filter(Boolean).join(" · ")}})},[rows,tradeEvents,tf]);
- useEffect(()=>{if(rows.length<2){setTradeMarkerStatus(tradeEvents.length?`${tradeEvents.length} swaps available · waiting for at least 2 real candles to place markers`:"No candle history available for swap markers");return}const plotted=tradeMarkers.reduce((n,m)=>n+1,0);setTradeMarkerStatus(`${tradeEvents.length} swaps returned · ${plotted} candle groups marked`)},[rows,tradeEvents,tradeMarkers]);
- useEffect(()=>{const cs=candleRef.current;if(!cs)return;const plugin=createSeriesMarkers(cs,tradeMarkers);return()=>plugin.detach()},[tradeMarkers,rows]);
- useEffect(()=>{if(!host.current)return;const el=host.current;const initialHeight=el.clientHeight||560;const c=createChart(el,{width:el.clientWidth,height:initialHeight,layout:{background:{color:"#07111d"},textColor:"#91a4b8",fontFamily:"Arial",fontSize:11},grid:{vertLines:{color:"#142236"},horzLines:{color:"#142236"}},rightPriceScale:{visible:true,borderVisible:true,borderColor:"#52677e",minimumWidth:76,entireTextOnly:false,scaleMargins:{top:.08,bottom:.18}},timeScale:{borderColor:"#26394d",timeVisible:true,secondsVisible:false,barSpacing:8,minBarSpacing:3,rightOffset:6},crosshair:{mode:1,vertLine:{color:"#7890a8",style:2},horzLine:{color:"#7890a8",style:2}},handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true},handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:true}});const cs=c.addSeries(CandlestickSeries,{upColor:"#16c784",downColor:"#ea3943",borderUpColor:"#16c784",borderDownColor:"#ea3943",wickUpColor:"#16c784",wickDownColor:"#ea3943",priceLineVisible:true,lastValueVisible:true,priceFormat:{type:"price",precision:pricePrecision,minMove:Math.pow(10,-pricePrecision)}});chartRef.current=c;candleRef.current=cs;
- const resize=new ResizeObserver(es=>{if(es[0]){const h=Math.max(240,Math.round(es[0].contentRect.height||el.clientHeight||560));c.applyOptions({width:Math.round(es[0].contentRect.width),height:h});setPlotWidth(Math.round(es[0].contentRect.width));setPlotHeight(h)}});resize.observe(el);
- const onWheel=e=>{const chart=chartRef.current;if(!chart)return;const rect=el.getBoundingClientRect(),x=e.clientX-rect.left;const overRightPriceAxis=x>=el.clientWidth-90;e.preventDefault();if(overRightPriceAxis){const ps=candleRef.current?.priceScale?.();if(ps){const visible=ps.getVisibleRange?.();if(visible&&Number.isFinite(visible.from)&&Number.isFinite(visible.to)&&visible.to>visible.from){const plotTop=8,plotBottom=Math.max(plotTop+1,el.clientHeight-24),pointerY=Math.max(plotTop,Math.min(plotBottom,e.clientY-rect.top)),ratio=(pointerY-plotTop)/(plotBottom-plotTop),anchor=visible.to-(visible.to-visible.from)*ratio,factor=e.deltaY>0?1.18:1/1.18;const from=anchor-(anchor-visible.from)*factor,to=anchor+(visible.to-anchor)*factor;if(Number.isFinite(from)&&Number.isFinite(to)&&to>from){ps.setAutoScale(false);ps.setVisibleRange({from,to})}}}return}const scale=chart.timeScale();const range=scale.getVisibleLogicalRange();if(!range)return;if(e.shiftKey||Math.abs(e.deltaX)>0){const delta=e.deltaX||e.deltaY;scale.scrollToPosition((scale.scrollPosition?.()||0)+delta/35,false);return}const span=Math.max(5,range.to-range.from);const factor=e.deltaY>0?1.08:1/1.08;const maxSpan=Math.max(500,rowsCountRef.current+500);const next=Math.max(5,Math.min(maxSpan,span*factor));const center=(range.from+range.to)/2;scale.setVisibleLogicalRange({from:center-next/2,to:center+next/2})};
- el.addEventListener("wheel",onWheel,{passive:false});
- return()=>{el.removeEventListener("wheel",onWheel);resize.disconnect();c.remove();chartRef.current=null;candleRef.current=null;seriesRef.current=[]}},[]);
- useEffect(()=>{const c=chartRef.current,cs=candleRef.current;if(!c||!cs)return;cs.setData(rows.map(({time,open,high,low,close})=>({time,open,high,low,close})));seriesRef.current.forEach(s=>{try{c.removeSeries(s)}catch{}});seriesRef.current=[];
- const vol=c.addSeries(HistogramSeries,{priceScaleId:"volume",priceFormat:{type:"volume"},priceLineVisible:false,lastValueVisible:false});vol.setData(rows.map(r=>({time:r.time,value:r.volume,color:r.close>=r.open?"#16c78488":"#ea394388"})));c.priceScale("volume").applyOptions({scaleMargins:{top:.84,bottom:0},visible:false});seriesRef.current.push(vol);
- const add=(vals,color,width=2.2,dash=0)=>{const s=c.addSeries(LineSeries,{color,lineWidth:width,lineStyle:dash,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});s.setData(points(rows,vals));seriesRef.current.push(s)};
- emaItems.filter(x=>x.visible).forEach(x=>add(ema(rows.map(r=>r.close),x.period),x.color,x.width));
- overlays.forEach(name=>calcOverlay(name,rows).forEach((vals,i)=>{const color=name==="Bollinger Bands"?["#3b9ee8","#8ab9e8","#3b9ee8"][i]:name==="Ichimoku Cloud"?["#31c48d","#e879f9","#f6c85f"][i]:name.startsWith("Supertrend")?"#20c997":name==="VWAP"?"#24d6a4":COLORS[OVERLAYS.indexOf(name)%COLORS.length];add(vals,color,name==="Bollinger Bands"?1.8:2.2,name==="Bollinger Bands"&&i!==1?2:0)}));
- if(rows.length>0){const fitKey=`${chain}:${address}:${tf}`;if(fitKeyRef.current!==fitKey){const scale=c.timeScale();scale.applyOptions({barSpacing:8,minBarSpacing:6,rightOffset:3});if(rows.length<30){/* Sparse/new pools: keep a fixed candle width instead of stretching one or two bars across the full chart. */scale.setVisibleLogicalRange({from:Math.min(-60,rows.length-60),to:rows.length+5});}else{scale.fitContent();scale.applyOptions({barSpacing:8,minBarSpacing:3,rightOffset:2});}fitKeyRef.current=fitKey;}else{c.timeScale().applyOptions({barSpacing:8,minBarSpacing:3,rightOffset:2});}}
- },[rows,overlays,emaItems,chain,address,tf,pricePrecision]);
- const toggleOverlay=n=>setOverlays(a=>a.includes(n)?a.filter(x=>x!==n):[...a,n]);
- const togglePane=n=>setPanes(a=>a.includes(n)?a.filter(x=>x!==n):[...a,n]);
- useEffect(()=>{setIndicatorOpen(false);setOverlays([]);setPanes([]);setDrawings([]);setPending(null);setPreview(null);setSelected(-1);setEmaItems([{id:1,period:9,color:"#f6c85f",width:3,visible:false},{id:2,period:20,color:"#42a5f5",width:3,visible:false}]);setNextEma(3)},[chain,address]);
- useEffect(()=>{chartRef.current?.applyOptions({handleScroll:{mouseWheel:true,pressedMouseMove:tool==="cursor"||tool==="crosshair",horzTouchDrag:tool==="cursor"||tool==="crosshair"},handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:tool==="cursor"||tool==="crosshair"}})},[tool]);
- const timePrice=(e)=>{const el=host.current,chart=chartRef.current;if(!el||!chart||!candleRef.current)return null;const rect=el.getBoundingClientRect(),rawX=e.clientX-rect.left,y=Math.max(0,Math.min(el.clientHeight,e.clientY-rect.top));const scale=chart.timeScale(),plotW=typeof scale.width==="function"?scale.width():el.clientWidth-76,x=Math.max(0,Math.min(rawX,plotW));const logical=scale.coordinateToLogical(x),price=candleRef.current.coordinateToPrice(y);return Number.isFinite(logical)&&Number.isFinite(price)?{logical,price,x,y}:null};
- const startDraw=e=>{if(tool!=="brush")return;e.preventDefault();host.current?.setPointerCapture?.(e.pointerId);e.stopPropagation();const pt=timePrice(e);if(pt)setBrushPoints([pt])};
- const moveDraw=e=>{if(tool==="brush"&&brushPoints.length){const pt=timePrice(e);if(pt)setBrushPoints(a=>[...a,pt])}};
- useEffect(()=>{const chart=chartRef.current;if(!chart||tool==="cursor"||tool==="crosshair"||tool==="brush")return;const pointFromChart=point=>{if(!point)return null;const x=point.x,y=point.y,logical=chart.timeScale().coordinateToLogical(x),price=candleRef.current?.coordinateToPrice(y);return Number.isFinite(logical)&&Number.isFinite(price)?{logical,price,x,y}:null};const onChartClick=param=>{const pt=pointFromChart(param?.point);if(!pt)return;if(tool==="text"){const label=window.prompt("Label for chart");if(label)setDrawings(a=>[...a,{tool,points:[pt],label}]);setTool("cursor");setPreview(null);return}if(!pending){setPending(pt);setPreview(pt);return}setDrawings(a=>[...a,{tool,points:[pending,pt]}]);setPending(null);setPreview(null);setTool("cursor")};const onCrosshairMove=param=>{if(!pending||!param?.point)return;setPreview(pointFromChart(param.point))};chart.subscribeClick(onChartClick);chart.subscribeCrosshairMove(onCrosshairMove);return()=>{chart.unsubscribeClick(onChartClick);chart.unsubscribeCrosshairMove(onCrosshairMove)}},[tool,pending]);
- const finishDraw=e=>{if(tool==="brush"&&brushPoints.length){setDrawings(a=>[...a,{tool,points:brushPoints}]);setBrushPoints([]);setTool("cursor")}if(host.current?.hasPointerCapture?.(e.pointerId))host.current.releasePointerCapture(e.pointerId)};
- const coords=pt=>{const x=chartRef.current?.timeScale().logicalToCoordinate(pt.logical),y=candleRef.current?.priceToCoordinate(pt.price);return {x:Number.isFinite(x)?x:pt.x,y:Number.isFinite(y)?y:pt.y}};
- const removeSelected=()=>{if(selected>=0){setDrawings(a=>a.filter((_,i)=>i!==selected));setSelected(-1)}};
- const last=rows.at(-1),first=rows[0],change=last&&first?(last.close-first.open)/(first.open||1)*100:0;
- const activeNames=[...emaItems.filter(x=>x.visible).map(x=>"EMA "+x.period),...overlays,...panes];
- const updateEma=(id,key,value)=>setEmaItems(a=>a.map(x=>x.id===id?{...x,[key]:value}:x));
- const addEma=()=>{setEmaItems(a=>[...a,{id:nextEma,period:50,color:COLORS[(nextEma-1)%COLORS.length],width:3,visible:true}]);setNextEma(x=>x+1)};
- return <div className={"market-chart cdex-pro-chart"+(expanded?" chart-expanded":"")}>
-  <div className="pro-chart-head"><div className="pro-chart-symbol"><b>{pairSymbol||"TOKEN / USD"}</b><span className={change>=0?"positive":"negative"}>{last?fmt(last.close):"—"}　{last?(change>=0?"+":"")+change.toFixed(2)+"%":""}</span><small>{last?`O ${fmt(last.open)}　H ${fmt(last.high)}　L ${fmt(last.low)}　C ${fmt(last.close)}`:"Live market chart"}</small></div><div className="pro-chart-actions"><button onClick={()=>{candleRef.current?.priceScale?.().setAutoScale(true);chartRef.current?.timeScale().fitContent()}} title="Fit data"><RefreshCw size={13}/></button><button onClick={()=>chartRef.current?.timeScale().scrollToRealTime()} title="Latest"><Crosshair size={13}/></button><button onClick={()=>setExpanded(v=>!v)} title={expanded?"Reduce chart height":"Expand chart height"} aria-label={expanded?"Reduce chart height":"Expand chart height"}>{expanded?<Minimize2 size={13}/>:<Maximize2 size={13}/>}</button></div></div>
-  <div className="pro-chart-controls"><div className="pro-timeframes">{TIMEFRAMES.map(v=><button key={v} className={tf===v?"selected":""} onClick={()=>setTf(v)}>{v}</button>)}</div><button className="pro-indicator-trigger" onClick={()=>setIndicatorOpen(v=>!v)}><Activity size={13}/> Indicators <ChevronDown size={12} className={indicatorOpen?"rotated":""}/>{activeNames.length>0&&<em>{activeNames.length}</em>}</button><div className="pro-chart-spacer"/><span className="chart-zoom-hint">Wheel: time zoom · Shift + wheel: horizontal scroll · right axis: price zoom</span></div>
-  {indicatorOpen&&<div className="pro-indicator-panel"><div className="pro-panel-title"><b>Professional indicator library</b><span>Search and add price overlays or lower panels</span><button onClick={()=>setIndicatorOpen(false)}>×</button></div><input className="pro-indicator-search" value={indicatorSearch} onChange={e=>setIndicatorSearch(e.target.value)} placeholder="Search indicators: RSI, MACD, Ichimoku, ADX…"/><div className="pro-indicator-groups"><section><b>PRICE OVERLAYS</b><button onClick={()=>{setEmaItems(a=>a.map(x=>({...x,visible:true})));setEmaSettings(true)}}>＋ Exponential Moving Average (EMA) · Settings</button>{OVERLAYS.filter(n=>n.toLowerCase().includes(indicatorSearch.toLowerCase())).map(n=><button className={overlays.includes(n)?"selected":""} key={n} onClick={()=>toggleOverlay(n)}>{overlays.includes(n)?"✓":"＋"} {n}</button>)}</section><section><b>OSCILLATORS & VOLUME PANELS</b>{PANES.filter(n=>n.toLowerCase().includes(indicatorSearch.toLowerCase())).map(n=><button className={panes.includes(n)?"selected":""} key={n} onClick={()=>togglePane(n)}>{panes.includes(n)?"✓":"＋"} {n}</button>)}</section></div></div>}
-  {emaSettings&&<div className="pro-ema-backdrop"><div className="pro-ema-dialog"><header><b>Exponential Moving Average (EMA)</b><button onClick={()=>setEmaSettings(false)}>×</button></header><p>EMA 9 and EMA 20 are enabled by default. Add more lines or change their periods and appearance.</p>{emaItems.map((x,i)=><div className="pro-ema-row" key={x.id}><input type="checkbox" checked={x.visible} onChange={e=>updateEma(x.id,"visible",e.target.checked)}/><input type="color" value={x.color} onChange={e=>updateEma(x.id,"color",e.target.value)}/><label>EMA {i+1}</label><input type="number" min="1" max="500" value={x.period} onChange={e=>updateEma(x.id,"period",Math.max(1,Math.min(500,Number(e.target.value)||1)))}/><select value={x.width} onChange={e=>updateEma(x.id,"width",Number(e.target.value))}><option value="1">1px</option><option value="2">2px</option><option value="3">3px</option><option value="4">4px</option><option value="5">5px</option></select><button onClick={()=>setEmaItems(a=>a.filter(y=>y.id!==x.id))}>×</button></div>)}<button className="pro-add-ema" onClick={addEma}>＋ Add EMA</button><footer><button onClick={()=>{setEmaItems([{id:1,period:9,color:"#f6c85f",width:3,visible:true},{id:2,period:20,color:"#42a5f5",width:3,visible:true}]);setNextEma(3)}}>Defaults</button><button onClick={()=>setEmaSettings(false)}>Done</button></footer></div></div>}
-  <div className="pro-active-legend">{emaItems.filter(x=>x.visible).map(x=><span key={x.id}><button onClick={()=>updateEma(x.id,"visible",!x.visible)}>{x.visible?"◉":"○"}</button><i style={{background:x.color,height:x.width}}/>EMA {x.period}<b>{last?fmt(ema(rows.map(r=>r.close),x.period).at(-1)):"—"}</b><button onClick={()=>setEmaSettings(true)}>⚙</button></span>)}</div>
-  <div className="pro-chart-workspace"><div className="pro-drawing-toolbar" aria-label="Professional drawing tools">{TOOLS.map(([id,label])=><button key={id} title={label} aria-label={label} className={tool===id?"selected":""} onClick={()=>{setTool(id);setPending(null)}}>{id==="cursor"?<MousePointer2/>:id==="crosshair"?<Crosshair/>:id==="trend"||id==="ray"?<Slash/>:id==="horizontal"?<MoveHorizontal/>:id==="vertical"?<MoveVertical/>:id==="channel"?<PanelBottom/>:id==="rectangle"?<RectangleHorizontal/>:id==="fib"?<Activity/>:id==="brush"?<Brush/>:id==="text"?<Type/>:id==="measure"?<ArrowLeftRight/>:<Magnet/>}</button>)}<i/><button title="Delete selected" onClick={removeSelected} disabled={selected<0}><Trash2/></button><button title="Clear drawings" onClick={()=>{setDrawings([]);setPending(null);setSelected(-1)}}>×</button></div>
-   <div className="pro-chart-stack"><div className="pro-chart-plot"><div ref={host} className="pro-lwc-host" style={{cursor:tool==="crosshair"?"crosshair":tool==="cursor"?"default":tool==="brush"?"crosshair":"crosshair",touchAction:tool==="cursor"||tool==="crosshair"?"pan-y":"none"}} onPointerDown={startDraw} onPointerMove={moveDraw} onPointerUp={finishDraw} onPointerCancel={finishDraw}/>
-    <svg className="pro-drawing-overlay" viewBox={"0 0 "+plotWidth+" "+plotHeight} preserveAspectRatio="none" style={{pointerEvents:"none",touchAction:"none"}}>{[...drawings,...(pending&&preview?[{tool,points:[pending,preview],__preview:true}]:[])].map((d,i)=>{const a=coords(d.points[0]),b=d.points[1]?coords(d.points[1]):null;if(!a)return null;const stroke=d.__preview?"#f6c85f":selected===i?"#ffffff":"#00e5ff";return <g key={i} stroke={stroke} strokeWidth={d.__preview?2:2.5} strokeDasharray={d.__preview?"6 4":"none"} fill="none" onClick={()=>{if(!d.__preview)setSelected(i)}}>{d.tool==="horizontal"?<line x1="0" x2={plotWidth} y1={a.y} y2={a.y}/>:d.tool==="vertical"?<line x1={a.x} x2={a.x} y1="0" y2="560"/>:d.tool==="rectangle"&&b?<rect x={Math.min(a.x,b.x)} y={Math.min(a.y,b.y)} width={Math.abs(a.x-b.x)} height={Math.abs(a.y-b.y)}/>:d.tool==="fib"&&b?[0,.236,.382,.5,.618,.786,1].map(n=><line key={n} x1={a.x} x2={b.x} y1={a.y+(b.y-a.y)*n} y2={a.y+(b.y-a.y)*n}/>):d.tool==="brush"?<polyline points={d.points.map(p=>coords(p)).filter(Boolean).map(p=>p.x+","+p.y).join(" ")}/>:b&&d.tool==="ray"?<line x1={a.x} y1={a.y} x2={a.x+(b.x-a.x)*100} y2={a.y+(b.y-a.y)*100}/>:b?<line x1={a.x} y1={a.y} x2={b.x} y2={b.y}/>:null}{d.tool==="measure"&&b&&<text x={(a.x+b.x)/2} y={(a.y+b.y)/2-7} fill={stroke} stroke="none">{Math.abs(d.points[1].price-d.points[0].price).toPrecision(5)} ({((d.points[1].price/d.points[0].price-1)*100).toFixed(2)}%)</text>}{d.label&&<text x={a.x+5} y={a.y-5} fill="#f6c85f" stroke="none">{d.label}</text>}</g>})}</svg>
-    {loading&&<div className="chart-state pro-chart-state">Loading {tf} candles…</div>}{error&&<div className="chart-state chart-error pro-chart-state">{error}</div>}{!loading&&!error&&!rows.length&&<div className="chart-state pro-chart-state">No OHLCV data returned for this pair and interval.</div>}{!loading&&!error&&rows.length>0&&rows.length<30&&<div className="chart-sparse-note">Showing {rows.length} candles, including provider-supplied zero-volume intervals between trades. These intervals carry forward the last close and do not represent trades.</div>}
-   </div>
-   {panes.map(n=><IndicatorPane key={n} name={n} rows={rows} onRemove={()=>togglePane(n)} mainChartRef={chartRef}/>)}
-  </div></div>
-  <div className="pro-chart-footer"><span>{rows.length.toLocaleString()} candles · {tf}</span><span>{tradeMarkerStatus||"Loading swap markers…"}</span><span>Volume {last?new Intl.NumberFormat("en-US",{notation:"compact"}).format(last.volume):"—"}</span><span>{TOOLS.find(x=>x[0]===tool)?.[1]}{pending?" · select second anchor":""}</span><span>{activeNames.length?activeNames.join(" · "):"No indicators selected"}</span><span>{first&&last?`${new Date(first.time*1000).toLocaleDateString()} — ${new Date(last.time*1000).toLocaleDateString()}`:""}</span></div>
- </div>
+// The chart instance is market-local. No chart/provider state is shared between pairs.
+export default function MarketChart(props){return <ChartWorkspace key={`${props.chain}:${props.address}`} {...props}/>;}
+
+function Dialog({title,onClose,children}){
+ const ref=useRef(null),close=useRef(onClose);close.current=onClose;
+ useEffect(()=>{const old=document.activeElement;ref.current?.focus();return()=>old?.isConnected&&old.focus?.();},[]);
+ return <div className="pc-modal" onPointerDown={e=>{if(e.target===e.currentTarget)onClose();}}><section role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} onKeyDown={e=>{
+  if(e.key==='Escape'){e.stopPropagation();close.current();}
+  if(e.key==='Tab'){const nodes=[...ref.current.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled);if(!nodes.length){e.preventDefault();return;}if(e.shiftKey&&(document.activeElement===nodes[0]||document.activeElement===ref.current)){nodes.at(-1).focus();e.preventDefault();}else if(!e.shiftKey&&document.activeElement===nodes.at(-1)){nodes[0].focus();e.preventDefault();}}
+ }}><header><h3>{title}</h3><button aria-label={`Close ${title}`} onClick={onClose}>×</button></header>{children}</section></div>;
+}
+function Settings({config,onApply,onRemove,onClose}){
+ const [draft,setDraft]=useState(()=>structuredClone(config)),[error,setError]=useState('');
+ return <Dialog title={`${label(config)} settings`} onClose={onClose}><form onSubmit={e=>{e.preventDefault();if(!validateSettings(draft.kind,draft.settings)){setError('Use integer periods 1–500, positive multipliers, ordered levels and fast < slow.');return;}onApply(draft);onClose();}}>
+ {Object.entries(DEFINITIONS[draft.kind]).map(([key])=><label key={key}>{key}<span>{key==='source'?<select aria-label={key} value={draft.settings[key]} onChange={e=>setDraft(d=>({...d,settings:{...d.settings,[key]:e.target.value}}))}>{['open','high','low','close','hlc3'].map(x=><option key={x}>{x}</option>)}</select>:key==='anchor'?<select aria-label={key} value={draft.settings[key]} onChange={e=>setDraft(d=>({...d,settings:{...d.settings,[key]:e.target.value}}))}><option value="utc-day">UTC daily session</option><option value="loaded-window">Loaded window (not session VWAP)</option></select>:<input aria-label={key} required type="number" step={key==='multiplier'?'.1':'1'} value={draft.settings[key]} onChange={e=>setDraft(d=>({...d,settings:{...d.settings,[key]:Number(e.target.value)}}))}/>}</span></label>)}
+ <label>Color<input aria-label="Indicator color" type="color" value={draft.color} onChange={e=>setDraft(d=>({...d,color:e.target.value}))}/></label>
+ <label>Line width<select aria-label="Line width" value={draft.width} onChange={e=>setDraft(d=>({...d,width:Number(e.target.value)}))}>{[1,2,3,4,5].map(x=><option key={x}>{x}</option>)}</select></label>
+ {['VWAP','VWMA','MFI'].includes(config.kind)&&<p>Canonical {config.kind} requires base-token volume. The current USD-turnover feed cannot supply it; no substitute values will be plotted.</p>}
+ {error&&<p role="alert">{error}</p>}<footer><button type="button" onClick={onRemove}>Remove indicator</button><button type="button" onClick={onClose}>Cancel</button><button type="submit">Apply settings</button></footer></form></Dialog>;
+}
+function DrawingSettings({drawing,onApply,onClose}){
+ const [draft,setDraft]=useState(()=>structuredClone(drawing));
+ return <Dialog title="Edit drawing" onClose={onClose}><form onSubmit={e=>{e.preventDefault();if(draft.points.some(p=>!Number.isFinite(p.time)||p.time<=0||!Number.isFinite(p.price)||p.price<=0))return;onApply(draft);onClose();}}>
+ <label>Text<input aria-label="Drawing text" maxLength={160} value={draft.text||''} onChange={e=>setDraft(d=>({...d,text:e.target.value}))}/></label>
+ <label>Color<input aria-label="Drawing color" type="color" value={draft.color} onChange={e=>setDraft(d=>({...d,color:e.target.value}))}/></label>
+ <label>Width<select aria-label="Drawing width" value={draft.width} onChange={e=>setDraft(d=>({...d,width:Number(e.target.value)}))}>{[1,2,3,4,5].map(x=><option key={x}>{x}</option>)}</select></label>
+ {draft.tool!=='brush'&&draft.points.map((p,i)=><fieldset key={i}><legend>Anchor {i+1}</legend><label>UTC time<input aria-label={`Anchor ${i+1} UTC time`} type="datetime-local" step="1" value={new Date(p.time*1000).toISOString().slice(0,19)} onChange={e=>{const time=Date.parse(e.target.value+'Z')/1000;if(Number.isFinite(time)&&time>0)setDraft(d=>({...d,points:d.points.map((x,j)=>j===i?{...x,time}:x)}));}}/></label><label>Price USD<input aria-label={`Anchor ${i+1} price`} type="number" step="any" min="0.000000000000001" required value={p.price} onChange={e=>setDraft(d=>({...d,points:d.points.map((x,j)=>j===i?{...x,price:Number(e.target.value)}:x)}))}/></label></fieldset>)}
+ <footer><button type="button" onClick={onClose}>Cancel</button><button type="submit">Save drawing</button></footer></form></Dialog>;
+}
+function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
+ const root=useRef(null),host=useRef(null),chart=useRef(null),candle=useRef(null),marker=useRef(null),primitive=useRef(null),series=useRef(new Map()),fitKey=useRef(null);
+ const [tf,setTf]=useState('5m'),[response,setResponse]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[trades,setTrades]=useState([]),[tradeStatus,setTradeStatus]=useState('Loading swaps');
+ const [configs,setConfigs]=useState(initialIndicators),[manager,setManager]=useState(false),[search,setSearch]=useState(''),[settings,setSettings]=useState(null),[hover,setHover]=useState(null),[crosshair,setCrosshair]=useState(true);
+ const [history,setHistory]=useState(historyEmpty),[loaded,setLoaded]=useState(false),[storageError,setStorageError]=useState(''),[tool,setTool]=useState('select'),[selected,setSelected]=useState(null),[draft,setDraft]=useState(null),[editor,setEditor]=useState(null),[clear,setClear]=useState(false),[resetIndicators,setResetIndicators]=useState(false),[full,setFull]=useState(false),[expanded,setExpanded]=useState(true);
+ const gesture=useRef(null),anchors=useRef([]),latest=useRef({}),key=`${chain}:${address}:${tf}`;
+ const rows=useMemo(()=>response?.key===key?normalizeChartCandles(response.candles):[],[response,key]);
+ const report=useMemo(()=>configs.filter(c=>c.enabled).map(c=>({config:c,outputs:study(rows,c.kind,c.settings,'usd')})),[configs,rows]);
+ const notice=candleHistoryNotice(rows,response?.key===key?response.diagnostics:null);
+ const enabledPanes=configs.filter(c=>c.enabled&&PANE_KINDS.has(c.kind)).length;
+ const interval=INTERVALS[tf];
+ const current=hover===null?rows.at(-1):rows.find(r=>r.time===hover);
+ const rangeChange=rows.length?(rows.at(-1).close/rows[0].open-1)*100:null;
+ latest.current={rows,interval,timeframe:tf,drawings:draft?[...history.present.filter(d=>d.id!==draft.id),draft]:history.present,selected,tool,configs,report};
+ const commit=drawings=>{setHistory(h=>historyStep(h,{type:'commit',drawings}));setDraft(null);};
+ const cancel=()=>{gesture.current=null;anchors.current=[];setDraft(null);setTool('select');};
+ const remove=()=>{if(selected){commit(history.present.filter(d=>d.id!==selected));setSelected(null);}};
+ const undo=()=>{cancel();setSelected(null);setHistory(h=>historyStep(h,{type:'undo'}));};
+ const redo=()=>{cancel();setSelected(null);setHistory(h=>historyStep(h,{type:'redo'}));};
+ useEffect(()=>{try{setHistory(historyStep(historyEmpty(),{type:'load',drawings:decodeDrawings(localStorage.getItem(storageKey(chain,address)))}));}catch{setStorageError('Local drawing storage is unavailable. Drawings remain in this tab only.');}setLoaded(true);},[chain,address]);
+ useEffect(()=>{if(!loaded)return;try{localStorage.setItem(storageKey(chain,address),encodeDrawings(history.present));}catch{setStorageError('Could not save drawings locally. Keep this tab open.');}},[history.present,loaded,chain,address]);
+ useEffect(()=>{
+  if(!chain||!address)return;let live=true,controller;
+  setError('');
+  const load=async()=>{if(document.visibilityState==='hidden')return;controller?.abort();controller=new AbortController();const signal=controller.signal;setLoading(true);
+   try{const r=await fetch(`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/ohlcv?timeframe=${encodeURIComponent(tf)}`,{cache:'no-store',signal});const body=await r.json();if(!r.ok)throw Error(body.error||'Chart request failed');if(body.diagnostics?.token_side==='quote')throw Error('Base-token history unavailable; quote-token candles cannot price this token.');if(live&&!signal.aborted){setResponse({...body,key});setError('');}}
+   catch(e){if(live&&!signal.aborted)setError(e.message||'Unable to load candles');}finally{if(live&&!signal.aborted)setLoading(false);}};
+  load();const timer=setInterval(load,60000),visible=()=>{if(document.visibilityState==='visible')load();};document.addEventListener('visibilitychange',visible);
+  return()=>{live=false;controller?.abort();clearInterval(timer);document.removeEventListener('visibilitychange',visible);};
+ },[chain,address,tf,apiBase,key]);
+ useEffect(()=>{
+  if(!chain||!address)return;let live=true,controller;
+  const load=async()=>{if(document.visibilityState==='hidden')return;controller?.abort();controller=new AbortController();const signal=controller.signal;
+   try{const r=await fetch(`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/trades?limit=100`,{cache:'no-store',signal});const body=await r.json();if(!r.ok)throw Error('Swap data unavailable');if(live&&!signal.aborted){setTrades(Array.isArray(body.trades)?body.trades:[]);setTradeStatus('Recent swap sample');}}
+   catch{if(live&&!signal.aborted)setTradeStatus('Swap data unavailable');}};
+  load();const timer=setInterval(load,60000),visible=()=>{if(document.visibilityState==='visible')load();};document.addEventListener('visibilitychange',visible);
+  return()=>{live=false;controller?.abort();clearInterval(timer);document.removeEventListener('visibilitychange',visible);};
+ },[chain,address,apiBase]);
+ // Native chart and primitive own all rendering coordinates, including native pane scales.
+ useLayoutEffect(()=>{
+  const c=createChart(host.current,{width:host.current.clientWidth,height:host.current.clientHeight,layout:{background:{color:'#07111d'},textColor:'#a9bdcf',panes:{separatorColor:'#34475d',separatorHoverColor:'#59c9e7',enableResize:true}},grid:{vertLines:{color:'#142236'},horzLines:{color:'#142236'}},rightPriceScale:{minimumWidth:90,scaleMargins:{top:.08,bottom:.08}},timeScale:{timeVisible:true,secondsVisible:false,minBarSpacing:3,barSpacing:8,rightOffset:3},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true},crosshair:{mode:0}});
+  chart.current=c;candle.current=c.addSeries(CandlestickSeries,{upColor:'#16c784',downColor:'#ea3943',borderUpColor:'#16c784',borderDownColor:'#ea3943',wickUpColor:'#16c784',wickDownColor:'#ea3943',priceFormat:{type:'price',precision:8,minMove:1e-8}});
+  marker.current=createSeriesMarkers(candle.current,[]);
+  const p=new DrawingPrimitive(()=>latest.current);primitive.current=p;candle.current.attachPrimitive(p);
+  const bands=new BandPrimitive(()=>latest.current);candle.current.attachPrimitive(bands);
+  const onHover=e=>setHover(typeof e.time==='number'?e.time:null);c.subscribeCrosshairMove(onHover);
+  const observer=new ResizeObserver(()=>{if(host.current)c.resize(Math.round(host.current.clientWidth),Math.round(host.current.clientHeight));});observer.observe(host.current);
+  return()=>{observer.disconnect();c.unsubscribeCrosshairMove(onHover);marker.current?.detach();candle.current?.detachPrimitive(p);candle.current?.detachPrimitive(bands);c.remove();chart.current=null;candle.current=null;primitive.current=null;series.current.clear();};
+ },[]);
+ useEffect(()=>{
+  const c=chart.current;if(!c)return;
+  for(const list of series.current.values())for(const s of list)c.removeSeries(s);
+  series.current.clear();let pane=0;
+  for(const config of configs.filter(c=>c.enabled)){
+   const paneIndex=PANE_KINDS.has(config.kind)?++pane:0;
+   const outputs=study(latest.current.rows,config.kind,config.settings,'usd');
+   const handles=outputs.map((output,i)=>c.addSeries(output.histogram?HistogramSeries:LineSeries,{color:i?COLORS[i%COLORS.length]:config.color,lineWidth:config.width,priceLineVisible:false,lastValueVisible:true,...(output.histogram?{priceFormat:{type:'volume'}}:{})},paneIndex));
+   series.current.set(config.id,handles);
+  }
+  c.panes().forEach((p,i)=>p.setHeight(i?160:expanded?480:320));
+ },[configs,expanded]);
+ useEffect(()=>{
+  if(!chart.current)return;const c=chart.current,cs=candle.current;
+  cs.setData(chartSeriesCandles(rows));
+  const smallest=rows.reduce((m,r)=>Math.min(m,r.low),Infinity),precision=Number.isFinite(smallest)?Math.max(2,Math.min(14,Math.ceil(-Math.log10(smallest))+3)):8;
+  cs.applyOptions({priceFormat:{type:'price',precision,minMove:10**-precision}});
+  for(const {config,outputs} of report)outputs.forEach((output,i)=>{
+   const handle=series.current.get(config.id)?.[i];if(!handle)return;
+   handle.setData(indicatorPoints(rows,output,interval,tf).map((point,j)=>output.histogram&&point.value!==undefined?{...point,color:config.kind==='Volume'?(rows[j]?.close>=rows[j]?.open?'#16c78499':'#ea394399'):(point.value>=0?'#16c784':'#ea3943')}:point));
+   handle.applyOptions(output.histogram?{}:{priceFormat:{type:'price',precision:config.kind==='RSI'||config.kind==='ADX'?2:precision,minMove:10**-(config.kind==='RSI'||config.kind==='ADX'?2:precision)}});
+   if(i===0&&['RSI','Stochastic','Stochastic RSI','MFI','Williams %R'].includes(config.kind)){
+    // Levels are part of the settings, drawn once per current series instance.
+    for(const line of handle.__levels||[])handle.removePriceLine(line);
+    handle.__levels=[config.settings.lower,config.settings.upper].map(price=>handle.createPriceLine({price,color:'#8194aa88',lineWidth:1,lineStyle:2,axisLabelVisible:false}));
+   }
+  });
+  if(rows.length&&fitKey.current!==key){c.timeScale().setVisibleLogicalRange({from:Math.max(-5,rows.length-100),to:rows.length+4});fitKey.current=key;}
+  primitive.current?.redraw();
+ },[rows,report,key,interval,configs,expanded]);
+ useEffect(()=>{const c=chart.current;if(!c)return;c.applyOptions({crosshair:{mode:crosshair?0:2},handleScroll:{mouseWheel:tool==='select'||tool==='crosshair',pressedMouseMove:tool==='select'||tool==='crosshair',horzTouchDrag:tool==='select'||tool==='crosshair',vertTouchDrag:false},handleScale:{mouseWheel:tool==='select'||tool==='crosshair',pinch:tool==='select'||tool==='crosshair',axisPressedMouseMove:true}});},[tool,crosshair]);
+ useEffect(()=>{primitive.current?.redraw();},[history,draft,selected]);
+ useEffect(()=>{const onChange=()=>setFull(document.fullscreenElement===root.current);document.addEventListener('fullscreenchange',onChange);return()=>document.removeEventListener('fullscreenchange',onChange);},[]);
+ useEffect(()=>{cancel();setHover(null);},[tf]); // cancel only transient gestures; saved time-price drawings stay.
+ const markers=useMemo(()=>buildTradeMarkers(rows,trades,tf,interval),[trades,rows,tf,interval]);
+ useEffect(()=>{marker.current?.setMarkers(markers);},[markers]);
+ const location=e=>{
+  if(!chart.current||!candle.current||!rows.length)return null;const r=host.current.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=chart.current.timeScale().width(),h=chart.current.panes()[0].getHeight();
+  if(x<0||x>w||y<0||y>h)return null;const logical=chart.current.timeScale().coordinateToLogical(x),price=candle.current.coordinateToPrice(y);
+  const time=logical===null?null:logicalToTime(logical,rows,interval,tf);return Number.isFinite(time)&&time>0&&Number.isFinite(price)&&price>0?{time,price,x,y}:null;
+ };
+ const stop=e=>{e.preventDefault();e.stopPropagation();};
+ const finishShape=points=>{
+  if(history.present.length>=100){setStorageError('Limit of 100 drawings reached. Delete drawings before adding more.');cancel();return;}
+  const d={id:crypto.randomUUID(),tool,points:points.map(({time,price})=>({time,price})),color:'#00e5ff',width:2,text:tool==='text'?'Text':''};
+  if(tool==='text')setEditor({drawing:d,isNew:true});else{commit([...history.present,d]);setSelected(d.id);}cancel();
+ };
+ const pointerDown=e=>{
+  if(!e.isPrimary){cancel();return;}
+  if(e.button!==0&&e.pointerType!=='touch')return;const p=location(e);if(!p)return;
+  if(tool==='select'||tool==='crosshair'){
+   const hit=hitTest(history.present,{x:p.x,y:p.y},a=>primitive.current.project(a),chart.current.timeScale().width(),chart.current.panes()[0].getHeight(),e.pointerType==='touch'?14:8);
+   if(!hit){setSelected(null);return;}stop(e);setSelected(hit.id);gesture.current={mode:'move',hit,original:history.present.find(d=>d.id===hit.id),start:p};
+  }else {stop(e);gesture.current={mode:'create',start:p,path:[p]};}
+  host.current.setPointerCapture(e.pointerId);
+ };
+ const pointerMove=e=>{
+  const p=location(e),g=gesture.current;if(!p)return;
+  if(g){stop(e);if(g.mode==='move')setDraft(moveDrawing(g.original,g.start,p,g.hit.anchor));
+   else if(tool==='brush'){if(g.path.length<2000)g.path.push(p);setDraft({id:'preview',tool,points:g.path,color:'#f6c85f',width:2});}
+   else {const points=anchors.current.length?[...anchors.current,p]:[g.start,p];setDraft({id:'preview',tool,points:tool==='channel'&&points.length===2?[...points,points[0]]:points,color:'#f6c85f',width:2});}
+  }else if(anchors.current.length){setDraft({id:'preview',tool,points:[...anchors.current,p],color:'#f6c85f',width:2});}
+ };
+ const pointerUp=e=>{
+  const g=gesture.current;if(!g)return;stop(e);const p=location(e)||g.start;gesture.current=null;
+  if(host.current.hasPointerCapture(e.pointerId))host.current.releasePointerCapture(e.pointerId);
+  if(g.mode==='move'){const moved=moveDrawing(g.original,g.start,p,g.hit.anchor);if(JSON.stringify(moved)!==JSON.stringify(g.original))commit(history.present.map(d=>d.id===moved.id?moved:d));else setDraft(null);return;}
+  if(tool==='brush'){finishShape(g.path);return;}
+  const count=anchorCount(tool),moved=Math.hypot(p.x-g.start.x,p.y-g.start.y)>5;
+  if(!anchors.current.length&&moved&&count===2){finishShape([g.start,p]);return;}
+  anchors.current=[...anchors.current,p];if(anchors.current.length===count)finishShape(anchors.current);
+ };
+ const fullscreen=async()=>{try{if(document.fullscreenElement===root.current)await document.exitFullscreen();else if(root.current.requestFullscreen)await root.current.requestFullscreen();else setFull(x=>!x);}catch{setFull(x=>!x);}};
+ const selectedDrawing=history.present.find(d=>d.id===selected);
+ const setToolSafe=value=>{cancel();setTool(value);if(value==='crosshair')setCrosshair(true);};
+ return <section ref={root} tabIndex={0} aria-label="Professional market chart" className={`pc-chart${full?' pc-fullscreen':''}`} onKeyDown={e=>{
+  if(e.target.closest('input,textarea,select,[role="dialog"]'))return;
+  if(e.key==='Escape'){cancel();setSelected(null);if(!document.fullscreenElement)setFull(false);}
+  if(e.key==='Delete'||e.key==='Backspace'){if(selected){e.preventDefault();remove();}}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}
+ }}>
+ <header className="pc-header"><div><strong>{pairSymbol||'Pool'} · USD {money(rows.at(-1)?.close)}</strong><span className="pc-range-change">{rangeChange===null?'':`${rangeChange>=0?'+':''}${rangeChange.toFixed(2)}% over loaded window (not 24h)`}</span><small>{current?`${new Date(current.time*1000).toISOString().replace('T',' ').slice(0,19)} UTC · O ${money(current.open)} H ${money(current.high)} L ${money(current.low)} C ${money(current.close)} · Volume USD ${current.volume.toLocaleString()}`:'No candle at cursor'}</small></div><div className="pc-actions">
+ <button title="Fit data" onClick={()=>{if(rows.length){chart.current?.timeScale().setVisibleLogicalRange({from:Math.max(-5,rows.length-100),to:rows.length+4});chart.current?.panes().forEach(p=>p.priceScale('right').applyOptions({autoScale:true}));}}}>Fit data</button>
+ <button onClick={()=>chart.current?.timeScale().scrollToRealTime()}>Latest</button><button aria-pressed={crosshair} onClick={()=>setCrosshair(x=>!x)}>Crosshair</button><button onClick={()=>setExpanded(x=>!x)}>{expanded?'Reduce height':'Expand height'}</button><button onClick={fullscreen}>{full?'Exit fullscreen':'Fullscreen'}</button></div></header>
+ <nav className="pc-controls" aria-label="Chart controls"><div>{TIMEFRAMES.map(t=><button key={t} aria-pressed={tf===t} onClick={()=>setTf(t)}>{t}</button>)}</div><button aria-expanded={manager} onClick={()=>setManager(x=>!x)}>Indicators</button></nav>
+ {manager&&<section className="pc-manager" aria-label="Indicator manager"><header><h3>Indicators</h3><button onClick={()=>setManager(false)} aria-label="Close indicator manager">×</button></header><input aria-label="Search indicators" placeholder="Search indicators" value={search} onChange={e=>setSearch(e.target.value)}/><div>{configs.filter(c=>label(c).toLowerCase().includes(search.toLowerCase())).map(c=><div key={c.id}><label><input type="checkbox" aria-label={`Enable ${label(c)}`} checked={c.enabled} onChange={e=>setConfigs(a=>a.map(x=>x.id===c.id?{...x,enabled:e.target.checked}:x))}/>{label(c)}</label><button aria-label={`Settings ${label(c)}`} onClick={()=>setSettings(c)}>Settings</button></div>)}</div><button onClick={()=>setConfigs(a=>a.length>=40?a:[...a,{...initialIndicators()[0],id:crypto.randomUUID(),enabled:true}])}>Add EMA</button><button onClick={()=>setResetIndicators(true)}>Reset indicator settings</button></section>}
+ <div className="pc-studies" aria-label="Active indicators">{report.map(({config:c,outputs})=>{
+  const i=current?rows.findIndex(r=>r.time===current.time):-1;
+  const unavailable=outputs.find(o=>o.unavailable)?.unavailable,ready=outputs.some(o=>Number.isFinite(o.values[i]));
+  return <span key={c.id}><button aria-label={`Disable ${label(c)}`} onClick={()=>setConfigs(a=>a.map(x=>x.id===c.id?{...x,enabled:false}:x))}>×</button><button onClick={()=>setSettings(c)}>{label(c)}</button><small>{unavailable||(!ready?'Insufficient history / warming up':outputs.map(o=>`${o.title}: ${Number.isFinite(o.values[i])?o.values[i].toPrecision(6):'—'}`).join(' · '))}</small></span>;
+ })}</div>
+ <div className="pc-tools" aria-label="Drawing tools"><button aria-pressed={tool==='select'} onClick={()=>setToolSafe('select')}>Select / pan</button>{Object.entries(DRAWING_TOOLS).map(([id,name])=><button key={id} aria-pressed={tool===id} onClick={()=>setToolSafe(id)}>{name}</button>)}<button disabled={!history.past.length} onClick={undo}>Undo</button><button disabled={!history.future.length} onClick={redo}>Redo</button><button disabled={!selectedDrawing} onClick={()=>setEditor({drawing:selectedDrawing,isNew:false})}>Edit drawing</button><button disabled={!selectedDrawing} onClick={remove}>Delete drawing</button><button disabled={!history.present.length} onClick={()=>setClear(true)}>Clear drawings</button></div>
+ <div className="pc-status" role="status">{loading?'Refreshing candles… ':''}{error?`Unable to refresh: ${error}. `:''}{rows.length} candles · {tf} · {tool==='select'?'Drag empty plot to pan; select a drawing or its handles to move it.':`${DRAWING_TOOLS[tool]||'Crosshair'}: ${anchorCount(tool)} anchor(s); drag or tap; Escape cancels.`} {notice}</div>
+ {storageError&&<p role="alert">{storageError}</p>}
+ <div className="pc-host" ref={host} style={{height:(expanded?480:320)+enabledPanes*160,touchAction:'none'}} onPointerDownCapture={pointerDown} onPointerMoveCapture={pointerMove} onPointerUpCapture={pointerUp} onPointerCancelCapture={()=>{gesture.current=null;anchors.current=[];setDraft(null);}} onDoubleClickCapture={e=>{if(selectedDrawing){stop(e);setEditor({drawing:selectedDrawing,isNew:false});}}}/>
+ <footer className="pc-footer"><span>{history.present.length} drawings · local storage per network/pool{loaded?'':' (loading)'}</span><span>{tradeStatus} · {markers.length} candle groups marked</span><span>UTC · indicators use returned observations; gaps are not filled · USD price / USD turnover · wheel: zoom; drag: pan; drag right axis: scale</span></footer>
+ {settings&&<Settings config={settings} onRemove={()=>{setConfigs(a=>a.filter(c=>c.id!==settings.id));setSettings(null);}} onClose={()=>setSettings(null)} onApply={value=>setConfigs(a=>a.map(x=>x.id===value.id?value:x))}/>}
+ {editor&&<DrawingSettings drawing={editor.drawing} onClose={()=>setEditor(null)} onApply={value=>{commit(editor.isNew?[...history.present,value]:history.present.map(x=>x.id===value.id?value:x));setSelected(value.id);}}/>}
+ {resetIndicators&&<Dialog title="Reset indicators?" onClose={()=>setResetIndicators(false)}><p>Restore all indicator presets and defaults? Drawings will not change.</p><footer><button onClick={()=>setResetIndicators(false)}>Cancel</button><button onClick={()=>{setConfigs(initialIndicators());setResetIndicators(false);}}>Confirm reset</button></footer></Dialog>}
+ {clear&&<Dialog title="Clear drawings?" onClose={()=>setClear(false)}><p>Remove drawings for this network and pool only? You can undo this action.</p><footer><button onClick={()=>setClear(false)}>Cancel</button><button onClick={()=>{commit([]);setSelected(null);cancel();setClear(false);}}>Confirm clear</button></footer></Dialog>}
+ </section>;
 }

@@ -5,6 +5,7 @@ import Shell from "../../../shared/Shell";
 import PremiumTokenProfile from "../../../shared/PremiumTokenProfile";
 import TokenBoosterBadge from "../../../shared/TokenBoosterBadge";
 import MarketChart from "../../../shared/MarketChart";
+import MarketFreshness from "../../../shared/MarketFreshness";
 import TransactionHistory from "../../../shared/TransactionHistory";
 import CdexShield from "../../../shared/CdexShield";
 import {Copy,ExternalLink} from "lucide-react";
@@ -16,12 +17,19 @@ const pairAge=value=>{if(!value)return "—";const ms=Date.now()-new Date(value)
 
 export default function Coin(){
   const {chain,address}=useParams();
+  return <CoinPage key={chain+":"+address} chain={chain} address={address}/>;
+}
+
+function CoinPage({chain,address}){
   const [data,setData]=useState(null),[err,setErr]=useState(""),[copied,setCopied]=useState(false);
   useEffect(()=>{
     if(!chain||!address)return;
-    fetch(API+"/api/pairs/"+encodeURIComponent(chain)+"/"+encodeURIComponent(address),{cache:"no-store"})
+    const controller=new AbortController();
+    setData(null);setErr("");
+    fetch(API+"/api/pairs/"+encodeURIComponent(chain)+"/"+encodeURIComponent(address),{cache:"no-store",signal:controller.signal})
       .then(r=>{if(!r.ok)throw Error("Pair not found or API unavailable");return r.json()})
-      .then(setData).catch(e=>setErr(e.message));
+      .then(value=>{if(!controller.signal.aborted)setData(value)}).catch(e=>{if(!controller.signal.aborted)setErr(e.message)});
+    return()=>controller.abort();
   },[chain,address]);
   const copy=async(value)=>{if(!value)return;await navigator.clipboard.writeText(String(value));setCopied(true);setTimeout(()=>setCopied(false),1500);};
   return <Shell chatChain={chain} chatAddress={data?.token0_address||address} hidePromotion><div className="page-wrap coin-page coin-detail-page">
@@ -32,7 +40,7 @@ export default function Coin(){
           <div className="coin-avatar">{data.token0_image_url?<img src={data.token0_image_url} alt=""/>:(data.token0_symbol||"T").slice(0,2)}</div>
           <div className="coin-name"><h1>{data.token0_symbol||"Token"} <span>/ {data.token1_symbol||"—"}</span> {data.token0_address&&<TokenBoosterBadge chain={chain} address={data.token0_address}/>}</h1><p>{data.dex_id||"Decentralized Exchange"} <span className="coin-chain-dot">●</span> {chain}</p></div>
         </div>
-        <div className="coin-hero-price"><strong>{fmt(data.price_usd)}</strong><span className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":(Number(data.price_change_24h)>=0?"+":"")+Number(data.price_change_24h).toFixed(2)+"%"} <small>24H</small></span></div>
+        <div className="coin-hero-price"><strong>{fmt(data.price_usd)}</strong><span className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":(Number(data.price_change_24h)>=0?"+":"")+Number(data.price_change_24h).toFixed(2)+"%"} <small>24H</small></span><MarketFreshness pair={data}/></div>
         <div className="coin-hero-actions"><a className="outline-btn" href={data.pair_url||"#"} target="_blank" rel="noreferrer">View market <ExternalLink size={13}/></a></div>
       </div>
       <div className="coin-detail-layout">
