@@ -58,3 +58,4 @@ export default function PremiumTokenProfile({ chain, address }) {
     {profile && <p className="muted premium-approved-note">Approved project information · {profile.starts_at ? new Date(profile.starts_at).toLocaleDateString() : "Verified"}</p>}
     {!profile && <a className="outline-btn premium-add-link" href="/premium">Add project information through membership <ExternalLink size={13}/></a>}
   </div>;
+}
