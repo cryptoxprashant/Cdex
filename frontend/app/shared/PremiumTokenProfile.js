@@ -21,28 +21,40 @@ export default function PremiumTokenProfile({ chain, address }) {
 
   const data = profile?.payload || {};
   const logo = data.project_logo_url || data.logo_url || data.logo || "";
+  const background = data.token_background_url || data.background_image_url || "";
   const links = [
     ["Website", data.website_url], ["X / Twitter", data.x_url],
     ["Telegram", data.telegram_url], ["Discord", data.discord_url],
     ["Instagram", data.instagram_url], ["Facebook", data.facebook_url],
     ["YouTube", data.youtube_url], ["Medium", data.medium_url],
     ["GitHub", data.github_url], ["Reddit", data.reddit_url],
-    ["TikTok", data.tiktok_url], ["Other links", data.other_links || data.other_social_links]
+    ["TikTok", data.tiktok_url]
   ];
-  return <div className="premium-profile showcase-profile" style={data.token_background_url ? {backgroundImage:`linear-gradient(rgba(7,13,22,.88),rgba(7,13,22,.94)),url("${data.token_background_url}")`,backgroundSize:"cover",backgroundPosition:"center"} : undefined}>
+  const hasSocial = links.some(([,url]) => url) || data.other_links || data.other_social_links;
+  return <div className="premium-profile showcase-profile" style={background ? {backgroundImage:`linear-gradient(145deg,rgba(7,13,22,.48),rgba(7,13,22,.78)),url("${background}")`,backgroundSize:"cover",backgroundPosition:"center"} : undefined}>
     <div className="premium-profile-main">
-      <div className="premium-project-logo">{logo ? <img src={logo} alt="Verified project logo"/> : <span>LOGO</span>}</div>
+      <div className="premium-project-logo">{logo ? <img src={logo} alt="Project logo"/> : <span>LOGO</span>}</div>
       <div className="premium-project-copy">
-        <div className="tier-label">{profile ? "VERIFIED PROJECT INFORMATION" : "MEMBERSHIP PROFILE"}</div>
+        <div className="tier-label">{profile ? "APPROVED MEMBERSHIP PROFILE" : "MEMBERSHIP PROFILE"}</div>
         <h3>{profile ? (data.project_name || data.token_name || "Verified project") : "Project details not added"}</h3>
-        <p>{profile?.payload?.project_description || "Logo, website and social links will appear here after an authorized project representative submits them through membership and CDEX approves the information."}</p>
+        {profile && <div className="premium-token-identity">
+          {data.token_symbol && <span>{data.token_symbol}</span>}
+          {profile.chain && <span>{String(profile.chain).toUpperCase()}</span>}
+        </div>}
+        <p>{profile?.payload?.project_description || "Project information will appear here after an authorized representative submits it through membership and CDEX approves it."}</p>
       </div>
     </div>
+    {profile && <div className="premium-token-contract">
+      <span>CONTRACT ADDRESS</span>
+      <code title={profile.token_address || ""}>{profile.token_address || "Not supplied"}</code>
+    </div>}
+    {hasSocial && <div className="premium-profile-section-label">OFFICIAL LINKS</div>}
     <div className="premium-project-links">
-      {links.map(([label,url]) => url
-        ? <a className="premium-project-link" key={label} href={url} target="_blank" rel="noreferrer"><span>{label}</span><strong>Visit <ExternalLink size={12}/></strong></a>
-        : <div className="premium-project-link is-empty" key={label}><span>{label}</span><strong>Not added</strong></div>)}
+      {links.filter(([,url]) => url).map(([label,url]) =>
+        <a className="premium-project-link" key={label} href={url} target="_blank" rel="noreferrer"><span>{label}</span><strong>Visit <ExternalLink size={12}/></strong></a>)}
+      {(data.other_links || data.other_social_links) && <div className="premium-project-link"><span>Other links</span><strong className="premium-other-links">{data.other_links || data.other_social_links}</strong></div>}
+      {!hasSocial && <p className="muted">No official social links have been submitted.</p>}
     </div>
     {profile && <p className="muted premium-approved-note">Approved project information · {profile.starts_at ? new Date(profile.starts_at).toLocaleDateString() : "Verified"}</p>}
     {!profile && <a className="outline-btn premium-add-link" href="/premium">Add project information through membership <ExternalLink size={13}/></a>}
-  </div>;}
+  </div>;
