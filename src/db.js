@@ -162,6 +162,17 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS community_messages_created_idx
       ON community_messages (created_at DESC) WHERE deleted_at IS NULL;
 
+    CREATE TABLE IF NOT EXISTS community_member_profiles (
+      wallet_address TEXT NOT NULL,
+      chain TEXT NOT NULL,
+      nickname TEXT NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (wallet_address, chain),
+      CONSTRAINT community_member_profiles_nickname_length CHECK (char_length(nickname) BETWEEN 2 AND 24)
+    );
+    CREATE INDEX IF NOT EXISTS community_member_profiles_nickname_idx
+      ON community_member_profiles (lower(nickname));
+
     CREATE TABLE IF NOT EXISTS payment_events (
       id BIGSERIAL PRIMARY KEY,
       chain TEXT NOT NULL,
