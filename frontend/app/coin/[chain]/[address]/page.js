@@ -16,16 +16,56 @@ const pairAge=value=>{if(!value)return "—";const ms=Date.now()-new Date(value)
 
 export default function Coin(){
   const {chain,address}=useParams();
+  return <CoinPage key={chain+":"+address} chain={chain} address={address}/>;
+}
+
+function CoinPage({chain,address}){
   const [data,setData]=useState(null),[err,setErr]=useState(""),[copied,setCopied]=useState(false),[featured,setFeatured]=useState([]),[featuredOpen,setFeaturedOpen]=useState(false);
   useEffect(()=>{
     fetch(API+"/api/promotions/featured-tokens",{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(rows=>setFeatured(Array.isArray(rows)?rows:[])).catch(()=>setFeatured([]));
   },[]);
   useEffect(()=>{
     if(!chain||!address)return;
-    fetch(API+"/api/pairs/"+encodeURIComponent(chain)+"/"+encodeURIComponent(address),{cache:"no-store"})
+    const controller=new AbortController();let live=true;
+    setData(null);setErr("");
+    fetch(API+"/api/pairs/"+encodeURIComponent(chain)+"/"+encodeURIComponent(address),{cache:"no-store",signal:controller.signal})
       .then(r=>{if(!r.ok)throw Error("Pair not found or API unavailable");return r.json()})
-      .then(setData).catch(e=>setErr(e.message));
+      .then(value=>{if(live&&!controller.signal.aborted)setData(value);})
+      .catch(e=>{if(live&&!controller.signal.aborted)setErr(e.message);});
+    return()=>{live=false;controller.abort();};
   },[chain,address]);
+  // Keep the selected base-token USD quote aligned with the shared backend
+  // price service. Pair-specific liquidity remains sourced from pair data.
+  useEffect(()=>{
+    const tokenAddress=data?.token0_address;
+    if(!chain||!tokenAddress)return;
+    let live=true,controller=null;
+    const refresh=async()=>{
+      if(!live||document.visibilityState==="hidden")return;
+      controller?.abort();
+      const next=new AbortController();controller=next;
+      try{
+        const response=await fetch(API+"/api/market/price/"+encodeURIComponent(chain)+"/"+encodeURIComponent(tokenAddress),{cache:"no-store",signal:next.signal});
+        if(!response.ok)return;
+        const quote=await response.json();
+        if(!live||next.signal.aborted||!Number.isFinite(Number(quote.price_usd)))return;
+        setData(current=>current?{
+          ...current,
+          price_usd:Number(quote.price_usd),
+          ...(quote.volume_24h_usd!=null?{volume_24h_usd:Number(quote.volume_24h_usd)}:{}),
+          ...(quote.price_change_24h!=null?{price_change_24h:Number(quote.price_change_24h)}:{}),
+          ...(quote.market_cap_usd!=null?{market_cap_usd:Number(quote.market_cap_usd)}:{}),
+          market_price_fetched_at:quote.fetched_at||null,
+          market_price_stale:Boolean(quote.stale)
+        }:current);
+      }catch(error){if(error.name!=="AbortError")console.warn("CDEX shared market price refresh failed",error.message)}
+    };
+    refresh();
+    const timer=setInterval(refresh,30000);
+    const onVisibility=()=>{if(document.visibilityState==="visible")refresh()};
+    document.addEventListener("visibilitychange",onVisibility);
+    return()=>{live=false;clearInterval(timer);document.removeEventListener("visibilitychange",onVisibility);controller?.abort()};
+  },[chain,data?.token0_address]);
   const copy=async(value)=>{if(!value)return;await navigator.clipboard.writeText(String(value));setCopied(true);setTimeout(()=>setCopied(false),1500);};
   return <Shell chatChain={chain} chatAddress={data?.token0_address||address} hidePromotion><div className="page-wrap coin-page coin-detail-page">
     <div className="eyebrow">CDEX / COIN DETAILS</div>

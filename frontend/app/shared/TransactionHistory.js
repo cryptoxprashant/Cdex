@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
@@ -14,7 +14,17 @@ const EXPLORERS = {
   avalanche: "https://snowtrace.io/tx/",
   optimism: "https://optimistic.etherscan.io/tx/",
   fantom: "https://sonicscan.org/tx/",
-  tron: "https://tronscan.org/#/transaction/"
+  tron: "https://tronscan.org/#/transaction/",
+  robinhood: "https://robinhoodchain.blockscout.com/tx/",
+  sui: "https://suiscan.xyz/mainnet/tx/",
+  ton: "https://tonviewer.com/transaction/",
+  aptos: "https://explorer.aptoslabs.com/txn/",
+  sei: "https://seitrace.com/tx/",
+  zksync: "https://explorer.zksync.io/tx/",
+  linea: "https://lineascan.build/tx/",
+  scroll: "https://scrollscan.com/tx/",
+  mantle: "https://mantlescan.xyz/tx/",
+  berachain: "https://berascan.com/tx/"
 };
 const short = value => value ? value.slice(0, 6) + "…" + value.slice(-4) : "—";
 const amount = value => value == null || !Number.isFinite(Number(value)) ? "—" : Number(value).toLocaleString("en-US", { maximumFractionDigits: 6 });
@@ -24,9 +34,10 @@ export default function TransactionHistory({ chain, address, apiBase = API }) {
   const [trades, setTrades] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const hasLoaded = useRef(false);
 
   async function load(signal) {
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     setError("");
     try {
       const response = await fetch(`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/trades?limit=50`, { cache: "no-store", signal });
@@ -37,9 +48,11 @@ export default function TransactionHistory({ chain, address, apiBase = API }) {
         throw new Error((body.error || "Unable to load swap history.") + statuses + detail);
       }
       setTrades(Array.isArray(body.trades) ? body.trades : []);
+      hasLoaded.current = true;
     } catch (e) {
       if (e.name !== "AbortError") {
-        setTrades([]);
+        if (!hasLoaded.current) setTrades([]);
+        hasLoaded.current = true;
         setError(e.message || "Unable to load swap history.");
       }
     } finally {
@@ -49,10 +62,26 @@ export default function TransactionHistory({ chain, address, apiBase = API }) {
 
   useEffect(() => {
     if (!chain || !address) return;
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [chain, address]);
+    let live = true;
+    let activeController = null;
+    const refresh = () => {
+      if (!live || document.visibilityState === "hidden") return;
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
+      load(controller.signal);
+    };
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    const onVisibility = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      activeController?.abort();
+    };
+  }, [chain, address, apiBase]);
 
   return <section className="transaction-feed">
     <div className="transaction-feed-toolbar">
