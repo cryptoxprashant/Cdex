@@ -1,3 +1,4 @@
+import { CHART_TIMEFRAMES, buildOhlcvUrl, processOhlcv } from "./ohlcv.js";
 import { marketFetch, marketProvider } from "./market-provider.js";
 import express from "express";
 import { pool, initializeDatabase } from "./db.js";
@@ -482,44 +483,8 @@ app.get("/api/security/:chain/:address", shieldLimiter, async (req, res) => {
 });
 
 const GECKO_ONCHAIN_API = "https://api.coingecko.com/api/v3/onchain";
-const CHART_TIMEFRAMES = Object.freeze({
-  "1m": { timeframe: "minute", aggregate: 1, limit: 300 },
-  "5m": { timeframe: "minute", aggregate: 5, limit: 300 },
-  "15m": { timeframe: "minute", aggregate: 15, limit: 300 },
-  "1h": { timeframe: "hour", aggregate: 1, limit: 300 },
-  "4h": { timeframe: "hour", aggregate: 4, limit: 300 },
-  "1d": { timeframe: "day", aggregate: 1, limit: 300 },
-  "1w": { timeframe: "day", aggregate: 1, limit: 1000, group: "week" },
-  "1M": { timeframe: "day", aggregate: 1, limit: 1000, group: "month" }
-});
 const chartCache = new Map();
 const chartLimiter = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
-
-function aggregateChartCandles(rows, grouping) {
-  const buckets = new Map();
-  for (const row of rows) {
-    const date = new Date(Number(row[0]) * 1000);
-    if (grouping === "week") {
-      const daysSinceMonday = (date.getUTCDay() + 6) % 7;
-      date.setUTCDate(date.getUTCDate() - daysSinceMonday);
-      date.setUTCHours(0, 0, 0, 0);
-    } else {
-      date.setUTCDate(1);
-      date.setUTCHours(0, 0, 0, 0);
-    }
-    const timestamp = Math.floor(date.getTime() / 1000);
-    const existing = buckets.get(timestamp);
-    if (!existing) {
-      buckets.set(timestamp, [timestamp, Number(row[1]), Number(row[2]), Number(row[3]), Number(row[4]), Number(row[5])]);
-    } else {
-      existing[2] = Math.max(existing[2], Number(row[2]));
-      existing[3] = Math.min(existing[3], Number(row[3]));
-      existing[4] = Number(row[4]);
-      existing[5] += Number(row[5]);
-    }
-  }
-  return [...buckets.values()].sort((a, b) => a[0] - b[0]);
-}
 
 app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
   const chain = String(req.params.chain || "").toLowerCase();
@@ -532,40 +497,20 @@ app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
   if (!config) return res.status(400).json({ error: "Unsupported chart timeframe" });
   if (!process.env.COINGECKO_API_KEY) return res.status(503).json({ error: "Market data provider is not configured" });
 
-  const cacheKey = chain + ":" + address.toLowerCase() + ":" + timeframe;
+  const cacheKey = chain + ":" + address + ":" + timeframe;
   const cached = chartCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return res.json(cached.value);
 
   try {
-    const query = new URLSearchParams({
-      aggregate: String(config.aggregate),
-      limit: String(config.limit),
-      currency: "usd",
-      token: "base",
-      include_empty_intervals: "true"
-    });
-    const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/ohlcv/${config.timeframe}?${query}`;
     const requestCandles = async token => {
-      query.set("token", token);
-      const response = await marketFetch(url.replace(/([?&])token=[^&]*/, "$1token=" + token), {
+      const response = await marketFetch(buildOhlcvUrl(network.geckoId, address, config, token), {
         headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
         signal: AbortSignal.timeout(15000)
       });
       const body = await response.json().catch(() => ({}));
-      return { response, body };
+      return { response, body, tokenSide: token };
     };
     let result = await requestCandles("base");
-    if (!result.response.ok || !Array.isArray(result.body?.data?.attributes?.ohlcv_list) || result.body.data.attributes.ohlcv_list.length === 0) {
-      const quoteResult = await requestCandles("quote");
-      if (quoteResult.response.ok && Array.isArray(quoteResult.body?.data?.attributes?.ohlcv_list) && quoteResult.body.data.attributes.ohlcv_list.length > 0) result = quoteResult;
-      else if (!result.response.ok && !quoteResult.response.ok) {
-        const status = result.response.status === 429 || quoteResult.response.status === 429 ? 429 : 502;
-        const baseDetail = result.body?.errors?.[0]?.detail || result.body?.errors?.[0]?.title || result.body?.error || null;
-        const quoteDetail = quoteResult.body?.errors?.[0]?.detail || quoteResult.body?.errors?.[0]?.title || quoteResult.body?.error || null;
-        console.error("[CDEX OHLCV provider failure]", { chain, address, timeframe, baseStatus: result.response.status, quoteStatus: quoteResult.response.status });
-        return res.status(status).json({ error: "The market data provider rejected both pool candle queries.", provider_status: result.response.status, quote_provider_status: quoteResult.response.status, provider_message: baseDetail || quoteDetail });
-      }
-    }
     const { response, body } = result;
     if (!response.ok) {
       const status = response.status === 404 ? 404 : response.status === 429 ? 429 : 502;
@@ -576,17 +521,15 @@ app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
     }
     const raw = body?.data?.attributes?.ohlcv_list;
     if (!Array.isArray(raw)) return res.status(502).json({ error: "Market chart provider returned an invalid response." });
-    let candles = raw
-      .filter(row => Array.isArray(row) && row.length >= 6 && row.slice(0, 6).every(value => Number.isFinite(Number(value))))
-      .map(row => row.slice(0, 6).map(Number))
-      .sort((a, b) => a[0] - b[0]);
-    if (config.group) candles = aggregateChartCandles(candles, config.group);
+    const { candles, diagnostics } = processOhlcv(raw, config, { timeframe, tokenSide: result.tokenSide });
+    console.info("[CDEX OHLCV]", { chain, ...diagnostics });
     const value = {
       chain,
       address,
       timeframe,
       provider: "GeckoTerminal",
       history_limit: "Recent six months on CoinGecko Demo",
+      diagnostics,
       candles
     };
     chartCache.set(cacheKey, { value, expiresAt: Date.now() + 60 * 1000 });

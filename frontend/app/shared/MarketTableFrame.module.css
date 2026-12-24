@@ -11,3 +11,8 @@
  :global(.app-shell):has(.frame) :global(.topbar){padding-inline:6px!important;gap:3px!important}
  :global(.app-shell):has(.frame) :global(.top-actions){gap:3px!important;min-width:0}
 }
+/* Recovered shell must wrap its existing controls at tablet widths too. */
+@media(max-width:1100px){
+ :global(.app-shell):has(.frame) :global(.topbar){height:auto;min-height:62px;flex-wrap:wrap;gap:8px}
+ :global(.app-shell):has(.frame) :global(.top-actions){min-width:0;max-width:100%;flex-wrap:wrap;flex:1 1 300px}
+}

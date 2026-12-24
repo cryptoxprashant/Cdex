@@ -12,6 +12,13 @@ test("CDEX commerce catalog keeps approved prices", () => {
     banner_standard_1d: 99,
     banner_standard_3d: 199,
     banner_premium_15d: 599,
+    front_featured_1d: 199,
+    front_featured_3d: 399,
+    front_featured_7d: 799,
+    lifetime_featured: 5999,
+    extended_featured_1d: 49,
+    extended_featured_3d: 99,
+    extended_featured_7d: 199,
     booster_1d: 20,
     booster_3d: 50,
     booster_7d: 100,
@@ -388,7 +395,8 @@ test("banner activation creates the correct placement types and campaign duratio
     assert.deepEqual(JSON.parse(calls[0].params[5]), {
       project_name: "Example", token_name: "", ad_text: "Launch", project_description: "",
       website_url: "https://example.com", destination_url: "", x_url: "", telegram_url: "",
-      discord_url: "", other_links: "", artwork_url: ""
+      discord_url: "", token_symbol: "", instagram_url: "", facebook_url: "", youtube_url: "",
+      medium_url: "", github_url: "", reddit_url: "", tiktok_url: "", other_links: "", artwork_url: ""
     });
   }
 });
