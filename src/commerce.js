@@ -21,7 +21,7 @@ export const COMMERCE_PRODUCTS = Object.freeze({
   front_featured_1d: { amount: 199, purpose: "featured_token", label: "Front Display · 1 day" },
   front_featured_3d: { amount: 399, purpose: "featured_token", label: "Front Display · 3 days" },
   front_featured_7d: { amount: 799, purpose: "featured_token", label: "Front Display · 7 days" },
-  lifetime_featured: { amount: 5999, purpose: "featured_token", label: "Lifetime Featured · permanent top placement" },
+  lifetime_featured: { amount: 5999, purpose: "featured_token", label: "Lifetime Featured · top of Extended List" },
   extended_featured_1d: { amount: 49, purpose: "featured_token", label: "Extended List · 1 day" },
   extended_featured_3d: { amount: 99, purpose: "featured_token", label: "Extended List · 3 days" },
   extended_featured_7d: { amount: 199, purpose: "featured_token", label: "Extended List · 7 days" },
@@ -235,7 +235,7 @@ export async function activateOrderPlacements(client, order) {
     if (!ref) throw new Error("Lifetime Featured order is missing its token reference");
     publicPayload.placement_tier = "lifetime";
     publicPayload.slot_number = 0;
-    return insert("lifetime_featured", ref, tokenPayloadFor(ref));
+    return insert("extended_featured", ref, tokenPayloadFor(ref));
   }
   if (code.startsWith("front_featured_") || code.startsWith("extended_featured_")) {
     const ref = (details.tokens || [])[0];
@@ -335,7 +335,7 @@ export function registerCommerceRoutes(app) {
         "AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) " +
         "AND chain IS NOT NULL AND token_address IS NOT NULL " +
         "ORDER BY placement_type, lower(chain), lower(token_address), starts_at DESC) AS active_featured " +
-        "ORDER BY CASE placement_type WHEN 'lifetime_featured' THEN 0 WHEN 'front_featured' THEN 1 ELSE 2 END, slot_number ASC"
+        "ORDER BY CASE placement_type WHEN 'front_featured' THEN 0 ELSE 1 END, CASE WHEN payload->>'placement_tier'='lifetime' THEN 0 ELSE 1 END, slot_number ASC"
       );
       res.json(result.rows);
     } catch { res.status(500).json({ error: "Unable to load featured tokens" }); }
