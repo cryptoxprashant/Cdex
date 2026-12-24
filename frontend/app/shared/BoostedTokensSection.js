@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import {TokenIcon} from "./AssetIcons";
+import {findTokenArtwork} from "./asset-identity.mjs";
 import { Sparkles, ArrowUpRight } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
@@ -40,7 +42,7 @@ export default function BoostedTokensSection({ pairs = [] }) {
     {!loaded ? <div className="cdex-boosted-empty">Loading active boosts…</div> : !items.length ? <div className="cdex-boosted-empty">No active boosted tokens yet. Approved Token Booster promotions will appear here automatically.</div> : <div className="cdex-boosted-grid">
       {items.map((item, index) => <Link key={item.chain + ":" + item.token_address + ":" + index}
         href={item.pair ? `/coin/${encodeURIComponent(item.chain)}/${encodeURIComponent(item.pair.pair_address)}` : "/advertising"} className="cdex-boosted-card">
-        <span className="cdex-boosted-icon"><Sparkles size={16}/></span>
+        <TokenIcon chain={item.chain} address={item.token_address} artwork={findTokenArtwork(pairs,item.chain,item.token_address)} label={item.symbol} size={30}/>
         <span className="cdex-boosted-token"><b>{item.name}</b><small>{item.symbol} · {item.chain}</small></span>
         <span className="cdex-boosted-tag">BOOSTED</span><ArrowUpRight size={14} className="cdex-boosted-arrow"/>
       </Link>)}
