@@ -16,7 +16,9 @@ export async function beginPaymentTransaction(client) {
 }
 export async function claimPaymentTransaction(client, invoice, submittedHash) {
   const hash = paymentTransactionId(invoice.chain, submittedHash);
-  if (invoice.tx_hash && paymentTransactionId(invoice.chain, invoice.tx_hash) !== hash) {
+  // Legacy community submissions stored unverified hints in tx_hash. Only paid
+  // invoices or verified ledger events establish ownership for that purpose.
+  if ((invoice.purpose !== 'community_membership' || invoice.status === 'paid') && invoice.tx_hash && paymentTransactionId(invoice.chain, invoice.tx_hash) !== hash) {
     throw Object.assign(new Error('A different transaction is already submitted for this invoice'), { status: 409 });
   }
   // Two-key PostgreSQL lock, released automatically on COMMIT/ROLLBACK/session
@@ -28,7 +30,8 @@ export async function claimPaymentTransaction(client, invoice, submittedHash) {
   const hex = HEX_CHAINS.has(invoice.chain);
   const otherInvoices = await client.query(
     `SELECT id FROM payment_invoices
-     WHERE chain=$1 AND ${hex ? 'lower(tx_hash)' : 'tx_hash'}=$2 AND id<>$3 LIMIT 1`,
+     WHERE chain=$1 AND ${hex ? 'lower(tx_hash)' : 'tx_hash'}=$2 AND id<>$3
+       AND (purpose <> 'community_membership' OR status='paid') LIMIT 1`,
     [invoice.chain, hash, invoice.id]
   );
   const otherEvents = await client.query(
@@ -36,8 +39,9 @@ export async function claimPaymentTransaction(client, invoice, submittedHash) {
      WHERE chain=$1 AND ${hex ? 'lower(tx_hash)' : 'tx_hash'}=$2 AND invoice_id<>$3 LIMIT 1`,
     [invoice.chain, hash, invoice.id]
   );
-  // Includes submitted, failed, expired and old paid invoices, and historical
-  // ledger rows whose invoice.tx_hash might be absent. Never reassign implicitly.
+  // Commerce invoice history and all paid invoices remain authoritative. For
+  // unpaid community invoices only verified ledger events confer ownership;
+  // ignored legacy hash hints stay untouched. Ledger owners never reassign.
   if (otherInvoices.rows.length || otherEvents.rows.length) {
     throw Object.assign(new Error('This blockchain transaction already belongs to another invoice'), { status: 409 });
   }

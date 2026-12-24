@@ -21,7 +21,7 @@ const { beginPaymentTransaction, claimPaymentTransaction, recordVerifiedPayment,
 const { PAYMENT_CHAINS } = await import('../src/payment-config.js');
 const { findEvmUsdtTransfer, findSolanaUsdtTransfer } = await import('../src/payments.js');
 const { Interface } = await import('ethers');
-const { verifyEvm } = await import('../src/commerce.js');
+const { registerCommerceRoutes, activateOrderPlacements, verifyEvm } = await import('../src/commerce.js');
 let cluster, database, localPort, logs = [], server;
 const clientSockets = new Set();
 function trackSockets(pool) {
@@ -66,6 +66,7 @@ before(async () => {
     ALTER TABLE community_memberships ADD COLUMN reviewed_by TEXT;
     ALTER TABLE community_memberships ADD COLUMN review_note TEXT;
     CREATE TABLE commerce_orders(id UUID PRIMARY KEY,wallet_address TEXT,wallet_chain TEXT,
+      details JSONB DEFAULT '{}'::jsonb, authorization_verified BOOLEAN DEFAULT FALSE,
       product_code TEXT,payment_status TEXT DEFAULT 'unpaid', review_status TEXT DEFAULT 'pending',
       paid_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, review_note TEXT, reviewed_by TEXT, reviewed_at TIMESTAMPTZ);
     CREATE TABLE moderation_events(id BIGSERIAL PRIMARY KEY,actor TEXT,action TEXT,target_type TEXT,target_key TEXT,note TEXT);`);
@@ -258,9 +259,9 @@ test('admin verification shares ownership with manual/monitor, preserves auth an
  }finally{await new Promise(resolve=>server.close(resolve));server=null;if(original===undefined)delete process.env.CDEX_ADMIN_TOKEN;else process.env.CDEX_ADMIN_TOKEN=original;}
 });
 
-test('community submissions race across invoices and cannot reserve the same transaction twice',async()=>{
+test('verified community submissions race across invoices and cannot reserve the same transaction twice',async()=>{
  const a=await invoice({purpose:'community_membership'}),b=await invoice({purpose:'community_membership'});
- const submit=row=>submitCommunityPayment({database,invoiceId:row.id,wallet:row.wallet_address,chain:row.chain,txHash:hash('d')});
+ const submit=row=>submitCommunityPayment({database,invoiceId:row.id,wallet:row.wallet_address,chain:row.chain,txHash:hash('d'),verify:async(c,h,i)=>event(i)});
  const outcomes=await Promise.allSettled([submit(a),submit(b)]);
  assert.equal(outcomes.filter(r=>r.status==='fulfilled').length,1);
  const owner=outcomes[0].status==='fulfilled'?a:b;
@@ -335,4 +336,180 @@ test('historically contradictory owners fail closed without modifying old record
  assert.equal(await auto(b,hash('a')),false);assert.equal((await state()).events,0);
  const r=await database.query('SELECT tx_hash FROM payment_invoices ORDER BY tx_hash');
  assert.deepEqual(r.rows.map(x=>x.tx_hash),[hash('A'),hash('a')]);
+});
+
+// Follow-up security regressions: real disposable SQL, mock providers only.
+const submitVerified = (row, txHash, verify=async(c,h,i)=>event(i)) => submitCommunityPayment({
+ database,invoiceId:row.id,wallet:row.wallet_address,chain:row.chain,txHash,verify
+});
+async function commerceApp(run, overrides={}) {
+ const keys=['CDEX_ADMIN_TOKEN','NODE_ENV','CDEX_PAYMENTS_ENABLED','CDEX_TEST_CHECKOUT_ONLY','CDEX_AUTHORIZATION_TEST_FIXTURE_ENABLED'];
+ const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+ const token=randomBytes(24).toString('hex');
+ Object.assign(process.env,{CDEX_ADMIN_TOKEN:token,NODE_ENV:'production',CDEX_PAYMENTS_ENABLED:'false',CDEX_TEST_CHECKOUT_ONLY:'true',CDEX_AUTHORIZATION_TEST_FIXTURE_ENABLED:'true'});
+ const app=express();app.use(express.json());registerCommerceRoutes(app,{database,...overrides});
+ server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s))});
+ const post=async(path,body={},authenticated=true)=>{
+  const response=await fetch(`http://127.0.0.1:${server.address().port}`+path,{method:'POST',headers:{'content-type':'application/json',...(authenticated?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
+  const text=await response.text();let result;try{result=JSON.parse(text)}catch{result=text}
+  return {status:response.status,body:result};
+ };
+ try {return await run(post);} finally {
+  await new Promise(resolve=>server.close(resolve));server=null;
+  for(const k of keys)if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];
+ }
+}
+async function membership({payment='paid',review='pending',expired=false}={}) {
+ const result=await database.query(`INSERT INTO community_memberships(wallet_address,chain,token_chain,token_address,payment_status,review_status,starts_at,expires_at)
+ VALUES($1,'ethereum','solana','FixtureMint',$2,$3,NOW(),NOW()+$4::interval) RETURNING *`,[wallet,payment,review,expired?'-1 day':'7 days']);
+ return result.rows[0];
+}
+const reviewPath=row=>'/api/admin/commerce/orders/community:'+row.id+'/review';
+
+test('unverified malicious community submission cannot reserve or block a legitimate transaction',async()=>{
+ const attacker=await invoice({purpose:'community_membership'}),legitimate=await invoice();
+ await assert.rejects(submitVerified(attacker,hash('a'),async()=>{throw Error('Sender does not match invoice wallet')}),/Sender/);
+ assert.equal((await database.query('SELECT tx_hash FROM payment_invoices WHERE id=$1',[attacker.id])).rows[0].tx_hash,null);
+ assert.equal((await state()).events,0);assert.equal((await state()).memberships,0);
+ await manual(legitimate,hash('a'));assert.equal((await state()).events,1);assert.equal((await state()).orders,1);
+});
+test('pending provider verification owns no hash and cannot deny a legitimate concurrent claim',async()=>{
+ const attacker=await invoice({purpose:'community_membership'}),legitimate=await invoice(),g=gate();
+ const pending=submitVerified(attacker,hash('b'),async()=>{g.enter();await g.wait;throw Error('Incorrect sender')});
+ const outcome=assert.rejects(pending,/Incorrect sender/);
+ await g.entered;
+ try{await manual(legitimate,hash('B'));assert.equal((await state()).events,1);}finally{g.release()}
+ await outcome;
+});
+test('legacy unpaid community hints, including expired/failed, never block a verified payment',async()=>{
+ const pending=await invoice({purpose:'community_membership',txHash:hash('c')}), failed=await invoice({purpose:'community_membership',txHash:hash('C'),status:'failed'});
+ const expired=await invoice({purpose:'community_membership',txHash:hash('c'),expired:true}),legitimate=await invoice();
+ await manual(legitimate,hash('C'));assert.equal((await state()).events,1);
+ for(const row of [pending,failed,expired])assert.equal((await database.query('SELECT tx_hash FROM payment_invoices WHERE id=$1',[row.id])).rows[0].tx_hash,row.tx_hash,'legacy evidence untouched');
+});
+test('monitor can replace its own legacy incorrect community hint after successful verification',async()=>{
+ const row=await invoice({purpose:'community_membership',txHash:hash('d')});
+ assert.equal(await auto(row,hash('e')),true);assert.equal((await state()).memberships,1);
+ assert.equal((await database.query('SELECT tx_hash FROM payment_invoices WHERE id=$1',[row.id])).rows[0].tx_hash,hash('e'));
+});
+test('verified community submission creates one ledger owner without paid status or membership, retries stay idempotent',async()=>{
+ const row=await invoice({purpose:'community_membership'});let calls=0;
+ for(let i=0;i<2;i++)assert.equal((await submitVerified(row,hash('f'),async(c,h,r,tolerance)=>{
+  calls++;assert.equal(tolerance,50000n);return event(r);
+ })).status,'submitted_for_review');
+ assert.equal(calls,2);assert.deepEqual(await state(),{events:1,invoices:0,orders:0,memberships:0,approved:0});
+ const other=await invoice();await assert.rejects(manual(other,hash('F')),/already belongs/);
+ await assert.rejects(submitVerified(row,hash('a')),/different recorded payment/);
+});
+test('paid legacy community ownership still blocks reuse with no ledger row',async()=>{
+ await invoice({purpose:'community_membership',txHash:hash('a'),status:'paid'});const row=await invoice();
+ await assert.rejects(manual(row,hash('A')),/already belongs/);assert.equal((await state()).events,0);
+});
+test('provider failure and post-verification persistence failure leave no partial community reservation',async()=>{
+ const row=await invoice({purpose:'community_membership'});
+ await assert.rejects(submitVerified(row,hash('b'),async()=>{throw Error('RPC unavailable')}),/RPC/);
+ await database.query(`CREATE FUNCTION fail_submission_update() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture submission failure'; END $$;
+ CREATE TRIGGER fail_submission_update BEFORE UPDATE ON payment_invoices FOR EACH ROW EXECUTE FUNCTION fail_submission_update();`);
+ try{await assert.rejects(submitVerified(row,hash('b')),/fixture submission failure/);}finally{
+  await database.query('DROP TRIGGER fail_submission_update ON payment_invoices; DROP FUNCTION fail_submission_update()');
+ }
+ assert.equal((await state()).events,0);assert.equal((await database.query('SELECT tx_hash FROM payment_invoices WHERE id=$1',[row.id])).rows[0].tx_hash,null);
+ await submitVerified(row,hash('b'));assert.equal((await state()).events,1);
+});
+test('expired community invoice is rejected before provider verification and no ownership is created',async()=>{
+ const row=await invoice({purpose:'community_membership',expired:true});
+ await assert.rejects(submitVerified(row,hash('c'),()=>assert.fail('must not call provider')),/expired/);
+ assert.equal((await state()).events,0);
+});
+test('removed synthetic paid routes are 404 even with production environment, valid admin and all fixture flags enabled',async()=>{
+ await commerceApp(async post=>{
+  for(const path of ['/api/admin/commerce/authorization-paid-test-fixture','/api/admin/commerce/activation-test-fixture','/api/admin/commerce/authorization-test-fixture','/api/admin/commerce/community-access-test']){
+   for(const auth of [true,false])assert.equal((await post(path,{},auth)).status,404);
+  }
+ });assert.deepEqual(await state(),{events:0,invoices:0,orders:0,memberships:0,approved:0});
+ assert.equal((await database.query('SELECT count(*)::int AS n FROM commerce_orders')).rows[0].n,0);
+});
+test('historical synthetic paid orders cannot be approved or create placements even if their details flag is boolean',async()=>{
+ await commerceApp(async post=>{
+  for(const flag of ['activation_test_fixture','premium_authorization_test_fixture','authorization_test_fixture']){
+   for(const value of [true,'true']){
+    const row=await invoice();await database.query("UPDATE commerce_orders SET payment_status='paid', details=$2 WHERE id=$1",[row.commerce_order_id,{[flag]:value}]);
+    assert.equal((await post('/api/admin/commerce/orders/'+row.commerce_order_id+'/review',{status:'approved',authorization_verified:true})).status,409);
+    const order=(await database.query('SELECT * FROM commerce_orders WHERE id=$1',[row.commerce_order_id])).rows[0];
+    assert.equal(order.review_status,'pending');
+    await assert.rejects(activateOrderPlacements({query:()=>assert.fail('no placement SQL allowed')},order),/Synthetic/);
+   }
+  }
+ });
+});
+test('synthetic wallet sentinel prevents activation even when historical details were lost',async()=>{
+ for(const wallet_address of ['PREMIUM_AUTHORIZATION_TEST_FIXTURE','STAGING_ACTIVATION_FIXTURE'])
+ await assert.rejects(activateOrderPlacements({query:()=>assert.fail('no writes')},{wallet_address,product_code:'banner_standard_1d',details:{}}),/Synthetic/);
+});
+test('repeated admin membership approval is a complete no-op including expiry, note and audit count',async()=>{
+ const row=await membership();await commerceApp(async post=>{
+  assert.equal((await post(reviewPath(row),{status:'approved'},false)).status,401);
+  assert.equal((await post(reviewPath(row),{status:'approved',note:'first'})).status,200);
+  const first=(await database.query('SELECT * FROM community_memberships WHERE id=$1',[row.id])).rows[0];
+  assert.equal(first.review_status,'approved');assert.equal(first.review_note,'first');
+  assert.equal(first.expires_at.getTime()-first.starts_at.getTime(),30*86400000);
+  await delay(20);
+  const second=await post(reviewPath(row),{status:'approved',note:'replayed'});assert.equal(second.status,200);assert.equal(second.body.already_reviewed,true);
+  assert.deepEqual((await database.query('SELECT * FROM community_memberships WHERE id=$1',[row.id])).rows[0],first);
+  assert.equal((await database.query('SELECT count(*)::int AS n FROM moderation_events')).rows[0].n,1);
+ });
+});
+test('concurrent membership approvals block on row lock and approve once',async()=>{
+ const row=await membership(),g=gate();let held=false;
+ const controlled={connect:async()=>{const client=await database.connect();return {release:()=>client.release(),query:async(...args)=>{
+  const result=await client.query(...args);if(String(args[0]).includes('SELECT * FROM community_memberships')&&!held){held=true;g.enter();await g.wait;}return result;
+ }}}};
+ await commerceApp(async post=>{
+  const first=post(reviewPath(row),{status:'approved',note:'winner'});await g.entered;
+  const second=post(reviewPath(row),{status:'approved',note:'loser'});
+  try{await waitForDatabaseLock()}finally{g.release()}
+  const results=await Promise.all([first,second]);assert.ok(results.every(r=>r.status===200));
+  assert.equal(results.filter(r=>r.body.already_reviewed).length,1);
+  assert.equal((await database.query('SELECT count(*)::int AS n FROM moderation_events')).rows[0].n,1);
+  assert.equal((await database.query('SELECT review_note FROM community_memberships WHERE id=$1',[row.id])).rows[0].review_note,'winner');
+ },{database:controlled});
+});
+test('already approved expired membership is not renewed by approval replay; unpaid membership cannot be approved',async()=>{
+ const expired=await membership({review:'approved',expired:true}),unpaid=await membership({payment:'pending'});
+ await commerceApp(async post=>{
+  assert.equal((await post(reviewPath(expired),{status:'approved'})).body.already_reviewed,true);
+  assert.equal((await post(reviewPath(unpaid),{status:'approved'})).status,409);
+ });
+ assert.deepEqual((await database.query('SELECT * FROM community_memberships WHERE id=$1',[expired.id])).rows[0],expired);
+ assert.equal((await database.query('SELECT count(*)::int AS n FROM moderation_events')).rows[0].n,0);
+});
+test('membership approval audit failure rolls back state and retry preserves single approval',async()=>{
+ const row=await membership();await database.query(`CREATE FUNCTION fail_review_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture audit failure'; END $$;
+ CREATE TRIGGER fail_review_audit BEFORE INSERT ON moderation_events FOR EACH ROW EXECUTE FUNCTION fail_review_audit();`);
+ await commerceApp(async post=>{
+  try{assert.equal((await post(reviewPath(row),{status:'approved'})).status,500)}finally{
+   await database.query('DROP TRIGGER fail_review_audit ON moderation_events; DROP FUNCTION fail_review_audit()');
+  }
+  assert.deepEqual((await database.query('SELECT * FROM community_memberships WHERE id=$1',[row.id])).rows[0],row);
+  assert.equal((await post(reviewPath(row),{status:'approved'})).status,200);
+  assert.equal((await post(reviewPath(row),{status:'approved'})).body.already_reviewed,true);
+ });
+ assert.equal((await database.query('SELECT count(*)::int AS n FROM moderation_events')).rows[0].n,1);
+});
+test('actual transfer matcher rejects attacker claim and accepts legitimate community claim with no fabricated credit',async()=>{
+ const attacker=await invoice({purpose:'community_membership'}),legitimate=await invoice({purpose:'community_membership'});
+ const attackerWallet='0x0000000000000000000000000000000000000002';
+ await database.query('UPDATE payment_invoices SET wallet_address=$2 WHERE id=$1',[attacker.id,attackerWallet]);attacker.wallet_address=attackerWallet;
+ const iface=new Interface(['event Transfer(address indexed from,address indexed to,uint256 value)']),cfg=PAYMENT_CHAINS.ethereum;
+ const log={address:cfg.token,...iface.encodeEventLog(iface.getEvent('Transfer'),[wallet,cfg.receiver,BigInt(legitimate.amount_atomic)])};
+ const verify=async(c,h,row,tolerance)=>{
+  const result=findEvmUsdtTransfer([log],row,cfg.token,cfg.receiver,tolerance);
+  if(!result)throw Error('No matching transfer for invoice wallet');return result;
+ };
+ await assert.rejects(submitVerified(attacker,hash('a'),verify),/No matching/);
+ assert.equal((await state()).events,0);
+ assert.equal((await submitVerified(legitimate,hash('a'),verify)).status,'submitted_for_review');
+ assert.deepEqual(await state(),{events:1,invoices:0,orders:0,memberships:0,approved:0});
+ assert.equal(await auto(legitimate,hash('a'),verify),true);
+ assert.deepEqual(await state(),{events:1,invoices:1,orders:0,memberships:1,approved:0});
 });

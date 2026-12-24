@@ -78,7 +78,7 @@ export async function processInvoice(invoice, txHashes, { database = pool, verif
   for (const candidateHash of txHashes) {
     const txHash = paymentTransactionId(invoice.chain, candidateHash);
     if (invoice.status !== "pending") return false;
-    if (invoice.tx_hash && paymentTransactionId(invoice.chain, invoice.tx_hash) !== txHash) continue;
+    if (invoice.purpose !== "community_membership" && invoice.tx_hash && paymentTransactionId(invoice.chain, invoice.tx_hash) !== txHash) continue;
     try {
       const config = PAYMENT_CHAINS[invoice.chain];
       const toleranceAtomic = ["commerce_order", "community_membership"].includes(invoice.purpose)
