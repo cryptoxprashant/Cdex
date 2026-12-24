@@ -6,7 +6,7 @@ import { MessageCircle, RefreshCw, Send, Reply, Wallet } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 
-export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessGranted }) {
+export default function TokenCommunityChat({ tokenChain, tokenAddress, tokenName="Token", onAccessGranted }) {
   const [paymentNetwork, setPaymentNetwork] = useState("ethereum");
   const [session, setSession] = useState("");
   const [wallet, setWallet] = useState("");
@@ -156,7 +156,7 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
 
   return <section className="panel chat-panel cdex-expanded-community-chat" style={{ marginTop: 10, minHeight: 0, padding: 12, width: "100%", display: "flex", flexDirection: "column" }}>
     <div className="eyebrow">MEMBERS AREA</div>
-    <h2><MessageCircle size={18} style={{ verticalAlign: "middle" }}/> {tokenChain} Community</h2>
+    <h2><MessageCircle size={18} style={{ verticalAlign: "middle" }}/> {tokenName} Community</h2>
     <p className="muted">Continue the conversation in this private token room. Messages stay together as you chat.</p>
     {!connected ? <>
       <label>Wallet network<select value={paymentNetwork} onChange={e=>setPaymentNetwork(e.target.value)}>
