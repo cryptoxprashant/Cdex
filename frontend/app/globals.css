@@ -1813,3 +1813,15 @@ button:disabled{filter:saturate(.55)}
  .coin-detail-page .premium-profile-main{align-items:flex-start!important}
  .coin-detail-page .premium-project-links{grid-template-columns:1fr 1fr!important}
 }
+
+
+/* Align the right-hand project profile with the token identity/price header,
+   rather than beginning beside the chart toolbar. */
+@media(min-width:1101px){
+ .coin-detail-page .coin-detail-layout>.coin-info-column{
+   margin-top:-45px!important;
+   position:sticky!important;
+   top:10px!important;
+   align-self:start!important;
+ }
+}
