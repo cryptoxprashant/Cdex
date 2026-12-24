@@ -536,6 +536,7 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
       const a = item?.attributes || {};
       const txHash = a.tx_hash || a.transaction_hash || a.txHash || null;
       const rawKind = String(a.kind || a.trade_type || "").toLowerCase();
+      const firstPositive = (...values) => values.map(Number).find(value => Number.isFinite(value) && value > 0) ?? null;
       return {
         id: item.id || txHash || String(a.block_number || ""),
         kind: rawKind === "buy" || rawKind === "sell" ? rawKind : "swap",
@@ -544,9 +545,9 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
         tx_hash: txHash,
         from_token_amount: a.from_token_amount ?? a.amount_in ?? null,
         to_token_amount: a.to_token_amount ?? a.amount_out ?? null,
-        volume_usd: a.volume_in_usd ?? a.volume_out_usd ?? a.volume_usd ?? null,
-        price_from_usd: a.price_from_in_usd ?? a.price_usd ?? null,
-        price_to_usd: a.price_to_in_usd ?? null,
+        volume_usd: firstPositive(a.volume_in_usd, a.volume_out_usd, a.volume_usd),
+        price_from_usd: firstPositive(a.price_from_in_usd, a.price_usd),
+        price_to_usd: firstPositive(a.price_to_in_usd),
         anomalous: Boolean(a.is_anomalous)
       };
     }).filter(t => t.tx_hash);
