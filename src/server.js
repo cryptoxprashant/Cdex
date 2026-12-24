@@ -70,15 +70,38 @@ async function requireKnownTokenRoom(req, res, next) {
   }
 }
 
+app.get("/api/community/profile", requireWalletSession, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT nickname FROM community_member_profiles WHERE lower(wallet_address)=lower($1) AND chain=$2 LIMIT 1`,
+      [req.walletSession.wallet_address, req.walletSession.chain]
+    );
+    res.json({ nickname: result.rows[0]?.nickname || "" });
+  } catch { res.status(500).json({ error: "Unable to load community nickname" }); }
+});
+
+app.put("/api/community/profile", requireWalletSession, async (req, res) => {
+  try {
+    const nickname = String(req.body?.nickname || "").trim().replace(/\s+/g, " ");
+    if (nickname.length < 2 || nickname.length > 24 || /[<>]/.test(nickname)) return res.status(400).json({ error: "Nickname must be 2–24 characters and cannot contain angle brackets" });
+    const result = await pool.query(
+      `INSERT INTO community_member_profiles (wallet_address, chain, nickname) VALUES ($1,$2,$3)
+       ON CONFLICT (wallet_address, chain) DO UPDATE SET nickname=EXCLUDED.nickname, updated_at=NOW() RETURNING nickname`,
+      [req.walletSession.wallet_address, req.walletSession.chain, nickname]
+    );
+    res.json({ nickname: result.rows[0].nickname });
+  } catch { res.status(500).json({ error: "Unable to save community nickname" }); }
+});
 app.get("/api/community/:tokenChain/:tokenAddress/messages",
   requireWalletSession, requireKnownTokenRoom, requireActiveCommunityMember, async (req, res) => {
     try {
       const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
       const result = await pool.query(
-        `SELECT id, wallet_address, chain, body, reply_to_id, created_at
-         FROM community_messages
-         WHERE token_chain=$1 AND lower(token_address)=lower($2) AND deleted_at IS NULL
-         ORDER BY created_at DESC, id DESC LIMIT $3`,
+        `SELECT m.id, COALESCE(p.nickname, 'CDEX Member') AS nickname, m.chain, m.body, m.reply_to_id, m.created_at
+         FROM community_messages m
+         LEFT JOIN community_member_profiles p ON lower(p.wallet_address)=lower(m.wallet_address) AND p.chain=m.chain
+         WHERE m.token_chain=$1 AND lower(m.token_address)=lower($2) AND m.deleted_at IS NULL
+         ORDER BY m.created_at DESC, m.id DESC LIMIT $3`,
         [String(req.params.tokenChain).toLowerCase(), req.params.tokenAddress, limit]
       );
       res.json(result.rows.reverse());
@@ -109,10 +132,14 @@ app.post("/api/community/:tokenChain/:tokenAddress/messages",
         `INSERT INTO community_messages
          (wallet_address, chain, token_chain, token_address, body, reply_to_id)
          VALUES ($1,$2,$3,$4,$5,$6)
-         RETURNING id, wallet_address, chain, token_chain, token_address, body, reply_to_id, created_at`,
+         RETURNING id, chain, token_chain, token_address, body, reply_to_id, created_at`,
         [req.walletSession.wallet_address, req.walletSession.chain, tokenChain, tokenAddress, body, replyToId]
       );
-      res.status(201).json(result.rows[0]);
+      const profile = await pool.query(
+        `SELECT nickname FROM community_member_profiles WHERE lower(wallet_address)=lower($1) AND chain=$2 LIMIT 1`,
+        [req.walletSession.wallet_address, req.walletSession.chain]
+      );
+      res.status(201).json({ ...result.rows[0], nickname: profile.rows[0]?.nickname || "CDEX Member" });
     } catch {
       res.status(500).json({ error: "Unable to publish token community message" });
     }
