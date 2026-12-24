@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { connectAndAuthenticate, post } from "./CommerceOrderButton";
 import { MessageCircle, RefreshCw, Send, Reply, Wallet } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
-const chronological = rows => [...rows].sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || Number(a.id) - Number(b.id));
 
 export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessGranted }) {
   const [paymentNetwork, setPaymentNetwork] = useState("ethereum");
@@ -21,11 +20,6 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
   const [nicknameDraft, setNicknameDraft] = useState("");
   const [editingNickname, setEditingNickname] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
-  const messagesEndRef = useRef(null);
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, editingNickname]);
 
   // Reuse the signed wallet session across token-room changes.
   useEffect(() => {
@@ -47,7 +41,7 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
         const profileResponse = await fetch(API + "/api/community/profile", { headers: { Authorization: "Bearer " + savedSession }, cache: "no-store" });
         const profile = await profileResponse.json().catch(() => ({}));
         if (!profileResponse.ok) throw new Error(profile.error || "Unable to load your chat nickname");
-        setMessages(chronological(Array.isArray(data) ? data : [])); setConnected(true); setNickname(profile.nickname || ""); setNicknameDraft(profile.nickname || ""); setEditingNickname(!profile.nickname); onAccessGranted?.();
+        setMessages(Array.isArray(data) ? data : []); setConnected(true); setNickname(profile.nickname || ""); setNicknameDraft(profile.nickname || ""); setEditingNickname(!profile.nickname); onAccessGranted?.();
       } catch (e) {
         if (cancelled) return;
         setConnected(false); setMessages([]); setError(e.message || "Wallet session expired. Reconnect to continue.");
@@ -162,13 +156,12 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
     if (!text || !session || !nickname || editingNickname) return;
     setBusy(true); setError("");
     try {
-      const created = await post(`/api/community/${encodeURIComponent(tokenChain)}/${encodeURIComponent(tokenAddress)}/messages`, {
+      await post(`/api/community/${encodeURIComponent(tokenChain)}/${encodeURIComponent(tokenAddress)}/messages`, {
         body: text, reply_to_id: replyTo?.id || null
       }, session);
-      // Append in place so sending never navigates or resets the chat.
-      setMessages(current => [...current, created]);
       setBody("");
       setReplyTo(null);
+      await loadMessages();
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -192,10 +185,9 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
           <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.body}</p>
           <button className="outline-btn" type="button" onClick={() => setReplyTo({ id: message.id, body: message.body })}><Reply size={13}/> Reply</button>
         </article>)}
-        <div ref={messagesEndRef}/>
       </div>}
       {!editingNickname && replyTo && <div className="notice">Replying to message #{replyTo.id}: {replyTo.body.slice(0,100)} <button type="button" className="outline-btn" onClick={() => setReplyTo(null)}>Cancel</button></div>}
-      {!editingNickname && <div className="cdex-chat-composer"><textarea rows={2} maxLength={2000} value={body} onChange={e=>setBody(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();if(!busy&&body.trim())sendMessage();}}} placeholder="Message group… (Enter to send, Shift+Enter for new line)"/> <button className="wallet-btn" type="button" disabled={busy || !body.trim()} onClick={sendMessage}><Send size={14}/></button></div>}
+      {!editingNickname && <div className="cdex-chat-composer"><textarea rows={2} maxLength={2000} value={body} onChange={e=>setBody(e.target.value)} placeholder="Message group…"/> <button className="wallet-btn" type="button" disabled={busy || !body.trim()} onClick={sendMessage}><Send size={14}/></button></div>}
     </>}
     {error && <div className="notice warning" role="alert">{error}</div>}
     
