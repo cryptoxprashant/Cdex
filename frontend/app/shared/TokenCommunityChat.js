@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { connectAndAuthenticate, post } from "./CommerceOrderButton";
 import { MessageCircle, RefreshCw, Send, Reply, Wallet } from "lucide-react";
 
@@ -16,6 +16,13 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
+  const messagesEndRef = useRef(null);
+  const nicknameFor = (address) => {
+    const value = String(address || "member").toLowerCase();
+    let hash = 2166136261;
+    for (let i = 0; i < value.length; i++) { hash ^= value.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+    return "CDEX Member " + (hash >>> 0).toString(36).slice(0, 4).toUpperCase();
+  };
 
   // Reuse the signed wallet session across token-room changes.
   useEffect(() => {
@@ -89,6 +96,10 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
     return () => { stopped = true; window.clearInterval(timer); };
   }, [session, connected, tokenChain, tokenAddress]);
 
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages]);
+
   async function signIn() {
     const auth = await connectAndAuthenticate(paymentNetwork);
     setSession(auth.session);
@@ -143,10 +154,10 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
     finally { setBusy(false); }
   }
 
-  return <section className="panel chat-panel cdex-expanded-community-chat" style={{ marginTop: 10, minHeight: 620, padding: 18, width: "100%", display: "flex", flexDirection: "column" }}>
+  return <section className="panel chat-panel cdex-expanded-community-chat" style={{ marginTop: 10, minHeight: 0, padding: 12, width: "100%", display: "flex", flexDirection: "column" }}>
     <div className="eyebrow">MEMBERS AREA</div>
-    <h2><MessageCircle size={18} style={{ verticalAlign: "middle" }}/> Member chat room</h2>
-    <p className="muted">Private room for this token. Access is checked by the backend on every request.</p>
+    <h2><MessageCircle size={18} style={{ verticalAlign: "middle" }}/> {tokenChain} Community</h2>
+    <p className="muted">Continue the conversation in this private token room. Messages stay together as you chat.</p>
     {!connected ? <>
       <label>Wallet network<select value={paymentNetwork} onChange={e=>setPaymentNetwork(e.target.value)}>
         <option value="ethereum">Ethereum</option><option value="bsc">BNB Smart Chain</option>
@@ -154,17 +165,18 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
       </select></label>
       <button className="wallet-btn" type="button" disabled={busy} onClick={connectAndLoad}><Wallet size={14}/> {busy ? "Checking membership…" : "Connect wallet and open private chat"}</button>
     </> : <>
-      <div className="muted">Connected: {wallet}</div>
+      <div className="community-chat-identity"><span className="community-chat-avatar">{nicknameFor(wallet).slice(-1)}</span><span>Posting as <strong>{nicknameFor(wallet)}</strong></span><span className="community-chat-private">Private member</span></div>
       <div style={{ display: "flex", gap: 8, margin: "10px 0" }}>
         <button className="outline-btn" type="button" disabled={busy} onClick={refresh}><RefreshCw size={14}/> Refresh messages</button>
       </div>
       <div className="chat-messages" style={{ display: "flex", flexDirection: "column", gap: 0, height: 480, minHeight: 480, maxHeight: 620, overflowY: "auto", padding: "8px 14px", background: "#080f19", border: "1px solid #203247", borderRadius: 8 }}>
         {messages.length === 0 ? <p className="muted">No messages yet. Start the conversation.</p> : messages.map(message => <article key={message.id} className="chat-message-item" style={{ background: "transparent", padding: "12px 4px", borderRadius: 0, borderBottom: "1px solid #203247" }}>
-          <div className="muted" style={{ fontSize: 12 }}>{message.wallet_address} · {new Date(message.created_at).toLocaleString()}</div>
+          <div className="community-message-meta"><strong>{nicknameFor(message.wallet_address)}</strong><time>{new Date(message.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</time></div>
           {message.reply_to_id && <div className="muted">Reply to message #{message.reply_to_id}</div>}
           <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.body}</p>
           <button className="outline-btn" type="button" onClick={() => setReplyTo({ id: message.id, body: message.body })}><Reply size={13}/> Reply</button>
         </article>)}
+        <div ref={messagesEndRef}/>
       </div>
       {replyTo && <div className="notice">Replying to message #{replyTo.id}: {replyTo.body.slice(0,100)} <button type="button" className="outline-btn" onClick={() => setReplyTo(null)}>Cancel</button></div>}
       <label style={{ marginTop: "auto" }}>Message<textarea rows={3} maxLength={2000} value={body} onChange={e=>setBody(e.target.value)} placeholder="Write a message for this token's members…"/></label>
