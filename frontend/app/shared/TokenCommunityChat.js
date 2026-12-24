@@ -183,7 +183,7 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
           <div className="cdex-chat-message-head"><strong>{message.nickname || "CDEX Member"}</strong><time>{new Date(message.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</time></div>
           {message.reply_to_id && <div className="muted">Reply to message #{message.reply_to_id}</div>}
           <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.body}</p>
-          <button className="outline-btn" type="button" onClick={() => setReplyTo({ id: message.id, body: message.body })}><Reply size={13}/> Reply</button>
+          <button className="outline-btn chat-reply-action" type="button" aria-label="Reply to message" title="Reply" onClick={() => setReplyTo({ id: message.id, body: message.body })}><Reply size={13}/></button>
         </article>)}
       </div>}
       {!editingNickname && replyTo && <div className="notice">Replying to message #{replyTo.id}: {replyTo.body.slice(0,100)} <button type="button" className="outline-btn" onClick={() => setReplyTo(null)}>Cancel</button></div>}
