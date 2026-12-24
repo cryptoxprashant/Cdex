@@ -37,6 +37,9 @@ export default function Advertising(){
  const selectedTier=selected.tier==="front"?"front":"extended";
  const selectedCapacity=capacity?.[selectedTier];
  const selectedTierFull=selected.tier!=="lifetime"&&Boolean(selectedCapacity?.full);
+ const openOrder=()=>document.getElementById("order")?.scrollIntoView({behavior:"smooth",block:"start"});
+ const chooseFeatured=(code)=>{setKind("featured");setFeaturedCode(code);openOrder();};
+ const choosePremium=(tier)=>{setKind("premium");setPremiumTier(String(tier));openOrder();};
  const submitWaitlist=async(e)=>{
   e.preventDefault();setWaitlistState({busy:true,message:"",error:false});
   try{
@@ -57,6 +60,9 @@ export default function Advertising(){
    .cdex-advertising-page .ad-banner h2{font-size:20px;margin:8px 0}.cdex-advertising-page .ad-banner p{font-size:12px;color:#a6b2c3;max-width:720px}
    .cdex-advertising-page .pricing-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
    .cdex-advertising-page .price-card{padding:14px;border:1px solid #28364a;background:#0d1522;border-radius:7px}
+   .cdex-advertising-page button.price-card{display:block;width:100%;text-align:left;color:inherit;cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
+   .cdex-advertising-page button.price-card:hover{border-color:#65c9e8;background:#122033}
+   .cdex-advertising-page .price-card .card-cta{display:inline-block;margin-top:8px;color:#7dd3fc;font-size:11px;font-weight:700}
    .cdex-advertising-page .price-card strong{display:block;font-size:25px;margin:8px 0}.cdex-advertising-page .price-card small{font-size:11px}
    .cdex-advertising-page .price-card p,.cdex-advertising-page .muted{font-size:11px}
    .cdex-advertising-page .form-panel{margin-top:14px;padding:16px}.cdex-advertising-page .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
@@ -80,19 +86,24 @@ export default function Advertising(){
   <p className="subtitle">Promote your token in the global Featured Tokens selector, visible across public pages.</p>
   <div className="ad-banner"><div><span className="ad-tag">GLOBAL TOKEN DISCOVERY</span><h2>Put your token in front of market explorers.</h2><p>Approved tokens appear in the Featured Tokens bar. Lifetime Featured is pinned first; timed Front Display follows, while Extended List appears in the dropdown.</p></div><Star size={42} color="#d7b45f"/></div>
   <section className="panel" style={{padding:14,marginTop:12}}>
+   <h2>Update Your Token Information with THE CDEX</h2>
+   <p className="muted">Refresh your token's official profile on THE CDEX. Each token has its own website, social links, description, logo and background image.</p>
+   <div className="pricing-grid">{[["1","Single Token",299],["2","Two Tokens",499],["3","Three Tokens",699]].map(([tier,name,price])=><button type="button" className="price-card" key={tier} onClick={()=>choosePremium(tier)}><span className="tier-label">{name}</span><strong>{price.toLocaleString("en-US")} <small>USDT</small></strong><p>Independent token profile and official information update.</p><span className="card-cta">Choose package &amp; open form →</span></button>)}</div>
+  </section>
+  <section className="panel" style={{padding:14,marginTop:12}}>
    <h2>Featured Front Display · 14 positions</h2><p className="muted">High-visibility positions in the main bar. Timed packages expire automatically.</p>
-   <div className="pricing-grid">{featuredPlans.filter(plan=>plan.tier==="front").map(plan=><div className="price-card" key={plan.code}><span className="tier-label">{plan.name}</span><strong>{plan.price.toLocaleString("en-US")} <small>USDT</small></strong><p>{plan.detail}</p></div>)}</div>
+   <div className="pricing-grid">{featuredPlans.filter(plan=>plan.tier==="front").map(plan=><button type="button" className="price-card" key={plan.code} onClick={()=>chooseFeatured(plan.code)}><span className="tier-label">{plan.name}</span><strong>{plan.price.toLocaleString("en-US")} <small>USDT</small></strong><p>{plan.detail}</p><span className="card-cta">Choose package &amp; open form →</span></button>)}</div>
    <h2 style={{marginTop:18}}>Featured Extended List · Unlimited positions</h2><p className="muted">Displayed in the arrow dropdown. No fixed position cap.</p>
    <div className="pricing-grid">{featuredPlans.filter(plan=>plan.tier==="extended").map(plan=><div className="price-card" key={plan.code}><span className="tier-label">{plan.name}</span><strong>{plan.price.toLocaleString("en-US")} <small>USDT</small></strong><p>{plan.detail}</p></div>)}</div>
    <h2 style={{marginTop:18}}>Lifetime Featured · Permanent top position</h2>
-   <div className="pricing-grid" style={{gridTemplateColumns:"minmax(0,1fr)"}}><div className="price-card"><span className="tier-label">Lifetime Featured</span><strong>5,999 <small>USDT</small></strong><p>Pinned above all timed Featured Tokens. No expiry; remains visible until an administrator removes it.</p></div></div>
+   <div className="pricing-grid" style={{gridTemplateColumns:"minmax(0,1fr)"}}><button type="button" className="price-card" onClick={()=>chooseFeatured("lifetime_featured")}><span className="tier-label">Lifetime Featured</span><strong>5,999 <small>USDT</small></strong><p>Pinned above all timed Featured Tokens. No expiry; remains visible until an administrator removes it.</p><span className="card-cta">Choose package &amp; open form →</span></button></div>
   </section>
   <section className="panel" style={{padding:14,marginTop:12}}><h2>How Featured Token approval works</h2><p className="muted">Payment verification and administrator approval are both required before publication. Lifetime Featured does not expire; timed packages expire automatically.</p></section>
   <section className="panel form-panel" id="order"><h2>Advertising &amp; Token Information Order</h2><p className="muted">Choose Featured Token promotion or update your token information with THE CDEX. Each token has its own profile, links, logo and background image.</p>
    <form id="cdex-ad-order-form" onSubmit={e=>e.preventDefault()}>
     <div className="form-grid">
      <label>Product<select value={kind} onChange={e=>setKind(e.target.value)}><option value="featured">Featured Token placement</option><option value="premium">Update Your Token Information with THE CDEX</option></select></label>
-     {kind==="featured"?<label>Featured Token package<select value={featuredCode} onChange={e=>setFeaturedCode(e.target.value)}>{featuredPlans.map(plan=><option key={plan.code} value={plan.code}>{plan.name} — {plan.price.toLocaleString("en-US")} USDT</option>)}</select></label>:<label>Premium information package<select value={premiumTier} onChange={e=>setPremiumTier(e.target.value)}><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
+     {kind==="featured"?<label>Featured Token package<select value={featuredCode} onChange={e=>setFeaturedCode(e.target.value)}>{featuredPlans.map(plan=><option key={plan.code} value={plan.code}>{plan.name} — {plan.price.toLocaleString("en-US")} USDT</option>)}</select></label>:<label>Token information update package<select value={premiumTier} onChange={e=>setPremiumTier(e.target.value)}><option value="1">1 token — 299 USDT</option><option value="2">2 tokens — 499 USDT</option><option value="3">3 tokens — 699 USDT</option></select></label>}
      <ProjectInformationFields tier={kind==="premium"?premiumTier:1}/>
     </div>
     <div className="payment-panel"><div className="eyebrow">PAYMENT METHOD</div><h3>Pay with supported stablecoin</h3><p className="muted">Select one of the four enabled payment networks.</p>
