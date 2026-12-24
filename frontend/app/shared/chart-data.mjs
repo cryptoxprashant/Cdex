@@ -34,3 +34,30 @@ export function candleHistoryNotice(rows, diagnostics) {
     : "";
   return count + empty + request + " History depends on provider coverage and pool activity, within the recent six-month limit. No missing candles are synthesized.";
 }
+
+
+// Assign swaps to [candle open, next interval), never to the nearest center.
+export function buildTradeMarkers(rows, trades, timeframe, interval) {
+  const grouped = new Map();
+  for (const trade of trades) {
+    const raw = trade.timestamp;
+    const time = typeof raw === 'number' ? (raw > 1e12 ? raw / 1000 : raw) : Date.parse(raw) / 1000;
+    if (!Number.isFinite(time)) continue;
+    const index = rows.findLastIndex(row => row.time <= time);
+    if (index < 0) continue;
+    const row = rows[index]; let end = row.time + interval;
+    if (timeframe === '1M') {
+      const d = new Date(row.time * 1000);
+      end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / 1000;
+    }
+    if (time >= end) continue;
+    const item = grouped.get(row.time) || { buy: 0, sell: 0, swap: 0 };
+    item[['buy', 'sell'].includes(trade.kind) ? trade.kind : 'swap']++;
+    grouped.set(row.time, item);
+  }
+  return [...grouped.entries()].sort(([a], [b]) => a - b).map(([time, item]) => ({
+    time, position: item.buy && !item.sell ? 'belowBar' : 'aboveBar',
+    color: item.buy && !item.sell ? '#16c784' : item.sell && !item.buy ? '#ea3943' : '#8194aa',
+    shape: 'circle', text: `B${item.buy} S${item.sell}${item.swap ? ' SW' + item.swap : ''}`
+  }));
+}

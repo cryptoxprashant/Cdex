@@ -1,113 +1,26 @@
-.cdex-pro-chart{min-width:0;color:#dce7f3}.cdex-pro-chart .pro-chart-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;margin:0;border-bottom:1px solid #1b2b3d}.cdex-pro-chart .pro-chart-symbol{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.cdex-pro-chart .pro-chart-symbol>b{font-size:13px;color:#e7eef8}.cdex-pro-chart .pro-chart-symbol>span{font-size:13px;font-weight:700}.cdex-pro-chart .pro-chart-symbol>small{width:100%;font-size:9px;color:#8295aa}.cdex-pro-chart .pro-chart-actions,.cdex-pro-chart .pro-timeframes,.cdex-pro-chart .pro-chart-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.cdex-pro-chart .pro-chart-actions button,.cdex-pro-chart .pro-chart-controls>button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:29px;padding:5px 8px;border:1px solid #293d52;border-radius:4px;background:#0c1926;color:#a9bdcf;font-size:10px;cursor:pointer}.cdex-pro-chart .pro-timeframes button{padding:6px 9px;border:1px solid #27394c;border-radius:4px;background:#0b1521;color:#8799ad;font-size:10px;cursor:pointer}.cdex-pro-chart .pro-timeframes button.selected,.cdex-pro-chart .pro-indicator-groups button.selected{background:#15334a;border-color:#59c9e7;color:#b9f0fb}.cdex-pro-chart .pro-chart-spacer{flex:1}.cdex-pro-chart .chart-zoom-hint{font-size:9px;color:#71849a}.cdex-pro-chart .pro-chart-controls{padding:6px 8px;border-bottom:1px solid #1b2b3d}.cdex-pro-chart .pro-indicator-panel{padding:11px;margin:8px;border:1px solid #293d52;border-radius:6px;background:#0a1420}.cdex-pro-chart .pro-panel-title{display:flex;align-items:center;gap:12px;margin-bottom:9px}.cdex-pro-chart .pro-panel-title b{font-size:11px}.cdex-pro-chart .pro-panel-title span{flex:1;font-size:9px;color:#8295aa}.cdex-pro-chart .pro-panel-title button{border:0;background:transparent;color:#9aabba;font-size:18px;cursor:pointer}.cdex-pro-chart .pro-indicator-groups{display:grid;grid-template-columns:1fr 1fr;gap:14px}.cdex-pro-chart .pro-indicator-groups section{display:flex;flex-wrap:wrap;align-content:flex-start;gap:5px}.cdex-pro-chart .pro-indicator-groups section>b{flex:0 0 100%;font-size:8px;letter-spacing:1px;color:#8194aa;margin-bottom:3px}.cdex-pro-chart .pro-indicator-groups button{padding:6px 8px;border:1px solid #27394c;border-radius:4px;background:#0b1521;color:#9eb1c5;font-size:9px;cursor:pointer}.cdex-pro-chart .pro-chart-workspace{display:flex;gap:7px;min-width:0}.cdex-pro-chart .pro-drawing-toolbar{display:flex;flex-direction:column;gap:3px;width:34px;flex:0 0 34px;padding:5px 3px;background:#0b1724;border-right:1px solid #22364a}.cdex-pro-chart .pro-drawing-toolbar button{display:grid;place-items:center;width:27px;height:27px;border:1px solid transparent;border-radius:4px;background:transparent;color:#91a5ba;cursor:pointer}.cdex-pro-chart .pro-drawing-toolbar button svg{width:14px;height:14px}.cdex-pro-chart .pro-drawing-toolbar button.selected,.cdex-pro-chart .pro-drawing-toolbar button:hover{border-color:#3e7892;background:#123047;color:#a5e8f5}.cdex-pro-chart .pro-drawing-toolbar button:disabled{opacity:.3}.cdex-pro-chart .pro-chart-stack{flex:1;min-width:0}.cdex-pro-chart .pro-chart-plot{position:relative;min-width:0;overflow:hidden;border-bottom:1px solid #26394d;background:#07111d}.cdex-pro-chart .pro-lwc-host{width:100%;height:430px;touch-action:pan-y}.cdex-pro-chart .pro-drawing-overlay{position:absolute;inset:0;width:100%;height:430px;pointer-events:none;overflow:visible}.cdex-pro-chart .pro-indicator-pane{position:relative;display:grid;grid-template-columns:100px minmax(0,1fr);align-items:stretch;min-height:112px;border-bottom:1px solid #26394d;background:#07111d}.cdex-pro-chart .pro-pane-label{display:flex;flex-direction:column;gap:4px;padding:9px 7px;border-right:1px solid #1b2b3d;color:#cbd8e7;font-size:9px}.cdex-pro-chart .pro-pane-label span{color:#7e93aa}.cdex-pro-chart .pro-pane-label button{align-self:flex-start;border:0;background:transparent;color:#8295aa;font-size:17px;cursor:pointer}.cdex-pro-chart .pro-pane-chart{width:100%;height:112px;min-width:0}.cdex-pro-chart .pro-chart-state{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;min-height:100%;background:#07111dcc;color:#a9bdcf;font-size:11px}.cdex-pro-chart .pro-chart-footer{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 9px;color:#71849a;font-size:9px}.cdex-pro-chart .chart-sparse-note{position:absolute;left:12px;top:10px;z-index:4;max-width:430px;padding:6px 9px;border:1px solid #34475d;border-radius:4px;background:#0c1926ef;color:#a9bed2;font-size:10px;pointer-events:none}@media(max-width:720px){.cdex-pro-chart .pro-indicator-groups{grid-template-columns:1fr}.cdex-pro-chart .pro-chart-workspace{gap:4px}.cdex-pro-chart .pro-drawing-toolbar{width:30px;flex-basis:30px}.cdex-pro-chart .pro-drawing-toolbar button{width:24px}.cdex-pro-chart .pro-lwc-host{height:330px}.cdex-pro-chart .pro-drawing-overlay{height:330px}.cdex-pro-chart .pro-chart-head{align-items:flex-start}.cdex-pro-chart .pro-chart-symbol{gap:6px}.cdex-pro-chart .pro-indicator-pane{grid-template-columns:75px minmax(0,1fr)}}
-.cdex-pro-chart .pro-active-legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:5px 10px;background:#081522;border-bottom:1px solid #1b2b3d;min-height:27px}
-.cdex-pro-chart .pro-active-legend span{display:inline-flex;align-items:center;gap:5px;color:#a9bdcf;font-size:10px}
-.cdex-pro-chart .pro-active-legend span>b{font-weight:600;color:#e2edf8}
-.cdex-pro-chart .pro-active-legend span>i{display:inline-block;width:15px;border-radius:2px}
-.cdex-pro-chart .pro-active-legend button{border:0;background:transparent;color:#91a5ba;padding:0;cursor:pointer;font-size:11px}
-.cdex-pro-chart .pro-ema-backdrop{position:fixed;inset:0;z-index:1000;background:#020812aa;display:grid;place-items:center;padding:16px}
-.cdex-pro-chart .pro-ema-dialog{width:min(520px,96vw);padding:16px;border:1px solid #344b63;border-radius:8px;background:#101c2a;box-shadow:0 18px 60px #000a;color:#dce7f3}
-.cdex-pro-chart .pro-ema-dialog header,.cdex-pro-chart .pro-ema-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.cdex-pro-chart .pro-ema-dialog header{font-size:14px;margin-bottom:8px}
-.cdex-pro-chart .pro-ema-dialog p{font-size:11px;color:#8ea3b8;margin:0 0 14px}
-.cdex-pro-chart .pro-ema-dialog button{border:1px solid #344b63;border-radius:4px;background:#17283a;color:#dce7f3;padding:6px 9px;cursor:pointer}
-.cdex-pro-chart .pro-ema-row{display:grid;grid-template-columns:18px 28px 1fr 80px 70px 28px;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #26394d;font-size:11px}
-.cdex-pro-chart .pro-ema-row input[type=number],.cdex-pro-chart .pro-ema-row select{width:100%;min-width:0;background:#091522;color:#e4edf6;border:1px solid #3a5067;border-radius:4px;padding:6px}
-.cdex-pro-chart .pro-ema-row input[type=color]{width:25px;height:25px;padding:1px;background:#091522;border:1px solid #3a5067}
-.cdex-pro-chart .pro-add-ema{margin:12px 0}
-.cdex-pro-chart .pro-ema-dialog footer{justify-content:flex-end;border-top:1px solid #26394d;padding-top:12px}
-.cdex-pro-chart .pro-indicator-trigger .rotated{transform:rotate(180deg)}
-.cdex-pro-chart .pro-indicator-panel details{border-top:1px solid #203348;padding:8px 0}
-.cdex-pro-chart .pro-indicator-panel summary{cursor:pointer;color:#c4d4e4;font-size:11px;font-weight:700}
-.cdex-pro-chart .pro-indicator-options{display:flex;flex-wrap:wrap;gap:5px;padding-top:8px}
-.cdex-pro-chart .pro-indicator-options button{display:inline-flex;align-items:center;gap:5px;padding:6px 8px;border:1px solid #27394c;border-radius:4px;background:#0b1521;color:#9eb1c5;font-size:9px;cursor:pointer}
-.cdex-pro-chart .pro-indicator-options button.selected{background:#15334a;border-color:#59c9e7;color:#b9f0fb}
-.cdex-pro-chart .pro-drawing-overlay{pointer-events:none}
-@media(max-width:600px){.cdex-pro-chart .pro-ema-row{grid-template-columns:18px 25px 1fr 65px 60px 25px;gap:5px}}
+/* Scoped chart workspace. Old pro-chart/SVG height cascades no longer control this chart. */
+.pc-chart{min-width:0;width:100%;background:#07111d;color:#dce7f3;border:1px solid #26394d;border-radius:6px;isolation:isolate;font-size:12px;outline-offset:2px}
+.pc-chart button,.pc-chart input,.pc-chart select{font:inherit;color:inherit;background:#101e2e;border:1px solid #34475d;border-radius:4px;padding:7px 9px;min-height:34px}
+.pc-chart button{cursor:pointer}.pc-chart button:hover,.pc-chart button:focus-visible{border-color:#59c9e7}.pc-chart button[aria-pressed=true]{background:#153b4e;border-color:#59c9e7}.pc-chart button:disabled{opacity:.4;cursor:default}
+.pc-header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px}.pc-header strong{font-size:14px}.pc-header small{display:block;margin-top:6px;color:#a9bdcf;font-variant-numeric:tabular-nums;line-height:1.7;overflow-wrap:anywhere}
+.pc-actions,.pc-controls,.pc-controls>div,.pc-tools{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.pc-controls{padding:8px;border-block:1px solid #26394d;justify-content:space-between}.pc-tools{padding:8px;border-block:1px solid #26394d}.pc-tools button{font-size:11px;min-height:34px}
+.pc-studies{display:flex;flex-wrap:wrap;gap:6px;padding:6px;max-height:160px;overflow:auto}.pc-studies>span{display:flex;align-items:center;flex-wrap:wrap;gap:5px;border:1px solid #26394d;padding:3px;border-radius:4px;max-width:100%}.pc-studies small{color:#9eb1c5;font-size:10px;overflow-wrap:anywhere}.pc-studies button{padding:3px 6px;min-height:28px}
+.pc-status{padding:6px 10px;color:#a9bdcf;line-height:1.6;min-height:32px}.pc-host{position:relative;width:100%;min-width:0;overscroll-behavior:contain}.pc-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:8px;font-size:10px;color:#91a4b8;line-height:1.6}
+.pc-manager{padding:12px;border-bottom:1px solid #34475d}.pc-manager header{display:flex;justify-content:space-between;align-items:center}.pc-manager h3{margin:0}.pc-manager>input{width:100%;margin:8px 0}.pc-manager>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:5px;max-height:280px;overflow:auto}.pc-manager>div>div{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:5px}.pc-manager label{display:flex;align-items:center;gap:6px}.pc-manager input[type=checkbox]{min-height:20px;width:18px;height:18px}
+.pc-modal{position:fixed;inset:0;z-index:10000;background:#020812bb;display:grid;place-items:center;padding:12px}.pc-modal>section{width:min(540px,100%);max-height:90dvh;overflow:auto;padding:16px;background:#101c2a;border:1px solid #52677e;border-radius:8px;box-shadow:0 12px 50px #0009}.pc-modal header{display:flex;justify-content:space-between;align-items:center;gap:10px}.pc-modal h3{margin:0}.pc-modal label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0}.pc-modal input,.pc-modal select{max-width:230px;min-width:0}.pc-modal footer{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.pc-modal fieldset{border:1px solid #34475d;margin-top:12px}.pc-modal p{line-height:1.6}.pc-modal input[type=color]{width:64px}
+.pc-fullscreen{position:fixed!important;inset:0!important;z-index:9999!important;width:100vw!important;height:100dvh!important;overflow:auto!important;border-radius:0}.pc-chart:fullscreen{width:100%;height:100%;overflow:auto}.pc-fullscreen .pc-header{position:sticky;top:0;z-index:3;background:#07111d}
+/* Preserve existing Coin Details composition, but make the chart's own stack unclipped. */
+.coin-detail-page .coin-chart-column:has(.pc-chart){position:relative!important;inset:auto!important;height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important;align-self:start!important}
+.coin-detail-page .coin-chart-panel:has(.pc-chart){position:relative!important;top:auto!important;height:auto!important;min-height:0!important;max-height:none!important;flex:0 0 auto!important;overflow:visible!important}
+.coin-detail-page .coin-detail-layout:has(.pc-chart){height:auto!important;max-height:none!important;overflow:visible!important;align-items:start!important}
+.main-area:has(.pc-chart),.layout:has(.pc-chart),.main-area>.coin-detail-page:has(.pc-chart){height:auto!important;max-height:none!important;overflow:visible!important}
+.pc-chart .tv-lightweight-charts{overscroll-behavior:contain}
+@media(min-width:1101px){.coin-detail-page .coin-chart-panel:has(.pc-chart){position:sticky!important;top:76px!important;z-index:3;max-height:calc(100dvh - 90px)!important;overflow:auto!important;overscroll-behavior:contain}}
+@media(max-width:720px){.pc-chart button{min-height:42px}.pc-tools{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior:contain}.pc-tools button{flex-shrink:0}.pc-header small{font-size:10px}.pc-modal label{flex-wrap:wrap}.pc-modal input,.pc-modal select{max-width:100%}.pc-studies{max-height:140px}}
+/* Crosshair text must not move the canvas beneath an active pointer/touch. */
+.pc-header>div:first-child{flex:1 1 360px;min-width:0}.pc-header small{height:3.4em;overflow:auto}
+@media(max-width:720px){.pc-header>div:first-child{flex-basis:100%}.pc-header small{height:5.1em}}
+/* A sticky token hero otherwise sits on top of the canvas touch target on phones. */
+@media(max-width:1100px){.coin-detail-page:has(.pc-chart) .concept-two-hero{position:relative!important;top:auto!important;inset:auto!important}}
 
-/* Chart sizing and usable indicator panes */
-.cdex-pro-chart .pro-lwc-host{height:430px;min-height:430px;width:100%;}
-.cdex-pro-chart .pro-chart-plot{height:430px;min-height:430px;}
-.cdex-pro-chart .pro-drawing-overlay{height:430px;}
-.cdex-pro-chart .pro-indicator-pane{min-height:150px;grid-template-columns:112px minmax(0,1fr);}
-.cdex-pro-chart .pro-indicator-pane.expanded{min-height:240px;}
-.cdex-pro-chart .pro-pane-chart{height:150px;min-width:0;}
-.cdex-pro-chart .pro-indicator-pane.expanded .pro-pane-chart{height:240px;}
-.cdex-pro-chart .pro-pane-label button{min-height:20px;}
-@media(max-width:720px){.cdex-pro-chart .pro-lwc-host{height:360px;min-height:360px}.cdex-pro-chart .pro-chart-plot{height:360px;min-height:360px}.cdex-pro-chart .pro-drawing-overlay{height:360px}}
-
-/* Searchable professional indicator library */
-.cdex-pro-chart .pro-indicator-search{display:block;width:min(100%,520px);margin:0 0 12px;padding:10px 12px;border:1px solid #2b4057;border-radius:5px;background:#07111d;color:#dce7f3;font-size:11px;outline:none}
-.cdex-pro-chart .pro-indicator-search:focus{border-color:#56b9d9;box-shadow:0 0 0 2px #56b9d922}
-.cdex-pro-chart .pro-indicator-groups section{min-width:0}
-.cdex-pro-chart .pro-indicator-groups button{transition:background .15s,border-color .15s}
-.cdex-pro-chart .pro-indicator-groups button:hover{border-color:#4a8eaa;background:#122b3e;color:#d8f3fb}
-
-/* Responsive full-height chart workspace: price overlays stay on the candle plot; oscillators remain separate panes */
-.cdex-pro-chart .pro-chart-workspace{align-items:stretch;min-height:560px}
-.cdex-pro-chart .pro-chart-stack{min-width:0;width:100%;}
-.cdex-pro-chart .pro-chart-plot{height:560px;min-height:560px;overflow:hidden;}
-.cdex-pro-chart .pro-lwc-host{height:560px;min-height:560px;width:100%;}
-.cdex-pro-chart .pro-drawing-overlay{height:560px;min-height:560px;}
-.cdex-pro-chart .pro-indicator-pane{min-height:180px;grid-template-columns:120px minmax(0,1fr);}
-.cdex-pro-chart .pro-pane-chart{height:180px;min-height:180px;}
-.cdex-pro-chart .pro-indicator-pane.expanded,.cdex-pro-chart .pro-indicator-pane.expanded .pro-pane-chart{min-height:260px;height:260px;}
-@media(max-width:720px){.cdex-pro-chart .pro-chart-workspace{min-height:420px}.cdex-pro-chart .pro-chart-plot,.cdex-pro-chart .pro-lwc-host{height:420px;min-height:420px}.cdex-pro-chart .pro-drawing-overlay{height:420px;min-height:420px}}
-
-/* Final Coin Details viewport layout */
-.cdex-pro-chart{width:100%;min-width:0;}
-.cdex-pro-chart .pro-chart-workspace{display:flex;align-items:stretch;width:100%;min-width:0;}
-.cdex-pro-chart .pro-chart-stack{flex:1 1 auto;width:0;min-width:0;}
-.cdex-pro-chart .pro-chart-plot{height:68vh;min-height:520px;max-height:900px;}
-.cdex-pro-chart .pro-lwc-host{height:68vh;min-height:520px;max-height:900px;width:100%;}
-.cdex-pro-chart .pro-drawing-overlay{height:68vh;min-height:520px;max-height:900px;}
-.cdex-pro-chart .pro-indicator-pane{display:grid;grid-template-columns:120px minmax(0,1fr);min-height:180px;}
-.cdex-pro-chart .pro-pane-chart{height:180px;min-height:180px;}
-.cdex-pro-chart .pro-indicator-pane.expanded,.cdex-pro-chart .pro-indicator-pane.expanded .pro-pane-chart{height:260px;min-height:260px;}
-.cdex-pro-chart .pro-chart-footer{min-height:30px;}
-@media(max-width:720px){.cdex-pro-chart .pro-chart-plot,.cdex-pro-chart .pro-lwc-host,.cdex-pro-chart .pro-drawing-overlay{height:58vh;min-height:420px;max-height:620px}.cdex-pro-chart .pro-indicator-pane{grid-template-columns:78px minmax(0,1fr)}}
-
-/* Explicit vertical stack: main price chart followed by independent indicator panes */
-.cdex-pro-chart .pro-chart-workspace{display:flex;align-items:stretch;min-width:0;overflow:visible}
-.cdex-pro-chart .pro-chart-stack{display:flex;flex:1 1 0;flex-direction:column;width:auto;min-width:0;overflow:visible}
-.cdex-pro-chart .pro-chart-plot{position:relative;display:block;flex:0 0 auto;width:100%;overflow:hidden}
-.cdex-pro-chart .pro-indicator-pane{position:relative;display:grid!important;flex:0 0 auto!important;width:100%;min-width:0;overflow:visible;background:#07111d;border-top:1px solid #26394d}
-.cdex-pro-chart .pro-pane-chart{display:block;width:100%;min-width:0;overflow:hidden}
-.cdex-pro-chart .pro-lwc-host{touch-action:pan-y}
-
-/* Ensure chart drawings render above the Lightweight Charts canvas. */
-.cdex-pro-chart .pro-chart-plot{isolation:isolate;}
-.cdex-pro-chart .pro-lwc-host{position:relative;z-index:1;}
-.cdex-pro-chart .pro-drawing-overlay{position:absolute;inset:0;z-index:5;display:block;}
-
-
-/* CDEX chart enlargement: expanded price plot, sticky controls, and responsive canvas sizing. */
-.cdex-pro-chart{width:100%;min-width:0;overflow:visible}
-.cdex-pro-chart .pro-chart-head{position:sticky;top:0;z-index:30;background:#0b1521}
-.cdex-pro-chart .pro-chart-controls{position:sticky;top:48px;z-index:29;background:#0b1521}
-.cdex-pro-chart .pro-chart-plot{height:76vh;min-height:620px;max-height:980px}
-.cdex-pro-chart .pro-lwc-host{height:76vh;min-height:620px;max-height:980px}
-.cdex-pro-chart .pro-drawing-overlay{height:76vh;min-height:620px;max-height:980px}
-.cdex-pro-chart:not(.chart-expanded) .pro-chart-plot{height:56vh;min-height:460px;max-height:720px}
-.cdex-pro-chart:not(.chart-expanded) .pro-lwc-host{height:56vh;min-height:460px;max-height:720px}
-.cdex-pro-chart:not(.chart-expanded) .pro-drawing-overlay{height:56vh;min-height:460px;max-height:720px}
-.cdex-pro-chart .pro-chart-stack{min-width:0;flex:1 1 auto}
-.cdex-pro-chart .pro-chart-workspace{width:100%;min-width:0;align-items:stretch}
-.cdex-pro-chart .pro-lwc-host{width:100%;min-width:0}
-@media(max-width:720px){
- .cdex-pro-chart .pro-chart-head{top:0}
- .cdex-pro-chart .pro-chart-controls{top:46px}
- .cdex-pro-chart .pro-chart-plot,.cdex-pro-chart .pro-lwc-host,.cdex-pro-chart .pro-drawing-overlay{height:62vh;min-height:440px;max-height:700px}
- .cdex-pro-chart:not(.chart-expanded) .pro-chart-plot,.cdex-pro-chart:not(.chart-expanded) .pro-lwc-host,.cdex-pro-chart:not(.chart-expanded) .pro-drawing-overlay{height:48vh;min-height:360px}
-}
-
-/* Coin details uses document scrolling so the expanded chart and transactions are not clipped. */
-@media(min-width:1101px){
- .layout:has(.coin-detail-page){height:auto!important;min-height:calc(100vh - 100px)!important;overflow:visible!important;align-items:flex-start!important}
- .main-area:has(.coin-detail-page){height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
- .main-area > .coin-detail-page{display:block!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;padding-bottom:24px!important}
- .coin-detail-page .coin-detail-layout{position:relative!important;display:grid!important;grid-template-columns:minmax(0,1fr) 300px!important;align-items:start!important;height:auto!important;min-height:0!important;overflow:visible!important}
- .coin-detail-page .coin-chart-column{display:flex!important;flex-direction:column!important;height:auto!important;min-height:0!important;overflow:visible!important}
- .coin-detail-page .coin-chart-panel{position:relative!important;top:auto!important;flex:0 0 auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
- .coin-detail-page .coin-full-transactions{flex:0 0 auto!important;height:auto!important;min-height:420px!important;overflow:visible!important}
- .coin-detail-page .coin-info-column{position:sticky!important;top:10px!important;align-self:start!important;height:calc(100vh - 20px)!important;max-height:calc(100vh - 20px)!important}
-}
+.pc-range-change{display:block;font-size:10px;color:#91a4b8;margin-top:3px}

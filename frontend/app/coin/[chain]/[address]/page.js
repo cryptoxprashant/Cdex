@@ -16,15 +16,23 @@ const pairAge=value=>{if(!value)return "—";const ms=Date.now()-new Date(value)
 
 export default function Coin(){
   const {chain,address}=useParams();
+  return <CoinPage key={chain+":"+address} chain={chain} address={address}/>;
+}
+
+function CoinPage({chain,address}){
   const [data,setData]=useState(null),[err,setErr]=useState(""),[copied,setCopied]=useState(false),[featured,setFeatured]=useState([]),[featuredOpen,setFeaturedOpen]=useState(false);
   useEffect(()=>{
     fetch(API+"/api/promotions/featured-tokens",{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(rows=>setFeatured(Array.isArray(rows)?rows:[])).catch(()=>setFeatured([]));
   },[]);
   useEffect(()=>{
     if(!chain||!address)return;
-    fetch(API+"/api/pairs/"+encodeURIComponent(chain)+"/"+encodeURIComponent(address),{cache:"no-store"})
+    const controller=new AbortController();let live=true;
+    setData(null);setErr("");
+    fetch(API+"/api/pairs/"+encodeURIComponent(chain)+"/"+encodeURIComponent(address),{cache:"no-store",signal:controller.signal})
       .then(r=>{if(!r.ok)throw Error("Pair not found or API unavailable");return r.json()})
-      .then(setData).catch(e=>setErr(e.message));
+      .then(value=>{if(live&&!controller.signal.aborted)setData(value);})
+      .catch(e=>{if(live&&!controller.signal.aborted)setErr(e.message);});
+    return()=>{live=false;controller.abort();};
   },[chain,address]);
   // Keep the selected base-token USD quote aligned with the shared backend
   // price service. Pair-specific liquidity remains sourced from pair data.

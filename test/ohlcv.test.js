@@ -180,3 +180,12 @@ test("zero-volume candle styling is distinct and never alters OHLC or invents ba
     for (const key of ["time", "open", "high", "low", "close"]) assert.equal(series[i][key], rows[i][key]);
   }
 });
+
+test('swap markers use interval membership, preserve gaps and use calendar-month boundaries', async () => {
+  const {buildTradeMarkers} = await import('../frontend/app/shared/chart-data.mjs');
+  const result = buildTradeMarkers([{time:120},{time:180},{time:300}],[{timestamp:179,kind:'buy'},{timestamp:180000,kind:'sell'},{timestamp:250,kind:'buy'}],'1m',60);
+  assert.equal(result.length,1);assert.equal(result[0].time,120);
+  const jan=Date.UTC(2026,0,1)/1000,feb=Date.UTC(2026,1,1)/1000;
+  const monthly=buildTradeMarkers([{time:jan},{time:feb}],[{timestamp:Date.UTC(2026,0,31,23)/1000,kind:'buy'},{timestamp:feb,kind:'sell'}],'1M',2592000);
+  assert.deepEqual(monthly.map(m=>m.time),[jan,feb]);
+});
