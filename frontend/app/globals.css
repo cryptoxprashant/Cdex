@@ -1825,3 +1825,11 @@ button:disabled{filter:saturate(.55)}
    align-self:start!important;
  }
 }
+
+/* Independent scrolling for the centre chart/activity column and right information rail. */
+@media(min-width:1101px){
+ .coin-detail-page .coin-detail-layout{height:calc(100vh - 184px)!important;min-height:420px!important;overflow:hidden!important;align-items:stretch!important}
+ .coin-detail-page .coin-chart-column{height:100%!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;padding-right:4px!important}
+ .coin-detail-page .coin-info-column{height:100%!important;max-height:100%!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;margin-top:-65px!important;position:relative!important;top:auto!important}
+ .coin-detail-page .coin-chart-panel,.coin-detail-page .coin-full-transactions{overflow:visible!important}
+}
