@@ -1439,7 +1439,7 @@ button:disabled{filter:saturate(.55)}
 
 /* Compact community chat controls; preserve existing sidebar dimensions and alignment. */
 .sidebar .community-dock .cdex-expanded-community-chat .chat-messages{
-  height:230px!important;min-height:190px!important;max-height:260px!important;
+  height:370px!important;min-height:320px!important;max-height:410px!important;
   padding:5px!important;gap:5px!important;
 }
 .sidebar .community-dock .cdex-expanded-community-chat .chat-message-item{
