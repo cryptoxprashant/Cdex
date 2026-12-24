@@ -171,7 +171,7 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
     {!connected ? <>
       <label>Wallet network<select value={paymentNetwork} onChange={e=>setPaymentNetwork(e.target.value)}>
         <option value="ethereum">Ethereum</option><option value="bsc">BNB Smart Chain</option>
-        <option value="polygon">Polygon</option><option value="solana">Solana</option><option value="avalanche">Avalanche C-Chain</option>
+        <option value="polygon">Polygon</option><option value="solana">Solana</option>
       </select></label>
       <button className="wallet-btn" type="button" disabled={busy} onClick={connectAndLoad}><Wallet size={14}/> {busy ? "Checking membership…" : "Connect wallet and open private chat"}</button>
     </> : <>
