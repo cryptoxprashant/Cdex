@@ -78,3 +78,36 @@
 .cdex-pro-chart .pro-chart-plot{isolation:isolate;}
 .cdex-pro-chart .pro-lwc-host{position:relative;z-index:1;}
 .cdex-pro-chart .pro-drawing-overlay{position:absolute;inset:0;z-index:5;display:block;}
+
+
+/* CDEX chart enlargement: expanded price plot, sticky controls, and responsive canvas sizing. */
+.cdex-pro-chart{width:100%;min-width:0;overflow:visible}
+.cdex-pro-chart .pro-chart-head{position:sticky;top:0;z-index:30;background:#0b1521}
+.cdex-pro-chart .pro-chart-controls{position:sticky;top:48px;z-index:29;background:#0b1521}
+.cdex-pro-chart .pro-chart-plot{height:76vh;min-height:620px;max-height:980px}
+.cdex-pro-chart .pro-lwc-host{height:76vh;min-height:620px;max-height:980px}
+.cdex-pro-chart .pro-drawing-overlay{height:76vh;min-height:620px;max-height:980px}
+.cdex-pro-chart:not(.chart-expanded) .pro-chart-plot{height:56vh;min-height:460px;max-height:720px}
+.cdex-pro-chart:not(.chart-expanded) .pro-lwc-host{height:56vh;min-height:460px;max-height:720px}
+.cdex-pro-chart:not(.chart-expanded) .pro-drawing-overlay{height:56vh;min-height:460px;max-height:720px}
+.cdex-pro-chart .pro-chart-stack{min-width:0;flex:1 1 auto}
+.cdex-pro-chart .pro-chart-workspace{width:100%;min-width:0;align-items:stretch}
+.cdex-pro-chart .pro-lwc-host{width:100%;min-width:0}
+@media(max-width:720px){
+ .cdex-pro-chart .pro-chart-head{top:0}
+ .cdex-pro-chart .pro-chart-controls{top:46px}
+ .cdex-pro-chart .pro-chart-plot,.cdex-pro-chart .pro-lwc-host,.cdex-pro-chart .pro-drawing-overlay{height:62vh;min-height:440px;max-height:700px}
+ .cdex-pro-chart:not(.chart-expanded) .pro-chart-plot,.cdex-pro-chart:not(.chart-expanded) .pro-lwc-host,.cdex-pro-chart:not(.chart-expanded) .pro-drawing-overlay{height:48vh;min-height:360px}
+}
+
+/* Coin details uses document scrolling so the expanded chart and transactions are not clipped. */
+@media(min-width:1101px){
+ .layout:has(.coin-detail-page){height:auto!important;min-height:calc(100vh - 100px)!important;overflow:visible!important;align-items:flex-start!important}
+ .main-area:has(.coin-detail-page){height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+ .main-area > .coin-detail-page{display:block!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;padding-bottom:24px!important}
+ .coin-detail-page .coin-detail-layout{position:relative!important;display:grid!important;grid-template-columns:minmax(0,1fr) 300px!important;align-items:start!important;height:auto!important;min-height:0!important;overflow:visible!important}
+ .coin-detail-page .coin-chart-column{display:flex!important;flex-direction:column!important;height:auto!important;min-height:0!important;overflow:visible!important}
+ .coin-detail-page .coin-chart-panel{position:relative!important;top:auto!important;flex:0 0 auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+ .coin-detail-page .coin-full-transactions{flex:0 0 auto!important;height:auto!important;min-height:420px!important;overflow:visible!important}
+ .coin-detail-page .coin-info-column{position:sticky!important;top:10px!important;align-self:start!important;height:calc(100vh - 20px)!important;max-height:calc(100vh - 20px)!important}
+}
