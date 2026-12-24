@@ -18,7 +18,11 @@ const EXPLORERS = {
 };
 const short = value => value ? value.slice(0, 6) + "…" + value.slice(-4) : "—";
 const amount = value => value == null || !Number.isFinite(Number(value)) ? "—" : Number(value).toLocaleString("en-US", { maximumFractionDigits: 6 });
-const usd = value => value == null || !Number.isFinite(Number(value)) ? "—" : "$" + Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const usd = value => value == null || !Number.isFinite(Number(value)) ? "—" : "$" + Number(value).toLocaleString("en-US", { maximumFractionDigits: 6 });
+const positive = (...values) => values.map(Number).find(value => Number.isFinite(value) && value > 0) ?? null;
+const tradedTokenAmount = trade => trade.kind === "buy" ? positive(trade.to_token_amount, trade.from_token_amount) : positive(trade.from_token_amount, trade.to_token_amount);
+const tradeUsdValue = trade => positive(trade.volume_usd, trade.volume_out_usd, trade.volume_in_usd);
+const tradePriceUsd = trade => positive(trade.price_to_usd, trade.price_from_usd, trade.price_usd) ?? (() => { const qty = tradedTokenAmount(trade), value = tradeUsdValue(trade); return qty && value ? value / qty : null; })();
 
 export default function TransactionHistory({ chain, address, apiBase = API }) {
   const [trades, setTrades] = useState([]);
@@ -67,9 +71,9 @@ export default function TransactionHistory({ chain, address, apiBase = API }) {
         <tbody>{trades.map((trade, i) => <tr key={trade.id || trade.tx_hash || i}>
           <td><span className={trade.kind === "buy" ? "trade-kind trade-buy" : trade.kind === "sell" ? "trade-kind trade-sell" : "trade-kind"}>{trade.kind.toUpperCase()}</span></td>
           <td>{trade.timestamp ? new Date(trade.timestamp).toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"}</td>
-          <td>{usd(trade.price_to_usd ?? trade.price_from_usd)}</td>
-          <td>{amount(trade.to_token_amount ?? trade.from_token_amount)}</td>
-          <td>{usd(trade.volume_usd)}</td>
+          <td>{usd(tradePriceUsd(trade))}</td>
+          <td>{amount(tradedTokenAmount(trade))}</td>
+          <td>{usd(tradeUsdValue(trade))}</td>
           <td><code title={trade.wallet || ""}>{short(trade.wallet)}</code></td>
           <td>{trade.tx_hash && EXPLORERS[chain] ? <a href={EXPLORERS[chain] + trade.tx_hash} target="_blank" rel="noreferrer" aria-label="Open transaction in explorer"><ExternalLink size={13}/></a> : "—"}</td>
         </tr>)}</tbody>
