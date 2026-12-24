@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({testDir:'./e2e',testMatch:'asset-icons.spec.mjs',workers:1,timeout:60000,outputDir:'/tmp/cdex-asset-test-results',use:{baseURL:'http://127.0.0.1:3120',trace:'retain-on-failure'},webServer:{env:{NEXT_PUBLIC_CDEX_API_BASE:'https://cdex-backend-staging.onrender.com'},command:'npm run dev -- --hostname 127.0.0.1 --port 3120',url:'http://127.0.0.1:3120',reuseExistingServer:false,timeout:120000}});

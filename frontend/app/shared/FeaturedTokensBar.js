@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import {TokenIcon} from "./AssetIcons";
+import {findTokenArtwork} from "./asset-identity.mjs";
 import { ChevronRight, ChevronDown } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || process.env.NEXT_PUBLIC_CDEX_API_URL || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
 
 export default function FeaturedTokensBar() {
   const [tokens, setTokens] = useState([]);
+  const [artworkPairs,setArtworkPairs]=useState([]);
   const [loaded, setLoaded] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
@@ -22,11 +25,15 @@ export default function FeaturedTokensBar() {
     return () => { live = false; clearInterval(timer); };
   }, []);
 
+  // One bounded existing snapshot read only when promotions need identity-matched art.
+  // No per-token fetches, symbol registry, new provider or market-data mutation.
+  const hasTokens=tokens.length>0;
+  useEffect(()=>{if(!hasTokens)return;const controller=new AbortController();fetch(API+"/api/pairs/all",{signal:controller.signal,cache:"no-store"}).then(r=>r.ok?r.json():[]).then(rows=>{if(!controller.signal.aborted)setArtworkPairs(Array.isArray(rows)?rows:[])}).catch(()=>{});return()=>controller.abort()},[hasTokens]);
+
   const tokenLink = token => token.demo
     ? `/demo-token/${encodeURIComponent(token.slug)}`
     : `/coin/${encodeURIComponent(token.chain || "")}/${encodeURIComponent(token.token_address || "")}`;
   const tokenName = token => token.name || token.token_name || token.project_name || "Featured token";
-  const tokenSymbol = token => (token.symbol || token.token_symbol || tokenName(token)).slice(0, 5).toUpperCase();
   const tokenKey = token => token.demo ? token.slug : token.chain + ":" + token.token_address;
   const frontTokens = tokens.filter((token, index) => token.demo ? index < 14 : (token.placement_tier === "front" || token.placement_tier === "lifetime"));
   const extendedTokens = tokens.filter((token, index) => token.demo ? index >= 14 : token.placement_tier === "extended");
@@ -36,7 +43,7 @@ export default function FeaturedTokensBar() {
       <div className="cdex-featured-list" aria-label="Featured tokens">
         {!tokens.length && <span className="cdex-featured-empty">{loaded ? "No approved featured tokens yet" : "Loading featured tokens…"}</span>}
         {frontTokens.map(token => <Link className="cdex-featured-token" key={tokenKey(token)} href={tokenLink(token)} title={tokenName(token)}>
-          <span className="cdex-featured-avatar">{tokenSymbol(token).slice(0, 2)}</span>
+          <span className="cdex-featured-avatar"><TokenIcon chain={token.chain} address={token.token_address} artwork={findTokenArtwork(artworkPairs,token.chain,token.token_address)} label={tokenName(token)} size={24}/></span>
           <span className="cdex-featured-name">{tokenName(token)}</span><ChevronRight size={12}/>
         </Link>)}
       </div>
@@ -47,7 +54,7 @@ export default function FeaturedTokensBar() {
         <div className="cdex-featured-dropdown-title">All Featured Tokens ({tokens.length}) · Extended List</div>
         <div className="cdex-featured-grid">
           {[...frontTokens, ...extendedTokens].map(token => <Link className="cdex-featured-grid-token" key={tokenKey(token)} href={tokenLink(token)} title={`View details for ${tokenName(token)}`}>
-            <span className="cdex-featured-avatar">{tokenSymbol(token).slice(0, 2)}</span>
+            <span className="cdex-featured-avatar"><TokenIcon chain={token.chain} address={token.token_address} artwork={findTokenArtwork(artworkPairs,token.chain,token.token_address)} label={tokenName(token)} size={24}/></span>
             <span className="cdex-featured-name"><b>{tokenName(token)}</b><small>{token.symbol || token.token_symbol || token.network || token.chain || "Featured"}</small></span>
             <ChevronRight size={13}/>
           </Link>)}

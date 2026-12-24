@@ -91,7 +91,7 @@ export default function TransactionHistory({ chain, address, apiBase = API }) {
     {loading ? <div className="transaction-feed-state">Loading verified on-chain swaps…</div> :
       error ? <div className="transaction-feed-state transaction-feed-error">{error}</div> :
       trades.length === 0 ? <div className="transaction-feed-state">No recent swaps were returned for this pool.</div> :
-      <div className="transaction-table-wrap"><table className="transaction-table">
+      <div className="transaction-table-wrap" role="region" aria-label="Scrollable recent transactions" tabIndex={0}><table className="transaction-table">
         <thead><tr><th>TYPE</th><th>TIME</th><th>PRICE (USD)</th><th>AMOUNT</th><th>USD VALUE</th><th>MAKER</th><th>TX</th></tr></thead>
         <tbody>{trades.map((trade, i) => <tr key={trade.id || trade.tx_hash || i}>
           <td><span className={trade.kind === "buy" ? "trade-kind trade-buy" : trade.kind === "sell" ? "trade-kind trade-sell" : "trade-kind"}>{trade.kind.toUpperCase()}</span></td>

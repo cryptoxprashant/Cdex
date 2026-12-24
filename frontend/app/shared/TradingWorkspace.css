@@ -1,0 +1,25 @@
+/* Only the Coin Details centre workspace; no site-wide sizing or security UI. */
+.trading-workspace{--workspace-height:660px;display:grid;grid-template-rows:minmax(200px,min(var(--chart-share),calc(100% - 168px))) 8px minmax(160px,1fr);height:var(--workspace-height);min-height:460px;min-width:0;overflow:hidden;border:1px solid #263246;background:#0c1420}
+.trading-mobile-tabs{display:none}.trading-chart-slot,.trading-transactions-slot{min-width:0;min-height:0;overflow:hidden}
+.trading-splitter{display:grid;place-items:center;background:#151e2c;cursor:row-resize;touch-action:none;border-block:1px solid #2b394c}.trading-splitter>span{width:36px;height:2px;background:#61758b}.trading-splitter:focus-visible{outline:2px solid #64a4d8;outline-offset:-2px}
+.trading-transactions-slot>.transaction-panel{height:100%!important;min-height:0!important;max-height:none!important;display:flex;flex-direction:column;overflow:hidden!important;margin:0!important;border:0;border-radius:0;padding:0!important}
+.trading-transactions-slot .coin-column-heading{flex:0 0 auto;padding:6px 10px!important;min-height:30px!important;border-bottom:1px solid #283547}
+.trading-transactions-slot .coin-column-heading .eyebrow{display:none}.trading-transactions-slot .coin-side-title{font-size:12px!important;margin:0!important}
+.trading-transactions-slot .transaction-feed{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden}
+.trading-transactions-slot .transaction-feed-toolbar{flex:0 0 auto;font-size:10px;padding:4px 10px}
+.trading-transactions-slot .transaction-table-wrap{flex:1;min-height:0;max-height:none!important;overflow:auto!important;overscroll-behavior:contain;scrollbar-gutter:stable;touch-action:pan-x pan-y}
+.trading-transactions-slot .transaction-table{min-width:660px!important;width:100%}.trading-transactions-slot .transaction-table th{position:sticky;top:0;z-index:1;background:#152031}.trading-transactions-slot .transaction-table th,.trading-transactions-slot .transaction-table td{padding:6px 9px!important;font-size:10px!important;height:27px!important;white-space:nowrap}
+.trading-transactions-slot .transaction-feed-state{overflow:auto;font-size:11px;padding:12px;min-height:0}
+.coin-detail-page .coin-chart-column:has(.trading-workspace){overflow:visible!important;height:auto!important;padding:0!important}
+.coin-detail-page .coin-chart-panel:has(.pc-chart){position:static!important;inset:auto!important;max-height:none!important;height:100%!important;overflow:hidden!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important}
+.trading-chart-slot .coin-chart-panel>.coin-column-heading{display:none}
+@media(min-width:721px){.coin-detail-page .trading-workspace{position:sticky;top:130px}}
+@media(max-width:720px){
+ .trading-workspace{height:600px;min-height:0;grid-template-rows:34px minmax(0,1fr)}
+ .trading-mobile-tabs{display:flex;border-bottom:1px solid #2b394c}.trading-mobile-tabs button{flex:1;background:#111c2d;color:#a8bdd4;border:0;border-bottom:2px solid transparent;font:600 12px sans-serif;min-height:34px}
+ .trading-mobile-tabs button[aria-selected=true]{color:#dceaf8;border-bottom-color:#5b9cd5}
+ .trading-splitter{display:none}.trading-workspace[data-mobile-view=chart] .trading-transactions-slot,.trading-workspace[data-mobile-view=transactions] .trading-chart-slot{display:none}
+ .trading-chart-slot,.trading-transactions-slot{grid-row:2}
+}
+/* The old sticky chart-panel scroll trap must not swallow wheel outside canvas. */
+.coin-detail-page .coin-chart-panel:has(.pc-chart){overscroll-behavior:auto!important}
