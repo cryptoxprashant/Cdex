@@ -26,7 +26,7 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
       if (savedSession && savedWallet && savedNetwork) {
         setSession(savedSession);
         setWallet(savedWallet);
-        setNetwork(savedNetwork);
+        setNetwork(["ethereum", "bsc", "polygon", "solana"].includes(savedNetwork) ? savedNetwork : "ethereum");
       }
     };
     const clearSession = () => {
@@ -120,7 +120,6 @@ export default function CommunityMembershipButton({ tokenChain, tokenAddress, on
       <select value={network} onChange={e=>{setNetwork(e.target.value);setInvoice(null);setError("");setMessage("");}}>
         <option value="ethereum">Ethereum · USDT</option><option value="bsc">BNB Smart Chain · BSC-USD</option>
         <option value="polygon">Polygon · USDT0</option><option value="solana">Solana · USDT SPL</option>
-        <option value="avalanche">Avalanche C-Chain · USDT</option>
       </select>
     </label>
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
