@@ -2,8 +2,9 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createChart,createSeriesMarkers,CandlestickSeries,LineSeries,HistogramSeries} from 'lightweight-charts';
 import {normalizeChartCandles,chartSeriesCandles,candleHistoryNotice,buildTradeMarkers} from './chart-data.mjs';
-import {DEFINITIONS,PANE_KINDS,initialIndicators,study,indicatorPoints,validateSettings} from './chart-indicators.mjs';
+import {DEFINITIONS,PANE_KINDS,initialIndicators,study,indicatorPoints,validateSettings,studyAvailability} from './chart-indicators.mjs';
 import {DRAWING_TOOLS,anchorCount,storageKey,encodeDrawings,decodeDrawings,historyStep,DrawingPrimitive,BandPrimitive,logicalToTime,hitTest,moveDrawing} from './chart-drawings.mjs';
+import {installPriceAxisWheel} from './chart-price-scale.mjs';
 import './MarketChart.css';
 
 const API=(process.env.NEXT_PUBLIC_CDEX_API_BASE||'https://cdex-backend-staging.onrender.com').replace(/\/$/,'');
@@ -44,7 +45,7 @@ function DrawingSettings({drawing,onApply,onClose}){
  <footer><button type="button" onClick={onClose}>Cancel</button><button type="submit">Save drawing</button></footer></form></Dialog>;
 }
 function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
- const root=useRef(null),host=useRef(null),chart=useRef(null),candle=useRef(null),marker=useRef(null),primitive=useRef(null),series=useRef(new Map()),fitKey=useRef(null);
+ const root=useRef(null),host=useRef(null),chart=useRef(null),candle=useRef(null),marker=useRef(null),primitive=useRef(null),series=useRef(new Map()),fitKey=useRef(null),priceWheel=useRef(null);
  const [tf,setTf]=useState('5m'),[response,setResponse]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[trades,setTrades]=useState([]),[tradeStatus,setTradeStatus]=useState('Loading swaps');
  const [configs,setConfigs]=useState(initialIndicators),[manager,setManager]=useState(false),[search,setSearch]=useState(''),[settings,setSettings]=useState(null),[hover,setHover]=useState(null),[crosshair,setCrosshair]=useState(true);
  const [history,setHistory]=useState(historyEmpty),[loaded,setLoaded]=useState(false),[storageError,setStorageError]=useState(''),[tool,setTool]=useState('select'),[selected,setSelected]=useState(null),[draft,setDraft]=useState(null),[editor,setEditor]=useState(null),[clear,setClear]=useState(false),[resetIndicators,setResetIndicators]=useState(false),[full,setFull]=useState(false),[expanded,setExpanded]=useState(true);
@@ -84,13 +85,13 @@ function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
  // Native chart and primitive own all rendering coordinates, including native pane scales.
  useLayoutEffect(()=>{
   const c=createChart(host.current,{width:host.current.clientWidth,height:host.current.clientHeight,layout:{background:{color:'#07111d'},textColor:'#a9bdcf',panes:{separatorColor:'#34475d',separatorHoverColor:'#59c9e7',enableResize:true}},grid:{vertLines:{color:'#142236'},horzLines:{color:'#142236'}},rightPriceScale:{minimumWidth:90,scaleMargins:{top:.08,bottom:.08}},timeScale:{timeVisible:true,secondsVisible:false,minBarSpacing:3,barSpacing:8,rightOffset:3},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true},crosshair:{mode:0}});
-  chart.current=c;candle.current=c.addSeries(CandlestickSeries,{upColor:'#16c784',downColor:'#ea3943',borderUpColor:'#16c784',borderDownColor:'#ea3943',wickUpColor:'#16c784',wickDownColor:'#ea3943',priceFormat:{type:'price',precision:8,minMove:1e-8}});
+  chart.current=c;priceWheel.current=installPriceAxisWheel(host.current,()=>chart.current);candle.current=c.addSeries(CandlestickSeries,{upColor:'#16c784',downColor:'#ea3943',borderUpColor:'#16c784',borderDownColor:'#ea3943',wickUpColor:'#16c784',wickDownColor:'#ea3943',priceFormat:{type:'price',precision:8,minMove:1e-8}});
   marker.current=createSeriesMarkers(candle.current,[]);
   const p=new DrawingPrimitive(()=>latest.current);primitive.current=p;candle.current.attachPrimitive(p);
   const bands=new BandPrimitive(()=>latest.current);candle.current.attachPrimitive(bands);
   const onHover=e=>setHover(typeof e.time==='number'?e.time:null);c.subscribeCrosshairMove(onHover);
   const observer=new ResizeObserver(()=>{if(host.current)c.resize(Math.round(host.current.clientWidth),Math.round(host.current.clientHeight));});observer.observe(host.current);
-  return()=>{observer.disconnect();c.unsubscribeCrosshairMove(onHover);marker.current?.detach();candle.current?.detachPrimitive(p);candle.current?.detachPrimitive(bands);c.remove();chart.current=null;candle.current=null;primitive.current=null;series.current.clear();};
+  return()=>{priceWheel.current?.destroy();priceWheel.current=null;observer.disconnect();c.unsubscribeCrosshairMove(onHover);marker.current?.detach();candle.current?.detachPrimitive(p);candle.current?.detachPrimitive(bands);c.remove();chart.current=null;candle.current=null;primitive.current=null;series.current.clear();};
  },[]);
  useEffect(()=>{
   const c=chart.current;if(!c)return;
@@ -102,7 +103,9 @@ function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
    const handles=outputs.map((output,i)=>c.addSeries(output.histogram?HistogramSeries:LineSeries,{color:i?COLORS[i%COLORS.length]:config.color,lineWidth:config.width,priceLineVisible:false,lastValueVisible:true,...(output.histogram?{priceFormat:{type:'volume'}}:{})},paneIndex));
    series.current.set(config.id,handles);
   }
-  c.panes().forEach((p,i)=>p.setHeight(i?160:expanded?480:320));
+  // Adding an overlay after manual axis zoom must not leave it off-screen.
+  c.panes().forEach((p,i)=>{p.setHeight(i?160:expanded?480:320);p.priceScale('right').setAutoScale(true);});
+  priceWheel.current?.reset();
  },[configs,expanded]);
  useEffect(()=>{
   if(!chart.current)return;const c=chart.current,cs=candle.current;
@@ -119,7 +122,7 @@ function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
     handle.__levels=[config.settings.lower,config.settings.upper].map(price=>handle.createPriceLine({price,color:'#8194aa88',lineWidth:1,lineStyle:2,axisLabelVisible:false}));
    }
   });
-  if(rows.length&&fitKey.current!==key){c.timeScale().setVisibleLogicalRange({from:Math.max(-5,rows.length-100),to:rows.length+4});fitKey.current=key;}
+  if(rows.length&&fitKey.current!==key){c.timeScale().setVisibleLogicalRange({from:Math.max(-5,rows.length-100),to:rows.length+4});fitKey.current=key;c.panes().forEach(p=>p.priceScale('right').setAutoScale(true));priceWheel.current?.reset();}
   primitive.current?.redraw();
  },[rows,report,key,interval,configs,expanded]);
  useEffect(()=>{const c=chart.current;if(!c)return;c.applyOptions({crosshair:{mode:crosshair?0:2},handleScroll:{mouseWheel:tool==='select'||tool==='crosshair',pressedMouseMove:tool==='select'||tool==='crosshair',horzTouchDrag:tool==='select'||tool==='crosshair',vertTouchDrag:false},handleScale:{mouseWheel:tool==='select'||tool==='crosshair',pinch:tool==='select'||tool==='crosshair',axisPressedMouseMove:true}});},[tool,crosshair]);
@@ -175,20 +178,20 @@ function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}
  }}>
  <header className="pc-header"><div><strong>{pairSymbol||'Pool'} · USD {money(rows.at(-1)?.close)}</strong><span className="pc-range-change">{rangeChange===null?'':`${rangeChange>=0?'+':''}${rangeChange.toFixed(2)}% over loaded window (not 24h)`}</span><small>{current?`${new Date(current.time*1000).toISOString().replace('T',' ').slice(0,19)} UTC · O ${money(current.open)} H ${money(current.high)} L ${money(current.low)} C ${money(current.close)} · Volume USD ${current.volume.toLocaleString()}`:'No candle at cursor'}</small></div><div className="pc-actions">
- <button title="Fit data" onClick={()=>{if(rows.length){chart.current?.timeScale().setVisibleLogicalRange({from:Math.max(-5,rows.length-100),to:rows.length+4});chart.current?.panes().forEach(p=>p.priceScale('right').applyOptions({autoScale:true}));}}}>Fit data</button>
+ <button title="Fit data" onClick={()=>{if(rows.length){chart.current?.timeScale().setVisibleLogicalRange({from:Math.max(-5,rows.length-100),to:rows.length+4});chart.current?.panes().forEach(p=>p.priceScale('right').setAutoScale(true));priceWheel.current?.reset();}}}>Fit data</button>
  <button onClick={()=>chart.current?.timeScale().scrollToRealTime()}>Latest</button><button aria-pressed={crosshair} onClick={()=>setCrosshair(x=>!x)}>Crosshair</button><button onClick={()=>setExpanded(x=>!x)}>{expanded?'Reduce height':'Expand height'}</button><button onClick={fullscreen}>{full?'Exit fullscreen':'Fullscreen'}</button></div></header>
  <nav className="pc-controls" aria-label="Chart controls"><div>{TIMEFRAMES.map(t=><button key={t} aria-pressed={tf===t} onClick={()=>setTf(t)}>{t}</button>)}</div><button aria-expanded={manager} onClick={()=>setManager(x=>!x)}>Indicators</button></nav>
  {manager&&<section className="pc-manager" aria-label="Indicator manager"><header><h3>Indicators</h3><button onClick={()=>setManager(false)} aria-label="Close indicator manager">×</button></header><input aria-label="Search indicators" placeholder="Search indicators" value={search} onChange={e=>setSearch(e.target.value)}/><div>{configs.filter(c=>label(c).toLowerCase().includes(search.toLowerCase())).map(c=><div key={c.id}><label><input type="checkbox" aria-label={`Enable ${label(c)}`} checked={c.enabled} onChange={e=>setConfigs(a=>a.map(x=>x.id===c.id?{...x,enabled:e.target.checked}:x))}/>{label(c)}</label><button aria-label={`Settings ${label(c)}`} onClick={()=>setSettings(c)}>Settings</button></div>)}</div><button onClick={()=>setConfigs(a=>a.length>=40?a:[...a,{...initialIndicators()[0],id:crypto.randomUUID(),enabled:true}])}>Add EMA</button><button onClick={()=>setResetIndicators(true)}>Reset indicator settings</button></section>}
  <div className="pc-studies" aria-label="Active indicators">{report.map(({config:c,outputs})=>{
   const i=current?rows.findIndex(r=>r.time===current.time):-1;
-  const unavailable=outputs.find(o=>o.unavailable)?.unavailable,ready=outputs.some(o=>Number.isFinite(o.values[i]));
-  return <span key={c.id}><button aria-label={`Disable ${label(c)}`} onClick={()=>setConfigs(a=>a.map(x=>x.id===c.id?{...x,enabled:false}:x))}>×</button><button onClick={()=>setSettings(c)}>{label(c)}</button><small>{unavailable||(!ready?'Insufficient history / warming up':outputs.map(o=>`${o.title}: ${Number.isFinite(o.values[i])?o.values[i].toPrecision(6):'—'}`).join(' · '))}</small></span>;
+  const explanation=studyAvailability(rows,c.kind,c.settings,outputs,i);
+  return <span key={c.id}><button aria-label={`Disable ${label(c)}`} onClick={()=>setConfigs(a=>a.map(x=>x.id===c.id?{...x,enabled:false}:x))}>×</button><button onClick={()=>setSettings(c)}>{label(c)}</button><small>{explanation||outputs.map(o=>`${o.title}: ${Number.isFinite(o.values[i])?o.values[i].toPrecision(6):'—'}`).join(' · ')}</small></span>;
  })}</div>
  <div className="pc-tools" aria-label="Drawing tools"><button aria-pressed={tool==='select'} onClick={()=>setToolSafe('select')}>Select / pan</button>{Object.entries(DRAWING_TOOLS).map(([id,name])=><button key={id} aria-pressed={tool===id} onClick={()=>setToolSafe(id)}>{name}</button>)}<button disabled={!history.past.length} onClick={undo}>Undo</button><button disabled={!history.future.length} onClick={redo}>Redo</button><button disabled={!selectedDrawing} onClick={()=>setEditor({drawing:selectedDrawing,isNew:false})}>Edit drawing</button><button disabled={!selectedDrawing} onClick={remove}>Delete drawing</button><button disabled={!history.present.length} onClick={()=>setClear(true)}>Clear drawings</button></div>
  <div className="pc-status" role="status">{loading?'Refreshing candles… ':''}{error?`Unable to refresh: ${error}. `:''}{rows.length} candles · {tf} · {tool==='select'?'Drag empty plot to pan; select a drawing or its handles to move it.':`${DRAWING_TOOLS[tool]||'Crosshair'}: ${anchorCount(tool)} anchor(s); drag or tap; Escape cancels.`} {notice}</div>
  {storageError&&<p role="alert">{storageError}</p>}
  <div className="pc-host" ref={host} style={{height:(expanded?480:320)+enabledPanes*160,touchAction:'none'}} onPointerDownCapture={pointerDown} onPointerMoveCapture={pointerMove} onPointerUpCapture={pointerUp} onPointerCancelCapture={()=>{gesture.current=null;anchors.current=[];setDraft(null);}} onDoubleClickCapture={e=>{if(selectedDrawing){stop(e);setEditor({drawing:selectedDrawing,isNew:false});}}}/>
- <footer className="pc-footer"><span>{history.present.length} drawings · local storage per network/pool{loaded?'':' (loading)'}</span><span>{tradeStatus} · {markers.length} candle groups marked</span><span>UTC · indicators use returned observations; gaps are not filled · USD price / USD turnover · wheel: zoom; drag: pan; drag right axis: scale</span></footer>
+ <footer className="pc-footer"><span>{history.present.length} drawings · local storage per network/pool{loaded?'':' (loading)'}</span><span>{tradeStatus} · {markers.length} candle groups marked</span><span>UTC · indicators use returned observations; gaps are not filled · USD price / USD turnover · wheel plot: time zoom; wheel/drag right axis: price scale; Fit data: auto-scale</span></footer>
  {settings&&<Settings config={settings} onRemove={()=>{setConfigs(a=>a.filter(c=>c.id!==settings.id));setSettings(null);}} onClose={()=>setSettings(null)} onApply={value=>setConfigs(a=>a.map(x=>x.id===value.id?value:x))}/>}
  {editor&&<DrawingSettings drawing={editor.drawing} onClose={()=>setEditor(null)} onApply={value=>{commit(editor.isNew?[...history.present,value]:history.present.map(x=>x.id===value.id?value:x));setSelected(value.id);}}/>}
  {resetIndicators&&<Dialog title="Reset indicators?" onClose={()=>setResetIndicators(false)}><p>Restore all indicator presets and defaults? Drawings will not change.</p><footer><button onClick={()=>setResetIndicators(false)}>Cancel</button><button onClick={()=>{setConfigs(initialIndicators());setResetIndicators(false);}}>Confirm reset</button></footer></Dialog>}

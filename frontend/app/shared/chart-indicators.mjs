@@ -127,3 +127,23 @@ export function indicatorPoints(rows, output, interval, timeframe) {
     return [{time,...(finite(value)?{value}: {})}];
   });
 }
+
+export function minimumHistory(kind, settings = {}) {
+  const s = { ...DEFINITIONS[kind], ...settings }, n = s.period || 1;
+  if (kind === 'RSI' || kind === 'MFI' || kind === 'ROC') return n + 1;
+  if (kind === 'MACD') return s.slow + s.signal - 1;
+  if (kind === 'ADX') return 2 * n;
+  if (kind === 'Stochastic') return n + s.smooth + s.signal - 2;
+  if (kind === 'Stochastic RSI') return n + s.stochastic + s.smooth + s.signal - 2;
+  if (kind === 'Ichimoku') return Math.max(s.conversion, s.base, s.span);
+  return n;
+}
+export function studyAvailability(rows, kind, settings, outputs, index = rows.length - 1) {
+  const unavailable = outputs.find(o => o.unavailable)?.unavailable;
+  if (unavailable) return unavailable;
+  const required = minimumHistory(kind, settings);
+  if (rows.length < required) return `Insufficient history: requires ${required} candles; ${rows.length} available.`;
+  if (index < 0) return 'No candle at cursor.';
+  if (!outputs.some(o => Number.isFinite(o.values[index]))) return `Warming up at cursor: requires ${required} candles; ${index + 1} observations through cursor (${rows.length} available).`;
+  return '';
+}
