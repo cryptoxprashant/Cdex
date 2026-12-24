@@ -91,7 +91,7 @@ export default function MarketChart({chain,address,pairSymbol,apiBase=API}){
  emaItems.filter(x=>x.visible).forEach(x=>add(ema(rows.map(r=>r.close),x.period),x.color,x.width));
  overlays.forEach(name=>calcOverlay(name,rows).forEach((vals,i)=>{const color=name==="Bollinger Bands"?["#3b9ee8","#8ab9e8","#3b9ee8"][i]:name==="Ichimoku Cloud"?["#31c48d","#e879f9","#f6c85f"][i]:name.startsWith("Supertrend")?"#20c997":name==="VWAP"?"#24d6a4":COLORS[OVERLAYS.indexOf(name)%COLORS.length];add(vals,color,name==="Bollinger Bands"?1.8:2.2,name==="Bollinger Bands"&&i!==1?2:0)}));
  if(rows.length>1){const fitKey=`${chain}:${address}:${tf}`;if(fitKeyRef.current!==fitKey){c.timeScale().fitContent();fitKeyRef.current=fitKey;}c.timeScale().applyOptions({barSpacing:8,minBarSpacing:3,rightOffset:2});}
- },[rows,overlays,emaItems,chain,address,tf]);
+ },[rows,overlays,emaItems,chain,address,tf,pricePrecision]);
  const toggleOverlay=n=>setOverlays(a=>a.includes(n)?a.filter(x=>x!==n):[...a,n]);
  const togglePane=n=>setPanes(a=>a.includes(n)?a.filter(x=>x!==n):[...a,n]);
  useEffect(()=>{setIndicatorOpen(false);setOverlays([]);setPanes([]);setDrawings([]);setPending(null);setPreview(null);setSelected(-1);setEmaItems([{id:1,period:9,color:"#f6c85f",width:3,visible:false},{id:2,period:20,color:"#42a5f5",width:3,visible:false}]);setNextEma(3)},[chain,address]);
