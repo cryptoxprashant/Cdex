@@ -5,6 +5,7 @@ import { connectAndAuthenticate, post } from "./CommerceOrderButton";
 import { MessageCircle, RefreshCw, Send, Reply, Wallet } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
+const chronological = rows => [...rows].sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || Number(a.id) - Number(b.id));
 
 export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessGranted }) {
   const [paymentNetwork, setPaymentNetwork] = useState("ethereum");
@@ -46,7 +47,7 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
         const profileResponse = await fetch(API + "/api/community/profile", { headers: { Authorization: "Bearer " + savedSession }, cache: "no-store" });
         const profile = await profileResponse.json().catch(() => ({}));
         if (!profileResponse.ok) throw new Error(profile.error || "Unable to load your chat nickname");
-        setMessages(Array.isArray(data) ? data : []); setConnected(true); setNickname(profile.nickname || ""); setNicknameDraft(profile.nickname || ""); setEditingNickname(!profile.nickname); onAccessGranted?.();
+        setMessages(chronological(Array.isArray(data) ? data : [])); setConnected(true); setNickname(profile.nickname || ""); setNicknameDraft(profile.nickname || ""); setEditingNickname(!profile.nickname); onAccessGranted?.();
       } catch (e) {
         if (cancelled) return;
         setConnected(false); setMessages([]); setError(e.message || "Wallet session expired. Reconnect to continue.");
