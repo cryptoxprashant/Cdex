@@ -13,7 +13,7 @@ export const PAYMENT_CHAINS = Object.freeze({
   },
   polygon: {
     chainId: 137, rpc: () => process.env.POLYGON_RPC_URL || "https://polygon-rpc.com",
-    token: "0xc2132D05D31c914a87C6611C10748AEb04B58E8F",
+    token: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F",
     receiver: process.env.CDEX_POLYGON_USDT_RECEIVER || "0xA2526569bEd3969c2fD0f2dC3bf5ec0Ff3255b5E",
     decimals: 6, confirmations: 128, symbol: "USDT0"
   },
@@ -28,7 +28,14 @@ export const PAYMENT_CHAINS = Object.freeze({
 export function matchesPaymentConfig(chain, invoice) {
   const config = PAYMENT_CHAINS[chain];
   const receiver = config?.receiver;
-  return Boolean(config &&
-    invoice.token_contract === (config.token || config.mint) &&
-    invoice.receiver_address === receiver);
+  if (!config || !invoice) return false;
+  const expectedToken = config.token || config.mint;
+  if (config.chainId) {
+    // EVM address casing is not identity; keep historical invoices compatible.
+    const equalAddress = (a, b) => typeof a === "string" && typeof b === "string" &&
+      /^0x[0-9a-f]{40}$/i.test(a) && /^0x[0-9a-f]{40}$/i.test(b) &&
+      a.toLowerCase() === b.toLowerCase();
+    return equalAddress(invoice.token_contract, expectedToken) && equalAddress(invoice.receiver_address, receiver);
+  }
+  return invoice.token_contract === expectedToken && invoice.receiver_address === receiver;
 }
