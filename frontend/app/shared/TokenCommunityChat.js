@@ -16,6 +16,10 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
+  const [nickname, setNickname] = useState("");
+  const [nicknameDraft, setNicknameDraft] = useState("");
+  const [editingNickname, setEditingNickname] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
 
   // Reuse the signed wallet session across token-room changes.
   useEffect(() => {
@@ -24,7 +28,7 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
       const savedSession = window.localStorage.getItem("cdex_wallet_session") || "";
       const savedWallet = window.localStorage.getItem("cdex_wallet_address") || "";
       if (!savedSession || !savedWallet) {
-        setSession(""); setWallet(""); setConnected(false); setMessages([]);
+        setSession(""); setWallet(""); setConnected(false); setMessages([]); setNickname(""); setNicknameDraft(""); setEditingNickname(false);
         return;
       }
       setSession(savedSession); setWallet(savedWallet); setBusy(true); setError("");
@@ -34,7 +38,10 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || "Private community access denied");
         if (cancelled) return;
-        setMessages(Array.isArray(data) ? data : []); setConnected(true); onAccessGranted?.();
+        const profileResponse = await fetch(API + "/api/community/profile", { headers: { Authorization: "Bearer " + savedSession }, cache: "no-store" });
+        const profile = await profileResponse.json().catch(() => ({}));
+        if (!profileResponse.ok) throw new Error(profile.error || "Unable to load your chat nickname");
+        setMessages(Array.isArray(data) ? data : []); setConnected(true); setNickname(profile.nickname || ""); setNicknameDraft(profile.nickname || ""); setEditingNickname(!profile.nickname); onAccessGranted?.();
       } catch (e) {
         if (cancelled) return;
         setConnected(false); setMessages([]); setError(e.message || "Wallet session expired. Reconnect to continue.");
@@ -105,6 +112,10 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Private community access denied");
     setMessages(Array.isArray(data) ? data : []);
+    const profileResponse = await fetch(API + "/api/community/profile", { headers: { Authorization: `Bearer ${activeSession}` }, cache: "no-store" });
+    const profile = await profileResponse.json().catch(() => ({}));
+    if (!profileResponse.ok) throw new Error(profile.error || "Unable to load your chat nickname");
+    setNickname(profile.nickname || ""); setNicknameDraft(profile.nickname || ""); setEditingNickname(!profile.nickname);
     setConnected(true);
     onAccessGranted?.();
   }
@@ -128,9 +139,21 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
     finally { setBusy(false); }
   }
 
+  async function saveNickname() {
+    const value = nicknameDraft.trim().replace(/\s+/g, " ");
+    if (value.length < 2 || value.length > 24) { setError("Choose a nickname between 2 and 24 characters."); return; }
+    setProfileBusy(true); setError("");
+    try {
+      const response = await fetch(API + "/api/community/profile", { method: "PUT", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session }, body: JSON.stringify({ nickname: value }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Unable to save nickname");
+      setNickname(data.nickname); setNicknameDraft(data.nickname); setEditingNickname(false);
+    } catch (e) { setError(e.message); } finally { setProfileBusy(false); }
+  }
+
   async function sendMessage() {
     const text = body.trim();
-    if (!text || !session) return;
+    if (!text || !session || !nickname || editingNickname) return;
     setBusy(true); setError("");
     try {
       await post(`/api/community/${encodeURIComponent(tokenChain)}/${encodeURIComponent(tokenAddress)}/messages`, {
@@ -145,8 +168,8 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
 
   return <section className="panel chat-panel cdex-expanded-community-chat" style={{ marginTop: 10, minHeight: 620, padding: 18, width: "100%", display: "flex", flexDirection: "column" }}>
     <div className="eyebrow">MEMBERS AREA</div>
-    <h2><MessageCircle size={18} style={{ verticalAlign: "middle" }}/> Member chat room</h2>
-    <p className="muted">Private room for this token. Access is checked by the backend on every request.</p>
+    <h2><MessageCircle size={18} style={{ verticalAlign: "middle" }}/> Token Community</h2>
+    <p className="muted">Private member group chat</p>
     {!connected ? <>
       <label>Wallet network<select value={paymentNetwork} onChange={e=>setPaymentNetwork(e.target.value)}>
         <option value="ethereum">Ethereum</option><option value="bsc">BNB Smart Chain</option>
@@ -154,21 +177,20 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
       </select></label>
       <button className="wallet-btn" type="button" disabled={busy} onClick={connectAndLoad}><Wallet size={14}/> {busy ? "Checking membership…" : "Connect wallet and open private chat"}</button>
     </> : <>
-      <div className="muted">Connected: {wallet}</div>
+      {editingNickname ? <div className="community-nickname-setup"><strong>Choose your chat nickname</strong><p className="muted">Other members see this name instead of your wallet address. You can change it anytime.</p><input value={nicknameDraft} onChange={e=>setNicknameDraft(e.target.value)} maxLength={24} placeholder="Enter nickname (2–24 characters)"/><button className="wallet-btn" type="button" disabled={profileBusy} onClick={saveNickname}>{profileBusy ? "Saving…" : "Save nickname and enter chat"}</button></div> : <div className="community-chat-toolbar"><span className="community-current-name">{nickname}</span><button className="outline-btn" type="button" onClick={()=>setEditingNickname(true)}>Change nickname</button><button className="outline-btn" type="button" disabled={busy} onClick={refresh}><RefreshCw size={14}/> Refresh</button></div>}
       <div style={{ display: "flex", gap: 8, margin: "10px 0" }}>
         <button className="outline-btn" type="button" disabled={busy} onClick={refresh}><RefreshCw size={14}/> Refresh messages</button>
       </div>
-      <div className="chat-messages" style={{ display: "flex", flexDirection: "column", gap: 0, height: 480, minHeight: 480, maxHeight: 620, overflowY: "auto", padding: "8px 14px", background: "#080f19", border: "1px solid #203247", borderRadius: 8 }}>
+      {!editingNickname && <div className="chat-messages cdex-whatsapp-chat" style={{ display: "flex", flexDirection: "column", gap: 0, height: 420, minHeight: 300, maxHeight: 520, overflowY: "auto", padding: "10px", background: "#08131b", border: "1px solid #203247", borderRadius: 8 }}>
         {messages.length === 0 ? <p className="muted">No messages yet. Start the conversation.</p> : messages.map(message => <article key={message.id} className="chat-message-item" style={{ background: "transparent", padding: "12px 4px", borderRadius: 0, borderBottom: "1px solid #203247" }}>
-          <div className="muted" style={{ fontSize: 12 }}>{message.wallet_address} · {new Date(message.created_at).toLocaleString()}</div>
+          <div className="cdex-chat-message-head"><strong>{message.nickname || "CDEX Member"}</strong><time>{new Date(message.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</time></div>
           {message.reply_to_id && <div className="muted">Reply to message #{message.reply_to_id}</div>}
           <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.body}</p>
           <button className="outline-btn" type="button" onClick={() => setReplyTo({ id: message.id, body: message.body })}><Reply size={13}/> Reply</button>
         </article>)}
-      </div>
-      {replyTo && <div className="notice">Replying to message #{replyTo.id}: {replyTo.body.slice(0,100)} <button type="button" className="outline-btn" onClick={() => setReplyTo(null)}>Cancel</button></div>}
-      <label style={{ marginTop: "auto" }}>Message<textarea rows={3} maxLength={2000} value={body} onChange={e=>setBody(e.target.value)} placeholder="Write a message for this token's members…"/></label>
-      <button className="wallet-btn" type="button" disabled={busy || !body.trim()} onClick={sendMessage}><Send size={14}/> Send message</button>
+      </div>}
+      {!editingNickname && replyTo && <div className="notice">Replying to message #{replyTo.id}: {replyTo.body.slice(0,100)} <button type="button" className="outline-btn" onClick={() => setReplyTo(null)}>Cancel</button></div>}
+      {!editingNickname && <div className="cdex-chat-composer"><textarea rows={2} maxLength={2000} value={body} onChange={e=>setBody(e.target.value)} placeholder="Message group…"/> <button className="wallet-btn" type="button" disabled={busy || !body.trim()} onClick={sendMessage}><Send size={14}/></button></div>}
     </>}
     {error && <div className="notice warning" role="alert">{error}</div>}
     
