@@ -19,7 +19,7 @@ test('actual upsert SQL preserves change time and incomplete resources do not to
     assert.deepEqual(await savePool({ id: 'solana' }, pool, [], db), { saved: true, changed: false });
     let after = (await db.query('SELECT * FROM pairs')).rows[0];
     assert.equal(String(before.last_updated), String(after.last_updated));
-    assert.ok(new Date(after.market_checked_at) >= new Date(before.market_checked_at));
+    assert.equal(String(after.market_checked_at), String(before.market_checked_at), 'unchanged fetch does not rewrite stored timestamps');
     before = after;
     const invalid = { attributes: { ...pool.attributes, reserve_in_usd: null } };
     assert.deepEqual(await savePool({ id: 'solana' }, invalid, [], db), { saved: false, changed: false });
@@ -39,5 +39,10 @@ test('actual upsert SQL preserves change time and incomplete resources do not to
     assert.deepEqual(await savePoolBatch({ id: 'solana' }, batch, [], counted), { saved: 2, changed: 2 });
     assert.equal(statements, 1, 'duplicate batch resources issue one atomic statement');
     assert.equal((await db.query('SELECT pair_address FROM pairs')).rows.length, 3);
+    await db.exec('BEGIN');
+    try {
+      assert.deepEqual(await savePool({ id: 'solana' }, pool, [], db), { saved: true, changed: true });
+      assert.deepEqual(await savePool({ id: 'solana' }, pool, [], db), { saved: true, changed: false }, 'same PostgreSQL NOW value does not falsely report a change');
+    } finally { await db.exec('ROLLBACK'); }
   } finally { await db.close(); }
 });

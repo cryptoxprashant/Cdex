@@ -68,6 +68,7 @@ function includedResource(included, relationship) {
 
 function numeric(value) {
   if (value === null || value === undefined || value === "") return null;
+  if (!["number", "string"].includes(typeof value) || String(value).trim() === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -184,13 +185,15 @@ export async function savePoolBatch(network, resources, included = [], database 
       dex_id = COALESCE(EXCLUDED.dex_id, pairs.dex_id),
       pair_url = COALESCE(EXCLUDED.pair_url, pairs.pair_url),
       market_checked_at = NOW(),
-      last_updated = CASE
-        WHEN ROW(pairs.liquidity_usd, pairs.price_usd, pairs.token0_price_usd, pairs.token1_price_usd, pairs.volume_24h_usd, pairs.price_change_5m, pairs.price_change_1h, pairs.price_change_6h, pairs.price_change_24h, pairs.buys_24h, pairs.sells_24h, pairs.fdv_usd, pairs.market_cap_usd)
-        IS DISTINCT FROM ROW(COALESCE(EXCLUDED.liquidity_usd, pairs.liquidity_usd), COALESCE(EXCLUDED.price_usd, pairs.price_usd), COALESCE(EXCLUDED.token0_price_usd, pairs.token0_price_usd), COALESCE(EXCLUDED.token1_price_usd, pairs.token1_price_usd), COALESCE(EXCLUDED.volume_24h_usd, pairs.volume_24h_usd), COALESCE(EXCLUDED.price_change_5m, pairs.price_change_5m), COALESCE(EXCLUDED.price_change_1h, pairs.price_change_1h), COALESCE(EXCLUDED.price_change_6h, pairs.price_change_6h), COALESCE(EXCLUDED.price_change_24h, pairs.price_change_24h), COALESCE(EXCLUDED.buys_24h, pairs.buys_24h), COALESCE(EXCLUDED.sells_24h, pairs.sells_24h), COALESCE(EXCLUDED.fdv_usd, pairs.fdv_usd), COALESCE(EXCLUDED.market_cap_usd, pairs.market_cap_usd))
-        THEN NOW() ELSE pairs.last_updated END
-    RETURNING market_checked_at = last_updated AS changed`, values
+      last_updated = NOW()
+    WHERE ROW(pairs.token0_address, pairs.token1_address, pairs.token0_symbol, pairs.token1_symbol, pairs.token0_image_url, pairs.token1_image_url, pairs.liquidity_usd, pairs.price_usd, pairs.token0_price_usd, pairs.token1_price_usd, pairs.volume_24h_usd, pairs.price_change_5m, pairs.price_change_1h, pairs.price_change_6h, pairs.price_change_24h, pairs.buys_24h, pairs.sells_24h, pairs.fdv_usd, pairs.market_cap_usd, pairs.pair_created_at, pairs.dex_id, pairs.pair_url)
+      IS DISTINCT FROM ROW(COALESCE(EXCLUDED.token0_address, pairs.token0_address), COALESCE(EXCLUDED.token1_address, pairs.token1_address), COALESCE(EXCLUDED.token0_symbol, pairs.token0_symbol), COALESCE(EXCLUDED.token1_symbol, pairs.token1_symbol), COALESCE(EXCLUDED.token0_image_url, pairs.token0_image_url), COALESCE(EXCLUDED.token1_image_url, pairs.token1_image_url), COALESCE(EXCLUDED.liquidity_usd, pairs.liquidity_usd), COALESCE(EXCLUDED.price_usd, pairs.price_usd), COALESCE(EXCLUDED.token0_price_usd, pairs.token0_price_usd), COALESCE(EXCLUDED.token1_price_usd, pairs.token1_price_usd), COALESCE(EXCLUDED.volume_24h_usd, pairs.volume_24h_usd), COALESCE(EXCLUDED.price_change_5m, pairs.price_change_5m), COALESCE(EXCLUDED.price_change_1h, pairs.price_change_1h), COALESCE(EXCLUDED.price_change_6h, pairs.price_change_6h), COALESCE(EXCLUDED.price_change_24h, pairs.price_change_24h), COALESCE(EXCLUDED.buys_24h, pairs.buys_24h), COALESCE(EXCLUDED.sells_24h, pairs.sells_24h), COALESCE(EXCLUDED.fdv_usd, pairs.fdv_usd), COALESCE(EXCLUDED.market_cap_usd, pairs.market_cap_usd), COALESCE(EXCLUDED.pair_created_at, pairs.pair_created_at), COALESCE(EXCLUDED.dex_id, pairs.dex_id), COALESCE(EXCLUDED.pair_url, pairs.pair_url))
+      OR pairs.liquidity_status IS DISTINCT FROM EXCLUDED.liquidity_status
+    RETURNING TRUE AS changed`, values
   );
-  return { saved: result.rows.length, changed: result.rows.filter(row => row.changed).length };
+  // PostgreSQL returns no row on an unchanged ON CONFLICT WHERE branch.
+  // A validated unchanged row is still a successful observation, not an error.
+  return { saved: rows.length, changed: result.rows.length };
 }
 
 async function discoverNetworkPools(network) {

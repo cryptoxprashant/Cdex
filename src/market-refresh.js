@@ -80,6 +80,11 @@ export function createRefreshTracker({ now = Date.now, maxPools = 2000 } = {}) {
         committed.add(key);
         const successfulAt = new Date(now()).toISOString();
         put(key, { ...entry, state: 'success', last_successful_at: successfulAt,
+          optional_fields: {
+            market_cap_usd: a.market_cap_usd == null ? 'unknown_or_retained' : 'returned',
+            transactions_h24: a.transactions?.h24 == null ? 'unknown_or_retained' : 'returned',
+            price_change_h24: a.price_change_percentage?.h24 == null ? 'unknown_or_retained' : 'returned'
+          },
           last_data_update_at: result.changed ? successfulAt : entry?.last_data_update_at || null,
           nextDue: now() + refreshDelay({ ...row, volume_24h_usd: a.volume_usd.h24 }, now()) });
         stats.last_successful_at = successfulAt;
@@ -104,7 +109,9 @@ export function createRefreshTracker({ now = Date.now, maxPools = 2000 } = {}) {
       scope: 'process_local_observation', last_attempted_at: entry?.last_attempted_at || null,
       last_successful_at: entry?.last_successful_at || null, last_data_update_at: entry?.last_data_update_at || null,
       state: !entry ? 'unknown' : entry.state,
-      stale: !Number.isFinite(age) || age > refreshDelay(row, now()),
+      refresh_target_ms: refreshDelay(row, now()),
+      stale: entry?.state !== 'success' || !Number.isFinite(age) || age < 0 || age >= refreshDelay(row, now()),
+      field_scope: 'price_liquidity_volume_only', optional_fields: entry?.optional_fields || null,
       legacy_checked_at_is_not_proof_of_success: true
     } };
   }

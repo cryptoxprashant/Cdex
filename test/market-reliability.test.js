@@ -144,3 +144,17 @@ test('adaptive periods prioritize young and active, never infer inactivity from 
   assert.equal(refreshDelay({ volume_24h_usd: 1 }, now), 3600000);
   assert.equal(refreshDelay({ volume_24h_usd: 0 }, now), 86400000);
 });
+
+test('recent failure is stale even when previous success was within its TTL',async()=>{
+ let clock=Date.parse('2026-12-24T00:00:00Z');
+ const t=createRefreshTracker({now:()=>clock});
+ await t.refresh({chain:'solana',rows:[row('A')],request:async()=>({data:[resource('A')]}),save});
+ assert.equal(t.freshness(row('A')).market_freshness.stale,false);
+ // Retry after due time at the volume-derived horizon; previous success is retained.
+ clock+=3600001;
+ const inactiveRow={...row('A'),volume_24h_usd:0};
+ await t.refresh({chain:'solana',rows:[inactiveRow],request:async()=>({data:[]}),save});
+ const f=t.freshness(inactiveRow).market_freshness;
+ assert.equal(f.state,'missing');assert.equal(f.stale,true);assert.equal(f.refresh_target_ms,86400000);
+ assert.equal(f.optional_fields.transactions_h24,'unknown_or_retained');
+});
