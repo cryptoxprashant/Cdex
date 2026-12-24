@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 
 const API = (process.env.NEXT_PUBLIC_CDEX_API_BASE || "https://cdex-backend-staging.onrender.com").replace(/\/$/, "");
@@ -15,7 +15,7 @@ const EXPLORERS = {
   optimism: "https://optimistic.etherscan.io/tx/",
   fantom: "https://sonicscan.org/tx/",
   tron: "https://tronscan.org/#/transaction/",
-  robinhood: "https://explorer.robinhoodchain.com/tx/",
+  robinhood: "https://robinhoodchain.blockscout.com/tx/",
   sui: "https://suiscan.xyz/mainnet/tx/",
   ton: "https://tonviewer.com/transaction/",
   aptos: "https://explorer.aptoslabs.com/txn/",
@@ -34,9 +34,10 @@ export default function TransactionHistory({ chain, address, apiBase = API }) {
   const [trades, setTrades] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const hasLoaded = useRef(false);
 
   async function load(signal) {
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     setError("");
     try {
       const response = await fetch(`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/trades?limit=50`, { cache: "no-store", signal });
@@ -47,9 +48,11 @@ export default function TransactionHistory({ chain, address, apiBase = API }) {
         throw new Error((body.error || "Unable to load swap history.") + statuses + detail);
       }
       setTrades(Array.isArray(body.trades) ? body.trades : []);
+      hasLoaded.current = true;
     } catch (e) {
       if (e.name !== "AbortError") {
-        setTrades([]);
+        if (!hasLoaded.current) setTrades([]);
+        hasLoaded.current = true;
         setError(e.message || "Unable to load swap history.");
       }
     } finally {
