@@ -1,3 +1,4 @@
+import { submitCommunityPayment } from "./community-payment.js";
 import crypto from "node:crypto";
 import {
   JsonRpcProvider,
@@ -498,50 +499,16 @@ export function registerPaymentRoutes(app) {
       return res.status(400).json({ error: "A valid transaction hash or signature is required" });
     }
 
-    let invoiceResult;
     try {
-      invoiceResult = await pool.query(
-        `SELECT * FROM payment_invoices
-         WHERE id=$1 AND wallet_address=$2 AND chain=$3 AND purpose='community_membership'`,
-        [req.params.id, req.walletSession.wallet_address, req.walletSession.chain]
-      );
+      const result = await submitCommunityPayment({
+        database: pool, invoiceId: req.params.id,
+        wallet: req.walletSession.wallet_address, chain: req.walletSession.chain,
+        txHash: submittedTxHash
+      });
+      res.json(result);
     } catch (error) {
-      return res.status(500).json({ error: "Unable to load payment invoice" });
+      res.status(error.status || 400).json({ status: "pending", error: error.message });
     }
-    if (!invoiceResult.rows.length) return res.status(404).json({ error: "Invoice not found" });
-    const invoice = invoiceResult.rows[0];
-    const txHash = ["ethereum", "bsc", "polygon", "avalanche"].includes(invoice.chain)
-      ? submittedTxHash.toLowerCase()
-      : submittedTxHash;
-    if (invoice.tx_hash && invoice.tx_hash !== txHash) return res.status(409).json({ error: "A transaction has already been submitted for this invoice. Contact CDEX admin if it needs correction." });
-    if (invoice.status === "paid") {
-      if (invoice.tx_hash !== txHash) {
-        return res.status(409).json({ error: "Invoice was already paid with a different transaction" });
-      }
-      return res.json({ status: "paid", expires_at: invoice.membership_expires_at });
-    }
-    if (new Date(invoice.expires_at) < new Date()) return res.status(410).json({ error: "Invoice expired" });
-
-    try {
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        const locked = await client.query(
-          "SELECT * FROM payment_invoices WHERE id=$1 AND wallet_address=$2 AND chain=$3 AND status='pending' AND expires_at > NOW() FOR UPDATE",
-          [invoice.id, invoice.wallet_address, invoice.chain]
-        );
-        if (!locked.rows.length) throw new Error("Invoice expired or is no longer pending");
-        const duplicate = await client.query(
-          "SELECT id FROM payment_invoices WHERE chain=$1 AND lower(tx_hash)=lower($2) AND id<>$3 LIMIT 1",
-          [invoice.chain, txHash, invoice.id]
-        );
-        if (duplicate.rows.length) throw new Error("This transaction has already been submitted for another invoice");
-        await client.query("UPDATE payment_invoices SET tx_hash=$2 WHERE id=$1", [invoice.id, txHash]);
-        await client.query("COMMIT");
-        res.json({ status: "submitted_for_review", message: "Transaction submitted. Community access starts only after admin approval." });
-      } catch (error) { await client.query("ROLLBACK"); throw error; }
-      finally { client.release(); }
-    } catch (error) { res.status(400).json({ status: "pending", error: error.message }); }
   });
 
   app.get("/api/community/me", requireWalletSession, async (req, res) => {
