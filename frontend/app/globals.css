@@ -1413,3 +1413,24 @@ button:disabled{filter:saturate(.55)}
 .sidebar .nav-list-compact a[href="/orders"]{margin-top:1px}
 .sidebar .side-networks{margin-top:5px}
 .sidebar .side-networks>.nav-label{margin-top:7px}
+
+
+/* WhatsApp-inspired CDEX private group chat */
+.cdex-expanded-community-chat{background:#0b1721!important;border:1px solid #203849!important;border-radius:12px!important}
+.cdex-expanded-community-chat .community-chat-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:9px 0 12px}
+.cdex-expanded-community-chat .community-current-name{font-size:11px;font-weight:800;color:#9ce8d0;margin-right:auto}
+.cdex-expanded-community-chat .community-nickname-setup{padding:14px;border:1px solid #245448;border-radius:10px;background:#10251f}
+.cdex-expanded-community-chat .community-nickname-setup strong{color:#d9f8e8;font-size:12px}
+.cdex-expanded-community-chat .community-nickname-setup input{width:100%;margin:8px 0;padding:10px;border:1px solid #365b50;border-radius:8px;background:#081711;color:#effff5}
+.cdex-expanded-community-chat .cdex-whatsapp-chat{background:#08151b!important;border:1px solid #1e3a43!important;border-radius:10px!important;gap:8px!important}
+.cdex-expanded-community-chat .chat-message-item{max-width:92%;align-self:flex-start;padding:9px 11px!important;margin:2px 0;border:1px solid #21483f!important;border-radius:4px 12px 12px 12px!important;background:#102b25!important}
+.cdex-expanded-community-chat .cdex-chat-message-head{display:flex;align-items:center;gap:10px;margin-bottom:5px;font-size:10px}
+.cdex-expanded-community-chat .cdex-chat-message-head strong{color:#8fe0c2}
+.cdex-expanded-community-chat .cdex-chat-message-head time{margin-left:auto;color:#78978d;font-size:8px}
+.cdex-expanded-community-chat .chat-message-item>p{margin:0;color:#e4f2ec;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.cdex-expanded-community-chat .chat-message-item .outline-btn{margin-top:7px;font-size:9px;padding:4px 8px}
+.cdex-expanded-community-chat .cdex-chat-composer{display:flex;align-items:flex-end;gap:8px;margin-top:10px;padding:7px;border:1px solid #25443e;border-radius:12px;background:#0d211d}
+.cdex-expanded-community-chat .cdex-chat-composer textarea{flex:1;min-width:0;resize:none;border:0!important;background:transparent!important;color:#e8f4ee!important;outline:none;padding:7px!important}
+.cdex-expanded-community-chat .cdex-chat-composer .wallet-btn{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border:0;border-radius:50%;background:#087e63;color:#fff}
+.sidebar .community-dock .cdex-expanded-community-chat .cdex-whatsapp-chat{height:240px!important;min-height:180px!important;max-height:240px!important}
+.sidebar .community-dock .cdex-expanded-community-chat .chat-message-item{max-width:96%}
