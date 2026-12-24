@@ -1321,3 +1321,58 @@ button:disabled{filter:saturate(.55)}
   .brand-mark { width: 30px; height: 30px; }
   .main-area > .page-wrap:not(.coin-detail-page) .market-panel td { padding: 10px 9px; }
 }
+
+
+/* Compact, polished left navigation through My Orders & Payments.
+   Network list and community dock retain their existing layout and behavior. */
+.sidebar .nav-list-compact{gap:2px;padding:2px 0 5px}
+.sidebar .nav-list-compact .nav-label{
+  margin:12px 10px 5px;
+  padding-top:7px;
+  border-top:1px solid rgba(100,142,180,.10);
+  color:#7890aa;
+  font-size:8px;
+  letter-spacing:1.45px;
+}
+.sidebar .nav-list-compact a{
+  height:33px;
+  min-height:33px;
+  padding:0 10px;
+  gap:10px;
+  border-radius:7px;
+  font-size:11px;
+  font-weight:600;
+}
+.sidebar .nav-list-compact a svg{
+  width:15px;height:15px;flex:0 0 15px;
+  color:#819bb6;opacity:.95;
+}
+.sidebar .nav-list-compact a:hover svg,
+.sidebar .nav-list-compact a.active svg{color:#77d8f3}
+.sidebar .nav-list-compact a.active{
+  background:linear-gradient(100deg,rgba(39,153,190,.19),rgba(39,92,145,.10));
+  border-color:rgba(79,174,211,.20);
+  box-shadow:inset 2px 0 #55c9e9,0 3px 10px rgba(0,0,0,.12);
+}
+.sidebar .nav-list-compact a em{
+  padding:2px 5px;
+  font-size:7px;
+  letter-spacing:.5px;
+  border-radius:999px;
+  background:rgba(217,182,109,.07);
+}
+.sidebar .nav-list-compact a[href="/orders"]{
+  margin-top:3px;
+  border:1px solid rgba(79,174,211,.16);
+  background:linear-gradient(100deg,rgba(20,49,70,.58),rgba(13,27,43,.55));
+  color:#c4e5f3;
+}
+.sidebar .nav-list-compact a[href="/orders"] svg{color:#70cde8}
+.sidebar .nav-list-compact a[href="/orders"]:hover{
+  border-color:rgba(88,199,232,.45);
+  background:linear-gradient(100deg,rgba(24,74,99,.7),rgba(18,42,65,.7));
+}
+.sidebar.collapsed .nav-list-compact .nav-label{display:none}
+@media(max-width:720px){
+  .sidebar .nav-list-compact a{height:36px;min-height:36px}
+}
