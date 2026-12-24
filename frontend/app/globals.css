@@ -1687,3 +1687,65 @@ button:disabled{filter:saturate(.55)}
   .cdex-featured-bar{top:66px!important;z-index:110!important}
   .topbar [role="presentation"]{z-index:20000!important}
 }
+
+
+/* Final desktop scroll model: pinned site chrome, independently scrollable left rail. */
+@media (min-width: 721px) {
+  html, body { min-height:100%; }
+  .app-shell { min-height:100vh; overflow:visible!important; }
+  .topbar {
+    position:sticky!important;
+    top:0!important;
+    height:68px!important;
+    min-height:68px!important;
+    z-index:500!important;
+  }
+  .cdex-featured-bar {
+    position:sticky!important;
+    top:68px!important;
+    min-height:52px!important;
+    z-index:490!important;
+    align-self:stretch!important;
+    flex-shrink:0!important;
+    background:#090e18!important;
+    box-shadow:0 1px 0 rgba(100,142,180,.16);
+  }
+  .layout {
+    display:flex!important;
+    align-items:flex-start!important;
+    min-height:calc(100vh - 120px)!important;
+    overflow:visible!important;
+  }
+  .sidebar {
+    position:sticky!important;
+    top:120px!important;
+    align-self:flex-start!important;
+    flex:0 0 240px!important;
+    width:240px!important;
+    height:calc(100vh - 120px)!important;
+    min-height:calc(100vh - 120px)!important;
+    max-height:calc(100vh - 120px)!important;
+    overflow-y:auto!important;
+    overflow-x:hidden!important;
+    overscroll-behavior:contain;
+    scrollbar-gutter:stable;
+    padding:8px 10px 14px!important;
+  }
+  .sidebar.collapsed {
+    flex-basis:64px!important;
+    width:64px!important;
+  }
+  .sidebar .community-dock {
+    position:static!important;
+    top:auto!important;
+    height:auto!important;
+    max-height:none!important;
+    overflow:visible!important;
+    flex:0 0 auto!important;
+  }
+  .main-area { min-width:0!important; }
+}
+@media (max-width:720px) {
+  .topbar { z-index:500!important; }
+  .cdex-featured-bar { position:sticky!important;top:0!important;z-index:490!important; }
+}
