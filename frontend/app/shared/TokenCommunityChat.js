@@ -166,10 +166,8 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
     finally { setBusy(false); }
   }
 
-  return <section className="panel chat-panel cdex-expanded-community-chat" style={{ marginTop: 0, minHeight: 0, padding: 10, width: "100%", display: "flex", flexDirection: "column" }}>
-    <div className="eyebrow">MEMBERS AREA</div>
-    <h2><MessageCircle size={18} style={{ verticalAlign: "middle" }}/> Token Community</h2>
-    <p className="muted">Private member group chat</p>
+  return <section className="chat-panel cdex-expanded-community-chat" style={{ marginTop: 0, minHeight: 0, padding: 0, width: "100%", display: "flex", flexDirection: "column", border: 0, background: "transparent", boxShadow: "none" }}>
+    <div className="eyebrow cdex-members-area-heading" style={{ padding: "0 0 8px", margin: "2px 0 10px", borderBottom: "1px solid #28465a", letterSpacing: "0.16em" }}>MEMBERS AREA</div>
     {!connected ? <>
       <label>Wallet network<select value={paymentNetwork} onChange={e=>setPaymentNetwork(e.target.value)}>
         <option value="ethereum">Ethereum</option><option value="bsc">BNB Smart Chain</option>
