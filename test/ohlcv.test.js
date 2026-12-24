@@ -1,0 +1,182 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CHART_TIMEFRAMES, buildOhlcvUrl, processOhlcv } from "../src/ohlcv.js";
+import { normalizeChartCandles, chartSeriesCandles, candleHistoryNotice } from "../frontend/app/shared/chart-data.mjs";
+
+const stamp = date => Date.parse(date) / 1000;
+const candle = (date, open = 10, high = 12, low = 9, close = 11, volume = 5) =>
+  [typeof date === "number" ? date : stamp(date), open, high, low, close, volume];
+const run = (raw, timeframe = "1m") => processOhlcv(raw, CHART_TIMEFRAMES[timeframe], { timeframe });
+
+test("all supported intervals request provider padding and keep base/USD semantics", () => {
+  for (const config of Object.values(CHART_TIMEFRAMES)) {
+    const url = new URL(buildOhlcvUrl("solana", "CaseSensitivePool", config));
+    assert.equal(url.hostname, "api.coingecko.com");
+    assert.equal(url.searchParams.get("include_empty_intervals"), "true");
+    assert.equal(url.searchParams.get("aggregate"), String(config.aggregate));
+    assert.equal(url.searchParams.get("limit"), String(config.limit));
+    assert.equal(url.searchParams.get("currency"), "usd");
+    assert.equal(url.searchParams.get("token"), "base");
+    assert.ok(url.pathname.includes("CaseSensitivePool"));
+    assert.ok(!url.searchParams.has("before_timestamp"));
+  }
+  const url = new URL(buildOhlcvUrl("solana", "Pool", CHART_TIMEFRAMES["1m"], "quote", false));
+  assert.equal(url.searchParams.get("token"), "quote");
+  assert.equal(url.searchParams.get("include_empty_intervals"), "false");
+});
+
+test("sparse/empty history stays sparse; neither layer invents missing candles", () => {
+  const raw = [candle(1798089720), candle(1798089660)];
+  const result = run(raw);
+  assert.equal(result.candles.length, 2);
+  assert.equal(normalizeChartCandles(result.candles).length, 2);
+  assert.deepEqual(result.candles.map(row => row[0]), [1798089660, 1798089720]);
+  assert.equal(result.diagnostics.provider_rows_received, 2);
+  assert.equal(result.diagnostics.candles_returned, 2);
+  assert.deepEqual(run([]).candles, []);
+});
+
+test("provider zero-volume carry-forward rows and genuine OHLCV values survive unchanged", () => {
+  const raw = [candle(1798089600), candle(1798089660, 11, 11, 11, 11, 0), candle(1798089720, 11, 14, 10, 13, 7)];
+  const original = structuredClone(raw);
+  const result = run(raw);
+  assert.deepEqual(result.candles, original);
+  assert.deepEqual(raw, original);
+  assert.equal(result.diagnostics.zero_volume_provider_rows, 1);
+  const rows = normalizeChartCandles(result.candles);
+  assert.equal(rows[1].volume, 0);
+  assert.equal(rows[1].close, 11);
+  assert.match(candleHistoryNotice(rows, result.diagnostics), /1 zero-volume intervals/);
+  assert.match(candleHistoryNotice(rows, result.diagnostics), /not trades/);
+});
+
+test("normalizes numeric strings, sorts and deduplicates without summing snapshots", () => {
+  const raw = [candle(1798089720), candle(1798089660).map(String), candle(1798089660)];
+  const result = run(raw);
+  assert.equal(result.diagnostics.provider_rows_received, 3);
+  assert.equal(result.diagnostics.provider_rows_accepted, 3);
+  assert.equal(result.diagnostics.duplicate_rows_removed, 1);
+  assert.equal(result.diagnostics.candles_returned, 2);
+  assert.deepEqual(normalizeChartCandles(raw), normalizeChartCandles(result.candles));
+  assert.equal(result.candles[0][5], 5);
+});
+
+test("backend rejects malformed provider rows instead of treating null/blank/boolean as zero volume", () => {
+  const valid = candle(1798089660);
+  const invalid = [null, [], [1, 2], [...valid.slice(0, 5), null], [...valid.slice(0, 5), ""],
+    [...valid.slice(0, 5), false], [...valid.slice(0, 5), -1], candle(1798089660, 0),
+    candle(-1), candle(1798089660, 10, 8), [...valid.slice(0, 5), Infinity]];
+  const result = run([...invalid, valid]);
+  assert.equal(result.diagnostics.provider_rows_received, invalid.length + 1);
+  assert.equal(result.diagnostics.provider_rows_accepted, 1);
+  assert.deepEqual(result.candles, [valid]);
+});
+
+test("frontend normalizes milliseconds and rejects nonpositive prices/invalid rows", () => {
+  const rows = normalizeChartCandles([candle(1798089660000), candle(1798089660), candle(0), candle(1798089600, 0), [], null]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].time, 1798089660);
+});
+
+test("weekly UTC Monday buckets preserve first open, extrema, last close and real volume", () => {
+  const raw = [candle("2026-12-28T00:00:00Z", 20, 22, 19, 21, 8),
+    candle("2026-12-27T23:59:00Z", 11, 15, 8, 14, 7),
+    candle("2026-12-21T00:00:00Z"), candle("2026-12-21T00:00:00Z"),
+    candle("2026-12-22T00:00:00Z", 11, 11, 11, 11, 0)];
+  assert.deepEqual(run(raw, "1w").candles, [
+    candle("2026-12-21T00:00:00Z", 10, 15, 8, 14, 12),
+    candle("2026-12-28T00:00:00Z", 20, 22, 19, 21, 8)]);
+});
+
+test("monthly buckets use calendar boundaries across years, not fixed 30-day windows", () => {
+  const raw = [candle("2027-01-02T00:00:00Z", 11, 11, 11, 11, 0),
+    candle("2026-12-31T00:00:00Z"), candle("2027-01-01T00:00:00Z"),
+    candle("2027-02-01T00:00:00Z", 11, 11, 11, 11, 0)];
+  const result = run(raw, "1M");
+  assert.deepEqual(result.candles, [candle("2026-12-01T00:00:00Z"),
+    candle("2027-01-01T00:00:00Z"), candle("2027-02-01T00:00:00Z", 11, 11, 11, 11, 0)]);
+  assert.equal(result.diagnostics.zero_volume_provider_rows, 2);
+  assert.equal(result.diagnostics.zero_volume_candles_returned, 1);
+});
+
+test("notice describes observed rows, never infers padding from the request alone", () => {
+  const rows = normalizeChartCandles([candle(1798089660), candle(1798089720)]);
+  assert.match(candleHistoryNotice(rows, { include_empty_intervals_requested: true }), /No zero-volume intervals were returned/);
+  assert.match(candleHistoryNotice(rows, { include_empty_intervals_requested: true }), /does not guarantee/);
+  assert.doesNotMatch(candleHistoryNotice(rows, null), /were requested/);
+  assert.equal(candleHistoryNotice([], null), "");
+  const many = normalizeChartCandles(Array.from({length: 300}, (_, i) => candle(1798089600 + i * 60)));
+  assert.equal(many.length, 300);
+  assert.equal(candleHistoryNotice(many, null), "");
+  many[0].volume = 0;
+  assert.match(candleHistoryNotice(many, null), /zero-volume/);
+});
+
+test("frontend also rejects malformed rows without manufacturing zero-volume intervals", () => {
+  const good = candle(1798089660);
+  assert.deepEqual(normalizeChartCandles([good, [...good.slice(0, 5), null],
+    [...good.slice(0, 5), ""], [...good.slice(0, 5), -1], candle(1798089720, 10, 8)]), normalizeChartCandles([good]));
+});
+
+test("wired endpoint sends padding for base/quote, returns diagnostics, and keeps Solana cache keys case-sensitive", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { default: vm } = await import("node:vm");
+  const source = await readFile(new URL("../src/server.js", import.meta.url), "utf8");
+  // Evaluate only the registered OHLCV route, never the DB/scanner/bootstrap.
+  const route = source.slice(source.indexOf("const chartCache ="), source.indexOf("const tradeCache ="));
+  let handler;
+  const requests = [];
+  let replies = [];
+  const context = { CHART_TIMEFRAMES, buildOhlcvUrl, processOhlcv, Map, Date, AbortSignal,
+    NETWORKS: [{ id: "solana", geckoId: "solana" }], rateLimit: () => null,
+    process: { env: { COINGECKO_API_KEY: "test-placeholder" } }, console: { info() {}, error() {} },
+    app: { get: (_path, _limiter, fn) => { handler = fn; } },
+    fetch: async url => {
+      requests.push(new URL(url));
+      const reply = replies.shift();
+      assert.ok(reply, "unexpected extra provider request");
+      return { ok: reply.status === 200, status: reply.status, json: async () => reply.body };
+    }
+  };
+  vm.runInNewContext(route, context);
+  const invoke = async (address, timeframe = "1m") => {
+    let output, status = 200;
+    const res = { status(n) { status = n; return this; }, json(value) { output = value; } };
+    await handler({ params: { chain: "solana", address }, query: { timeframe } }, res);
+    return { status, output };
+  };
+  const success = raw => ({ status: 200, body: { data: { attributes: { ohlcv_list: raw } } } });
+  replies = [success([candle(1798089660), candle(1798089720, 11, 11, 11, 11, 0)])];
+  const first = await invoke("PoolAbc");
+  assert.equal(first.status, 200);
+  assert.equal(first.output.diagnostics.provider_rows_received, 2);
+  assert.equal(first.output.diagnostics.zero_volume_candles_returned, 1);
+  assert.equal(first.output.diagnostics.token_side, "base");
+  assert.equal(requests[0].searchParams.get("include_empty_intervals"), "true");
+  assert.equal((await invoke("PoolAbc")).output, first.output);
+  assert.equal(requests.length, 1, "cached response avoids a second provider request");
+  replies = [success([candle(1798089660)])];
+  await invoke("poolAbc");
+  assert.equal(requests.length, 2, "different Solana case is not the same pool");
+  replies = [success([]), success([candle(1798089660)])];
+  const fallback = await invoke("FallbackPool");
+  assert.equal(fallback.output.diagnostics.token_side, "quote");
+  assert.equal(requests.at(-1).searchParams.get("token"), "quote");
+  assert.equal(requests.at(-1).searchParams.get("include_empty_intervals"), "true");
+  replies = [{ status: 429, body: {} }, { status: 429, body: {} }];
+  assert.equal((await invoke("RateLimited")).status, 429);
+  replies = [success({}) , { status: 502, body: {} }];
+  assert.equal((await invoke("InvalidProviderBody")).status, 502);
+});
+
+
+test("zero-volume candle styling is distinct and never alters OHLC or invents bars", () => {
+  const rows = normalizeChartCandles([candle(1798089660), candle(1798089720, 11, 11, 11, 11, 0)]);
+  const series = chartSeriesCandles(rows);
+  assert.equal(series.length, 2);
+  assert.equal(series[0].color, undefined);
+  assert.equal(series[1].color, "#8194aa");
+  for (let i = 0; i < rows.length; i++) {
+    for (const key of ["time", "open", "high", "low", "close"]) assert.equal(series[i][key], rows[i][key]);
+  }
+});
