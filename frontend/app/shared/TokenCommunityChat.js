@@ -166,7 +166,7 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
     finally { setBusy(false); }
   }
 
-  return <section className="panel chat-panel cdex-expanded-community-chat" style={{ marginTop: 10, minHeight: 620, padding: 18, width: "100%", display: "flex", flexDirection: "column" }}>
+  return <section className="panel chat-panel cdex-expanded-community-chat" style={{ marginTop: 0, minHeight: 0, padding: 10, width: "100%", display: "flex", flexDirection: "column" }}>
     <div className="eyebrow">MEMBERS AREA</div>
     <h2><MessageCircle size={18} style={{ verticalAlign: "middle" }}/> Token Community</h2>
     <p className="muted">Private member group chat</p>
@@ -178,7 +178,7 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
       <button className="wallet-btn" type="button" disabled={busy} onClick={connectAndLoad}><Wallet size={14}/> {busy ? "Checking membership…" : "Connect wallet and open private chat"}</button>
     </> : <>
       {editingNickname ? <div className="community-nickname-setup"><strong>Choose your chat nickname</strong><p className="muted">Other members see this name instead of your wallet address. You can change it anytime.</p><input value={nicknameDraft} onChange={e=>setNicknameDraft(e.target.value)} maxLength={24} placeholder="Enter nickname (2–24 characters)"/><button className="wallet-btn" type="button" disabled={profileBusy} onClick={saveNickname}>{profileBusy ? "Saving…" : "Save nickname and enter chat"}</button></div> : <div className="community-chat-toolbar"><div className="community-nickname-tools"><span className="community-current-name" tabIndex={0} aria-label={`Chat nickname ${nickname}; focus or hover for options`}>{nickname}</span><div className="community-nickname-popout"><button className="outline-btn" type="button" onClick={()=>setEditingNickname(true)}>Change nickname</button><button className="outline-btn" type="button" disabled={busy} onClick={refresh}><RefreshCw size={14}/> Refresh</button></div></div></div>}
-      {!editingNickname && <div className="chat-messages cdex-whatsapp-chat" style={{ display: "flex", flexDirection: "column", gap: 0, height: 420, minHeight: 300, maxHeight: 520, overflowY: "auto", padding: "10px", background: "#08131b", border: "1px solid #203247", borderRadius: 8 }}>
+      {!editingNickname && <div className="chat-messages cdex-whatsapp-chat" style={{ display: "flex", flexDirection: "column", gap: 5, height: 420, minHeight: 220, maxHeight: 520, overflowY: "auto", padding: "4px 0", background: "transparent", border: 0, borderRadius: 0 }}>
         {messages.length === 0 ? <p className="muted">No messages yet. Start the conversation.</p> : messages.map(message => <article key={message.id} className="chat-message-item" style={{ background: "transparent", padding: "12px 4px", borderRadius: 0, borderBottom: "1px solid #203247" }}>
           <div className="cdex-chat-message-head"><strong>{message.nickname || "CDEX Member"}</strong><time>{new Date(message.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</time></div>
           {message.reply_to_id && <div className="muted">Reply to message #{message.reply_to_id}</div>}
