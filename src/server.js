@@ -406,7 +406,8 @@ app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
       aggregate: String(config.aggregate),
       limit: String(config.limit),
       currency: "usd",
-      token: "base"
+      token: "base",
+      include_empty_intervals: "true"
     });
     const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/ohlcv/${config.timeframe}?${query}`;
     const requestCandles = async token => {
