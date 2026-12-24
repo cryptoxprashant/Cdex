@@ -1749,3 +1749,31 @@ button:disabled{filter:saturate(.55)}
   .topbar { z-index:500!important; }
   .cdex-featured-bar { position:sticky!important;top:0!important;z-index:490!important; }
 }
+
+
+/* Community room label: remove the floating pill/box and align it with section headings. */
+.sidebar .community-dock .community-dock-room > .community-room-title {
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  width:100%!important;
+  min-height:24px!important;
+  margin:5px 0 9px!important;
+  padding:0 2px 7px!important;
+  border:0!important;
+  border-bottom:1px solid rgba(100,142,180,.28)!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:#dce8f5!important;
+  font-size:10px!important;
+  line-height:1.3!important;
+}
+.sidebar .community-dock .community-dock-room > .community-room-title strong {
+  font-size:10px!important;
+  font-weight:750!important;
+}
+.sidebar .community-dock .community-dock-room > .community-room-title span {
+  color:#8294aa!important;
+  font-size:9px!important;
+}
