@@ -1,3 +1,4 @@
+import { beginPaymentTransaction, claimPaymentTransaction, recordVerifiedPayment, paymentTransactionId } from "./payment-ownership.js";
 import { JsonRpcProvider, Interface, getAddress, id } from "ethers";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { pool } from "./db.js";
@@ -73,46 +74,47 @@ async function tronCandidates() {
   ).map(x => x.transaction_id))];
 }
 
-async function processInvoice(invoice, txHashes) {
-  for (const txHash of txHashes) {
+export async function processInvoice(invoice, txHashes, { database = pool, verify = verifyChainPayment, activate = activateMembership } = {}) {
+  for (const candidateHash of txHashes) {
+    const txHash = paymentTransactionId(invoice.chain, candidateHash);
     if (invoice.status !== "pending") return false;
+    if (invoice.tx_hash && paymentTransactionId(invoice.chain, invoice.tx_hash) !== txHash) continue;
     try {
       const config = PAYMENT_CHAINS[invoice.chain];
       const toleranceAtomic = ["commerce_order", "community_membership"].includes(invoice.purpose)
         ? 5n * (10n ** BigInt(config.decimals - 2))
         : 0n;
-      const event = await verifyChainPayment(invoice.chain, txHash, invoice, toleranceAtomic);
-      const client = await pool.connect();
+      const event = await verify(invoice.chain, txHash, invoice, toleranceAtomic);
+      const client = await database.connect();
       try {
-        await client.query("BEGIN");
+        await beginPaymentTransaction(client);
         const locked = await client.query(
-          "SELECT * FROM payment_invoices WHERE id=$1 AND status='pending' AND expires_at > NOW() FOR UPDATE",
+          "SELECT *, expires_at > NOW() AS unexpired FROM payment_invoices WHERE id=$1 FOR UPDATE",
           [invoice.id]
         );
         if (!locked.rows.length) {
           await client.query("ROLLBACK");
           return false;
         }
-        // Make monitor retries safe while preserving the unique event constraint.
-        await client.query(
-          `INSERT INTO payment_events (chain,tx_hash,event_index,invoice_id,wallet_address,amount_atomic)
-           VALUES ($1,$2,$3,$4,$5,$6)
-           ON CONFLICT DO NOTHING`,
-          [invoice.chain, txHash, event.eventIndex, invoice.id, invoice.wallet_address, event.amountAtomic]
-        );
-        const recorded = await client.query(
-          `SELECT invoice_id, wallet_address, amount_atomic
-           FROM payment_events WHERE chain=$1 AND tx_hash=$2 AND event_index=$3 FOR UPDATE`,
-          [invoice.chain, txHash, event.eventIndex]
-        );
-        const existing = recorded.rows[0];
-        if (!existing || existing.invoice_id !== invoice.id ||
-            existing.wallet_address !== invoice.wallet_address ||
-            String(existing.amount_atomic) !== String(event.amountAtomic)) {
-          throw new Error("Blockchain transfer already belongs to another invoice");
+        const current = locked.rows[0];
+        const hash = await claimPaymentTransaction(client, current, txHash);
+        if (current.status === "paid") {
+          if (!current.tx_hash) throw new Error("Paid invoice requires reconciliation");
+          await client.query("COMMIT");
+          return true;
         }
+        if (current.status !== "pending" || !current.unexpired) throw new Error("Invoice expired or is no longer pending");
+        // Reloaded row is authoritative: never credit a stale candidate snapshot.
+        // Reject if payment-critical fields changed while the RPC ran.
+        for (const field of ["chain", "wallet_address", "token_contract", "receiver_address", "amount_atomic", "purpose", "commerce_order_id", "token_chain", "token_address"]) {
+          if (String(current[field] ?? "") !== String(invoice[field] ?? "")) throw new Error("Invoice changed during verification");
+        }
+        for (const field of ["created_at", "expires_at"]) {
+          if (new Date(current[field]).getTime() !== new Date(invoice[field]).getTime()) throw new Error("Invoice changed during verification");
+        }
+        await recordVerifiedPayment(client, current, hash, event);
         if (invoice.purpose === "community_membership") {
-          const membershipExpiresAt = await activateMembership(client, invoice);
+          const membershipExpiresAt = await activate(client, locked.rows[0]);
           await client.query(
             "UPDATE payment_invoices SET status='paid',tx_hash=$2,paid_at=NOW(),membership_expires_at=$3 WHERE id=$1",
             [invoice.id, txHash, membershipExpiresAt]
@@ -122,15 +124,16 @@ async function processInvoice(invoice, txHashes) {
             "UPDATE payment_invoices SET status='paid',tx_hash=$2,paid_at=NOW() WHERE id=$1",
             [invoice.id, txHash]
           );
-          await client.query(
-            "UPDATE commerce_orders SET payment_status='paid',paid_at=NOW(),updated_at=NOW() WHERE id=$1 AND payment_status='unpaid'",
+          const order = await client.query(
+            "UPDATE commerce_orders SET payment_status='paid',paid_at=NOW(),updated_at=NOW() WHERE id=$1 AND payment_status='unpaid' RETURNING id",
             [invoice.commerce_order_id]
           );
+          if (order.rows.length !== 1) throw new Error("Order cannot accept another payment");
         } else {
           throw new Error("Unsupported payment invoice purpose");
         }
         await client.query("COMMIT");
-        console.log("[CDEX auto-payment] paid invoice", invoice.id, invoice.chain, txHash);
+        console.info("[CDEX auto-payment] verified payment recorded", invoice.chain);
         return true;
       } catch (error) {
         await client.query("ROLLBACK");
@@ -143,7 +146,7 @@ async function processInvoice(invoice, txHashes) {
       // Most receiver transfers are unrelated to the current invoice. Only log
       // provider/network errors; exact invoice mismatches are expected.
       if (/RPC|HTTP|timeout|network|fetch/i.test(error.message)) {
-        console.warn("[CDEX auto-payment]", invoice.chain, error.message);
+        console.warn("[CDEX auto-payment] provider verification unavailable", invoice.chain);
       }
     }
   }
@@ -169,7 +172,7 @@ export async function runAutomaticPaymentMonitor() {
         else if (chain === "solana") candidates[chain] = await solanaCandidates(earliestSolanaInvoice);
         else if (chain === "tron") candidates[chain] = await tronCandidates();
       } catch (error) {
-        console.error("[CDEX auto-payment scan]", chain, error.message);
+        console.error("[CDEX auto-payment scan] provider unavailable", chain);
         candidates[chain] = [];
       }
     }
@@ -177,7 +180,7 @@ export async function runAutomaticPaymentMonitor() {
       await processInvoice(invoice, candidates[invoice.chain] || []);
     }
   } catch (error) {
-    console.error("[CDEX auto-payment monitor]", error.message);
+    console.error("[CDEX auto-payment monitor] cycle failed");
   } finally {
     busy = false;
   }

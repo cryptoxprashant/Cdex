@@ -1,3 +1,4 @@
+import { verifyCommerceInvoice } from "./commerce-payment.js";
 import crypto from "node:crypto";
 import { JsonRpcProvider, getAddress } from "ethers";
 import { Connection } from "@solana/web3.js";
@@ -75,12 +76,12 @@ export function atomicAmount(amount, decimals) {
   return atomic.toString();
 }
 
-async function verifyEvm(chain, txHash, invoice) {
+export async function verifyEvm(chain, txHash, invoice, { createProvider = url => new JsonRpcProvider(url) } = {}) {
   const cfg = PAYMENT_CHAINS[chain];
   if (!matchesPaymentConfig(chain, invoice)) throw new Error("Invoice token or receiver does not match the approved payment configuration");
   const rpc = cfg?.rpc();
   if (!rpc) throw new Error(`${chain} RPC endpoint is not configured`);
-  const provider = new JsonRpcProvider(rpc);
+  const provider = createProvider(rpc);
   const network = await provider.getNetwork();
   if (Number(network.chainId) !== cfg.chainId) throw new Error("RPC network mismatch");
   const receipt = await provider.getTransactionReceipt(txHash);
@@ -96,7 +97,7 @@ async function verifyEvm(chain, txHash, invoice) {
     throw new Error("Transaction sender does not match the signed-in wallet");
   }
   const match = findEvmUsdtTransfer(
-    receipt.logs, invoice, invoice.token_contract, invoice.receiver_address,
+    receipt.logs, invoice, cfg.token, cfg.receiver,
     BigInt(atomicAmount(COMMERCE_PAYMENT_TOLERANCE_USD, cfg.decimals))
   );
   if (!match) throw new Error("No exact stablecoin transfer to the CDEX wallet was found");
@@ -755,43 +756,19 @@ export function registerCommerceRoutes(app) {
     const txHash = clean(req.body?.tx_hash, 150);
     if (!txHash) return res.status(400).json({ error: "Transaction hash or signature is required" });
     try {
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        const found = await client.query(
-          "SELECT i.*, o.product_code FROM payment_invoices i JOIN commerce_orders o ON o.id=i.commerce_order_id WHERE o.id=$1 AND o.wallet_address=$2 AND o.wallet_chain=$3 AND i.status='pending' AND (i.expires_at > NOW() OR i.tx_hash=$4 OR (i.chain IN ('ethereum','bsc','polygon','avalanche') AND lower(i.tx_hash)=lower($4))) ORDER BY i.created_at DESC LIMIT 1 FOR UPDATE OF i",
-          [req.params.id, req.walletSession.wallet_address, req.walletSession.chain, txHash]
-        );
-        if (!found.rows.length) throw new Error("Active payment invoice not found");
-        const invoice = found.rows[0];
-        const testCheckoutEnabled = invoice.product_code === "test_banner_10" && process.env.CDEX_TEST_BANNER_CHECKOUT_ENABLED === "true";
-        if (process.env.CDEX_PAYMENTS_ENABLED !== "true" && !testCheckoutEnabled) {
-          throw new Error("Checkout is temporarily disabled while payment verification is being tested");
+      const result = await verifyCommerceInvoice({
+        database: pool, orderId: req.params.id,
+        wallet: req.walletSession.wallet_address, chain: req.walletSession.chain, txHash,
+        verify: verifyTransfer,
+        assertEnabled: invoice => {
+          const testCheckoutEnabled = invoice.product_code === "test_banner_10" && process.env.CDEX_TEST_BANNER_CHECKOUT_ENABLED === "true";
+          if (process.env.CDEX_PAYMENTS_ENABLED !== "true" && !testCheckoutEnabled) {
+            throw new Error("Checkout is temporarily disabled while payment verification is being tested");
+          }
         }
-        const normalizedHash = EVM.has(invoice.chain) ? txHash.toLowerCase() : txHash;
-        if (invoice.tx_hash && invoice.tx_hash !== normalizedHash) throw new Error("A transaction has already been submitted for this invoice. Contact CDEX admin if it needs correction.");
-        const duplicate = await client.query(
-          "SELECT id FROM payment_invoices WHERE chain=$1 AND lower(tx_hash)=lower($2) AND id<>$3 LIMIT 1",
-          [invoice.chain, normalizedHash, invoice.id]
-        );
-        if (duplicate.rows.length) throw new Error("This transaction has already been submitted for another invoice");
-        // Verify the submitted transaction against the invoice before marking the order paid.
-        // This performs the live chain/RPC checks, including the configured confirmation threshold.
-        await verifyTransfer(invoice, normalizedHash);
-        await client.query(
-          "UPDATE payment_invoices SET tx_hash=$2, status='paid' WHERE id=$1",
-          [invoice.id, normalizedHash]
-        );
-        await client.query(
-          "UPDATE commerce_orders SET payment_status='paid', paid_at=NOW() WHERE id=$1 AND payment_status<>'paid'",
-          [invoice.commerce_order_id]
-        );
-        await client.query("COMMIT");
-        res.json({ status: "paid_pending_admin_review", order_id: invoice.commerce_order_id, message: "Blockchain payment verified. The order is paid and awaiting admin approval." });
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-      } finally { client.release(); }
+      });
+      res.json({ status: "paid_pending_admin_review", order_id: result.orderId,
+        message: "Blockchain payment verified. The order is paid and awaiting admin approval." });
     } catch (error) {
       res.status(400).json({ status: "pending", error: error.message || "Unable to submit transaction" });
     }
