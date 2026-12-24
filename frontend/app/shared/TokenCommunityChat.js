@@ -185,7 +185,7 @@ export default function TokenCommunityChat({ tokenChain, tokenAddress, onAccessG
         </article>)}
       </div>}
       {!editingNickname && replyTo && <div className="notice">Replying to message #{replyTo.id}: {replyTo.body.slice(0,100)} <button type="button" className="outline-btn" onClick={() => setReplyTo(null)}>Cancel</button></div>}
-      {!editingNickname && <div className="cdex-chat-composer"><textarea rows={2} maxLength={2000} value={body} onChange={e=>setBody(e.target.value)} placeholder="Message group…"/> <button className="wallet-btn" type="button" disabled={busy || !body.trim()} onClick={sendMessage}><Send size={14}/></button></div>}
+      {!editingNickname && <div className="cdex-chat-composer"><textarea rows={2} maxLength={2000} value={body} onChange={e=>setBody(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(!busy&&body.trim())sendMessage();}}} placeholder="Message group…"/> <button className="wallet-btn" type="button" disabled={busy || !body.trim()} onClick={sendMessage}><Send size={14}/></button></div>}
     </>}
     {error && <div className="notice warning" role="alert">{error}</div>}
     
