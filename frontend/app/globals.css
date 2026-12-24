@@ -1647,3 +1647,45 @@ button:disabled{filter:saturate(.55)}
   width:100%!important;max-width:100%!important;padding:4px 2px!important;
   border:0!important;background:transparent!important;
 }
+
+
+/* Sticky CDEX chrome: keep header and featured-token rail together above page content. */
+.topbar{
+  position:sticky!important;top:0!important;z-index:120!important;
+}
+.cdex-featured-bar{
+  position:sticky!important;top:66px!important;z-index:110!important;
+  isolation:isolate;
+}
+/* Wallet dialog is rendered inside the header; the header stacking layer must sit above
+   the featured-token strip so the complete dialog remains readable. */
+.topbar .wallet-btn{position:relative;z-index:2}
+.topbar [role="presentation"]{
+  position:fixed!important;inset:0!important;z-index:20000!important;
+}
+.topbar [role="dialog"][aria-modal="true"]{
+  position:relative;z-index:20001!important;
+}
+/* Give the sidebar a viewport-aware scroll area and let its chat history use more
+   of the available lower space without changing the market content width. */
+@media(min-width:721px){
+  .layout{align-items:stretch}
+  .sidebar{
+    position:sticky!important;top:126px!important;
+    height:calc(100vh - 126px)!important;max-height:calc(100vh - 126px)!important;
+    overflow-y:auto!important;overflow-x:hidden!important;align-self:flex-start;
+    scrollbar-width:thin;
+  }
+  .sidebar .community-dock{
+    flex:0 0 auto!important;margin-top:12px!important;
+  }
+  .sidebar .community-dock .cdex-expanded-community-chat .chat-messages{
+    height:clamp(280px,38vh,440px)!important;
+    min-height:260px!important;max-height:440px!important;
+  }
+}
+@media(max-width:720px){
+  .topbar{z-index:120!important}
+  .cdex-featured-bar{top:66px!important;z-index:110!important}
+  .topbar [role="presentation"]{z-index:20000!important}
+}
