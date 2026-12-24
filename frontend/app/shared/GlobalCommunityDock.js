@@ -36,7 +36,7 @@ export default function GlobalCommunityDock({activeChain="",activeAddress=""}){
   },[pairs]);
   const current=options.find(p=>p.chain+":"+p.token0_address===selected);
   return <aside className={`community-dock ${collapsed?"is-collapsed":""}`} aria-label="Token community chat">
-    <div className="community-dock-head"><div className="community-dock-title"><span className="eyebrow">CDEX COMMUNITY</span><h2><MessageCircle size={17}/> Token Chat</h2></div><div className="community-dock-actions"><span className="private-chip">PRIVATE</span><button type="button" className="community-dock-toggle" aria-label={collapsed?"Open Community Chat":"Hide Community Chat"} onClick={()=>setCollapsed(v=>!v)}>{collapsed?<ChevronRight size={15}/>:<ChevronLeft size={15}/>}<span>{collapsed?"Open":"Hide"}</span></button></div></div>
+    <div className="community-dock-head"><div className="community-dock-title"></div><div className="community-dock-actions"><button type="button" className="community-dock-toggle" aria-label={collapsed?"Open Community Chat":"Hide Community Chat"} onClick={()=>setCollapsed(v=>!v)}>{collapsed?<ChevronRight size={15}/>:<ChevronLeft size={15}/>}<span>{collapsed?"Open":"Hide"}</span></button></div></div>
     {!collapsed&&<>
     <p className="muted">Separate private rooms for each token. Active paid members only.</p>
     <label className="community-token-picker">SELECT TOKEN
