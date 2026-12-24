@@ -22,7 +22,7 @@ const usd = value => value == null || !Number.isFinite(Number(value)) ? "—" : 
 const positive = (...values) => values.map(Number).find(value => Number.isFinite(value) && value > 0) ?? null;
 const tradedTokenAmount = trade => trade.kind === "buy" ? positive(trade.to_token_amount, trade.from_token_amount) : positive(trade.from_token_amount, trade.to_token_amount);
 const tradeUsdValue = trade => positive(trade.volume_usd, trade.volume_out_usd, trade.volume_in_usd);
-const tradePriceUsd = trade => positive(trade.price_to_usd, trade.price_from_usd, trade.price_usd) ?? (() => { const qty = tradedTokenAmount(trade), value = tradeUsdValue(trade); return qty && value ? value / qty : null; })();
+const tradePriceUsd = trade => { const qty = tradedTokenAmount(trade), value = tradeUsdValue(trade); return qty && value ? value / qty : positive(trade.price_to_usd, trade.price_from_usd, trade.price_usd); };
 
 export default function TransactionHistory({ chain, address, apiBase = API }) {
   const [trades, setTrades] = useState([]);
