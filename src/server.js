@@ -1,7 +1,8 @@
+import { marketFetch, marketProvider } from "./market-provider.js";
 import express from "express";
 import { pool, initializeDatabase } from "./db.js";
 import { initializeCommerceDatabase } from "./commerce-db.js";
-import { NETWORKS, startScanner } from "./scanner.js";
+import { NETWORKS, startScanner, refreshTracker, scannerStatus } from "./scanner.js";
 import { registerPaymentRoutes, requireWalletSession, requireActiveCommunityMember } from "./payments.js";
 import { registerModerationRoutes } from "./moderation.js";
 import { startAutomaticPaymentMonitor } from "./payment-monitor.js";
@@ -147,6 +148,11 @@ app.post("/api/community/:tokenChain/:tokenAddress/messages",
 );
 
 // One canonical network list for all CDEX pages.
+app.get("/api/market/status", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ provider: marketProvider.status(), scanner: scannerStatus(), refresh: refreshTracker.status() });
+});
+
 app.get("/api/networks", async (req, res) => {
   try {
     const counts = await pool.query(
@@ -174,6 +180,11 @@ const marketPriceRequests = new Map();
 const marketPriceLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
 const MARKET_PRICE_CACHE_MS = 15000;
 const MARKET_PRICE_STALE_MAX_MS = 120000;
+const finiteNonNegative = value => {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : null;
+};
 const finitePositive = value => {
   if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
@@ -181,7 +192,8 @@ const finitePositive = value => {
 };
 const mappedValue = (object, address) => {
   if (!object || typeof object !== "object") return null;
-  const key = Object.keys(object).find(item => item.toLowerCase() === address.toLowerCase());
+  const evm = /^0x[0-9a-f]{40}$/i.test(address);
+  const key = Object.keys(object).find(item => evm ? item.toLowerCase() === address.toLowerCase() : item === address);
   return key ? object[key] : null;
 };
 
@@ -197,7 +209,7 @@ app.get("/api/market/price/:chain/:tokenAddress", marketPriceLimiter, async (req
     return res.status(503).json({ error: "Market data provider is not configured" });
   }
 
-  const key = chain + ":" + tokenAddress.toLowerCase();
+  const key = chain + ":" + tokenAddress;
   const cached = marketPriceCache.get(key);
   if (cached && Date.now() - cached.fetchedAt < MARKET_PRICE_CACHE_MS) {
     res.set("X-CDEX-Price-Cache", "HIT");
@@ -215,7 +227,7 @@ app.get("/api/market/price/:chain/:tokenAddress", marketPriceLimiter, async (req
           include_total_reserve_in_usd: "true"
         });
         const url = `https://api.coingecko.com/api/v3/onchain/simple/networks/${encodeURIComponent(network.geckoId)}/token_price/${encodeURIComponent(tokenAddress)}?${params}`;
-        const response = await fetch(url, {
+        const response = await marketFetch(url, {
           headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
           signal: AbortSignal.timeout(15000)
         });
@@ -240,13 +252,13 @@ app.get("/api/market/price/:chain/:tokenAddress", marketPriceLimiter, async (req
           network: network.geckoId,
           token_address: tokenAddress,
           price_usd: price,
-          market_cap_usd: finitePositive(mappedValue(attrs.market_cap_usd, tokenAddress)),
-          volume_24h_usd: finitePositive(mappedValue(attrs.h24_volume_usd, tokenAddress)),
+          market_cap_usd: finiteNonNegative(mappedValue(attrs.market_cap_usd, tokenAddress)),
+          volume_24h_usd: finiteNonNegative(mappedValue(attrs.h24_volume_usd, tokenAddress)),
           price_change_24h: (() => {
             const value = mappedValue(attrs.h24_price_change_percentage, tokenAddress);
             return value === null || value === undefined || !Number.isFinite(Number(value)) ? null : Number(value);
           })(),
-          liquidity_usd: finitePositive(mappedValue(attrs.total_reserve_in_usd, tokenAddress)),
+          liquidity_usd: finiteNonNegative(mappedValue(attrs.total_reserve_in_usd, tokenAddress)),
           last_trade_at: lastTradeAt,
           source: "GeckoTerminal On-chain API",
           fetched_at: new Date(fetchedAt).toISOString(),
@@ -309,7 +321,7 @@ app.get("/api/test/coingecko", async (req, res) => {
   coingeckoTestLastRun = Date.now();
 
   try {
-    const response = await fetch(
+    const response = await marketFetch(
       "https://api.coingecko.com/api/v3/onchain/networks/tron/pools?include=base_token,quote_token,dex",
       {
         headers: {
@@ -561,7 +573,7 @@ app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
     const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/ohlcv/${config.timeframe}?${query}`;
     const requestCandles = async token => {
       query.set("token", token);
-      const response = await fetch(url.replace(/([?&])token=[^&]*/, "$1token=" + token), {
+      const response = await marketFetch(url.replace(/([?&])token=[^&]*/, "$1token=" + token), {
         headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
         signal: AbortSignal.timeout(15000)
       });
@@ -576,7 +588,7 @@ app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
         const status = result.response.status === 429 || quoteResult.response.status === 429 ? 429 : 502;
         const baseDetail = result.body?.errors?.[0]?.detail || result.body?.errors?.[0]?.title || result.body?.error || null;
         const quoteDetail = quoteResult.body?.errors?.[0]?.detail || quoteResult.body?.errors?.[0]?.title || quoteResult.body?.error || null;
-        console.error("[CDEX OHLCV provider failure]", { chain, address, timeframe, baseStatus: result.response.status, quoteStatus: quoteResult.response.status, baseDetail, quoteDetail });
+        console.error("[CDEX OHLCV provider failure]", { chain, address, timeframe, baseStatus: result.response.status, quoteStatus: quoteResult.response.status });
         return res.status(status).json({ error: "The market data provider rejected both pool candle queries.", provider_status: result.response.status, quote_provider_status: quoteResult.response.status, provider_message: baseDetail || quoteDetail });
       }
     }
@@ -629,11 +641,11 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
     return res.status(503).json({ error: "Authenticated market data provider is not configured" });
   }
 
-  const cacheKey = chain + ":" + address.toLowerCase() + ":" + limit;
+  const cacheKey = chain + ":" + address;
   const cached = tradeCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     res.set("X-CDEX-Cache", "HIT");
-    return res.json(cached.value);
+    return res.json({ ...cached.value, trades: cached.value.trades.slice(0, limit) });
   }
 
   // Coalesce concurrent requests for the same pool so a busy details page
@@ -642,7 +654,7 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
     try {
       const value = await tradeRequests.get(cacheKey);
       res.set("X-CDEX-Cache", "COALESCED");
-      return res.json(value);
+      return res.json({ ...value, trades: value.trades.slice(0, limit) });
     } catch {
       return res.status(502).json({ error: "Unable to load on-chain trade data." });
     }
@@ -652,7 +664,7 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
     // Demo API access supports the default recent-trades response. Optional
     // per_page/trading_period parameters are plan-gated, so omit them here.
     const url = `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network.geckoId)}/pools/${encodeURIComponent(address)}/trades`;
-    const response = await fetch(url, {
+    const response = await marketFetch(url, {
       headers: {
         "x-cg-demo-api-key": process.env.COINGECKO_API_KEY,
         accept: "application/json"
@@ -665,7 +677,7 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
       const detail = body?.errors?.[0]?.detail || body?.errors?.[0]?.title ||
         body?.error || body?.status?.error_message || null;
       console.error("[CDEX trades provider failure]", {
-        chain, address, providerStatus: response.status, detail
+        chain, providerStatus: response.status
       });
       const status = response.status === 404 ? 404 :
         response.status === 429 ? 429 : response.status === 401 || response.status === 403 ? 502 : 502;
@@ -717,7 +729,7 @@ app.get("/api/pairs/:chain/:address/trades", tradeLimiter, async (req, res) => {
   try {
     const value = await requestPromise;
     res.set("X-CDEX-Cache", "MISS");
-    return res.json(value);
+    return res.json({ ...value, trades: value.trades.slice(0, limit) });
   } catch (error) {
     return res.status(error.status || 502).json({
       error: error.message || "Unable to load on-chain trade data.",
@@ -923,7 +935,7 @@ app.get("/api/pairs/:chain/:address", async (req, res) => {
       [chain, address]
     );
     if (!result.rows.length) return res.status(404).json({ error: "Pair not found" });
-    res.json(result.rows[0]);
+    res.json(refreshTracker.freshness(result.rows[0]));
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -952,7 +964,7 @@ app.get("/api/pairs", async (req, res) => {
           [limit]
         );
 
-    res.json(result.rows);
+    res.json(result.rows.map(row => refreshTracker.freshness(row)));
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -963,7 +975,7 @@ app.get("/api/pairs/all", async (req, res) => {
     const result = await pool.query(
       "SELECT * FROM pairs ORDER BY first_seen DESC LIMIT 5000"
     );
-    res.json(result.rows);
+    res.json(result.rows.map(row => refreshTracker.freshness(row)));
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
