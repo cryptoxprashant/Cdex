@@ -7,6 +7,7 @@ const metadata=address=>({chain:'solana',pair_address:address,token0_address:'fi
 let errors;
 test.beforeEach(async({page})=>{
  errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('https://cdn.robinhood.com/**',route=>route.abort());
  await page.route('**/api/**',async route=>{
   const u=new URL(route.request().url()),path=u.pathname;
   if(path.includes('/ohlcv'))return route.fulfill({json:{candles:u.pathname.includes('sparse')?candles.slice(-2):candles,diagnostics:{include_empty_intervals_requested:true}}});
@@ -22,16 +23,24 @@ test.beforeEach(async({page})=>{
  await expect(page.locator('.pc-host canvas').first()).toBeVisible();
 });
 test.afterEach(()=>expect(errors,'unexpected chart runtime errors').toEqual([]));
-const button=(page,name)=>page.locator('.pc-chart').getByRole('button',{name,exact:true});
+const button=(page,name)=>page.locator('.pc-chart,.pc-workspace-modal').getByRole('button',{name,exact:true});
 async function stored(page){return page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'{"drawings":[]}').drawings,storage);}
-async function point(page,fx=.5,fy=.3){await page.locator('.pc-host').scrollIntoViewIfNeeded();const b=await page.locator('.pc-host').boundingBox();return {x:b.x+(b.width-100)*fx,y:b.y+Math.min(300,b.height/2)*fy};}
+async function point(page,fx=.5,fy=.3){
+ await page.locator('.pc-host').scrollIntoViewIfNeeded();
+ const b=await page.locator('.pc-host').boundingBox(),pane=await page.locator('.pc-host tr').first().boundingBox();
+ const chrome=await page.locator('.topbar,.cdex-featured-bar').evaluateAll(nodes=>Math.max(0,...nodes.map(el=>el.getBoundingClientRect().bottom)));
+ const top=Math.max(pane.y,chrome+6),bottom=Math.min(pane.y+pane.height,(await page.viewportSize()).height-8);
+ expect(bottom-top,'visible native price pane must accept a real pointer').toBeGreaterThan(25);
+ return {x:b.x+(b.width-100)*fx,y:top+(bottom-top)*fy};
+}
 async function tap(page,p,mobile){if(mobile)await page.touchscreen.tap(p.x,p.y);else await page.mouse.click(p.x,p.y);}
 async function create(page,name,mobile){await button(page,name).click();const a=await point(page,.3,.4),b=await point(page,.65,.7);await tap(page,a,mobile);if(!['Horizontal line','Vertical line','Text annotation'].includes(name))await tap(page,b,mobile);if(name==='Parallel channel')await tap(page,await point(page,.3,.8),mobile);if(name==='Text annotation'){await page.getByLabel('Drawing text',{exact:true}).fill('Timestamp note');await page.getByRole('button',{name:'Save drawing',exact:true}).click();}}
 
-test('all indicator toggles and settings work independently; unavailable volume-derived studies stay truthful',async({page})=>{
+test('all indicator toggles and settings work independently; unavailable volume-derived studies stay truthful',async({page,isMobile})=>{
  await button(page,'Indicators').click();
  const labels=await page.locator('.pc-manager input[type=checkbox]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')));
  for(const name of labels){const box=page.getByRole('checkbox',{name,exact:true});await box.check();await expect(box).toBeChecked();await expect(page.locator('.pc-studies')).toContainText(name.replace('Enable ',''));await box.uncheck();await expect(box).not.toBeChecked();}
+ await page.getByRole('button',{name:'Settings EMA 20',exact:true}).click();await page.getByLabel('period',{exact:true}).fill('200');await page.getByRole('button',{name:'Apply settings'}).click();
  await page.getByRole('checkbox',{name:'Enable EMA 200',exact:true}).check();
  await page.getByRole('checkbox',{name:'Enable RSI 14',exact:true}).check();
  await page.getByRole('checkbox',{name:'Enable MACD',exact:true}).check();
@@ -44,7 +53,7 @@ test('all indicator toggles and settings work independently; unavailable volume-
  await page.getByRole('button',{name:'Close indicator manager'}).click();
  await button(page,'1h').click();await expect(page.locator('.pc-status')).toContainText('300 candles · 1h');await expect(page.locator('.pc-studies')).toContainText('EMA 200');
  await button(page,'Crosshair').click();await expect(button(page,'Crosshair')).toHaveAttribute('aria-pressed','false');
- await button(page,'Crosshair').click();await button(page,'Fit data').click();await button(page,'Latest').click();await button(page,'Reduce height').click();await button(page,'Expand height').click();
+ await button(page,'Crosshair').click();await button(page,'Fit data').click();await button(page,'Latest').click();if(isMobile){await page.getByRole('tab',{name:'Transactions',exact:true}).click();await page.getByRole('tab',{name:'Chart',exact:true}).click();await expect(page.locator('.pc-studies')).toContainText('EMA 200');}else{await page.getByRole('separator',{name:'Resize chart and transactions'}).focus();await page.keyboard.press('ArrowUp');}
 });
 
 test('all drawing tools create, edit, delete, undo/redo and confirm clear; stable anchors survive tf and refresh',async({page,isMobile})=>{
@@ -74,7 +83,7 @@ test('select and move a shape by actual hit test; resize/pan/zoom do not mutate 
 
 test('sparse real-response-shaped data reports insufficient history instead of inventing indicator points',async({page})=>{
  await page.goto('/coin/solana/sparse');await expect(page.locator('.pc-status')).toContainText('2 candles');
- await button(page,'Indicators').click();await page.getByRole('checkbox',{name:'Enable SMA 200',exact:true}).check();await page.getByRole('checkbox',{name:'Enable RSI 14',exact:true}).check();
+ await button(page,'Indicators').click();await page.getByRole('button',{name:'Settings SMA 20',exact:true}).click();await page.getByLabel('period',{exact:true}).fill('200');await page.getByRole('button',{name:'Apply settings'}).click();await page.getByRole('checkbox',{name:'Enable SMA 200',exact:true}).check();await page.getByRole('checkbox',{name:'Enable RSI 14',exact:true}).check();
  await expect(page.locator('.pc-studies')).toContainText('Insufficient history');
 });
 
@@ -90,12 +99,12 @@ test('brush gesture and fullscreen controls use real event paths',async({page,is
 test('all study settings open/apply/cancel, search, custom EMA removal and reset are functional',async({page})=>{
  await button(page,'Indicators').click();
  const names=await page.locator('.pc-manager button[aria-label^="Settings "]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')));
- for(const name of names){await page.getByRole('button',{name,exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await page.getByRole('button',{name:'Apply settings',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);}
+ for(const name of names){await page.getByRole('button',{name,exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await page.getByRole('button',{name:'Apply settings',exact:true}).click();await expect(page.getByRole('dialog',{name:'Indicators',exact:true})).toBeVisible();}
  await page.getByLabel('Search indicators').fill('MACD');await expect(page.locator('.pc-manager input[type=checkbox]')).toHaveCount(1);await page.getByLabel('Search indicators').fill('');
- await button(page,'Add EMA').click();await expect(page.locator('.pc-manager button[aria-label="Settings EMA 9"]')).toHaveCount(2);
- await page.locator('.pc-manager button[aria-label="Settings EMA 9"]').last().click();await page.getByRole('button',{name:'Remove indicator',exact:true}).click();await expect(page.locator('.pc-manager button[aria-label="Settings EMA 9"]')).toHaveCount(1);
+ await expect(button(page,'Add EMA')).toHaveCount(0);await expect(page.locator('.pc-manager button[aria-label^="Settings EMA"]')).toHaveCount(1);
+ await page.getByRole('button',{name:'Settings EMA 20',exact:true}).click();await page.getByRole('button',{name:'Remove indicator',exact:true}).click();await expect(page.getByRole('checkbox',{name:'Enable EMA 20',exact:true})).not.toBeChecked();
  await button(page,'Reset indicator settings').click();await page.getByRole('button',{name:'Cancel',exact:true}).click();await button(page,'Reset indicator settings').click();await page.getByRole('button',{name:'Confirm reset',exact:true}).click();
- await expect(page.getByRole('checkbox',{name:'Enable Volume',exact:true})).toBeChecked();await expect(page.getByRole('checkbox',{name:'Enable EMA 9',exact:true})).not.toBeChecked();
+ await expect(page.getByRole('checkbox',{name:'Enable Volume',exact:true})).toBeChecked();await expect(page.getByRole('checkbox',{name:'Enable EMA 20',exact:true})).not.toBeChecked();
 });
 
 
@@ -135,7 +144,7 @@ test('out-of-order timeframe responses cannot overwrite current data; polling re
 test('RSI MACD and volume panes stay reachable at short laptop and phone viewport sizes',async({page,isMobile})=>{
  await button(page,'Indicators').click();await page.getByRole('checkbox',{name:'Enable RSI 14',exact:true}).check();await page.getByRole('checkbox',{name:'Enable MACD',exact:true}).check();await page.getByRole('button',{name:'Close indicator manager'}).click();
  if(!isMobile)await page.setViewportSize({width:1366,height:640});
- const host=page.locator('.pc-host');await host.scrollIntoViewIfNeeded();const box=await host.boundingBox();expect(box.width).toBeGreaterThan(200);expect(box.height).toBeGreaterThan(800);
+ const host=page.locator('.pc-host');await host.scrollIntoViewIfNeeded();const box=await host.boundingBox();expect(box.width).toBeGreaterThan(200);expect(box.height).toBeGreaterThan(80);expect(box.height).toBeLessThan(700);
  expect(await page.locator('.pc-chart').evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
  await expect(page.locator('.pc-studies')).toContainText('RSI 14');await expect(page.locator('.pc-studies')).toContainText('MACD');
 });

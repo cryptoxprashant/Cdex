@@ -2,10 +2,13 @@
 import {useEffect,useState} from "react";
 import {useParams} from "next/navigation";
 import Shell from "../../../shared/Shell";
+import {TokenIcon,NetworkBadge} from "../../../shared/AssetIcons";
+import {movementClass} from "../../../shared/asset-identity.mjs";
 import PremiumTokenProfile from "../../../shared/PremiumTokenProfile";
 import TokenBoosterBadge from "../../../shared/TokenBoosterBadge";
 import MarketChart from "../../../shared/MarketChart";
 import MarketFreshness from "../../../shared/MarketFreshness";
+import TradingWorkspace from "../../../shared/TradingWorkspace";
 import TransactionHistory from "../../../shared/TransactionHistory";
 import CdexShield from "../../../shared/CdexShield";
 import {Copy,ExternalLink} from "lucide-react";
@@ -37,19 +40,18 @@ function CoinPage({chain,address}){
     {err?<div className="notice warning">{err}. Return to <a href="/">All Pairs</a>.</div>:!data?<div className="panel empty">Loading pair details…</div>:<>
       <div className="coin-hero concept-two-hero">
         <div className="coin-identity">
-          <div className="coin-avatar">{data.token0_image_url?<img src={data.token0_image_url} alt=""/>:(data.token0_symbol||"T").slice(0,2)}</div>
-          <div className="coin-name"><h1>{data.token0_symbol||"Token"} <span>/ {data.token1_symbol||"—"}</span> {data.token0_address&&<TokenBoosterBadge chain={chain} address={data.token0_address}/>}</h1><p>{data.dex_id||"Decentralized Exchange"} <span className="coin-chain-dot">●</span> {chain}</p></div>
+          <div className="coin-avatar"><TokenIcon chain={chain} address={data.token0_address} pair={data} label={data.token0_symbol} size={40}/></div>
+          <div className="coin-name"><h1>{data.token0_symbol||"Token"} <span>/ {data.token1_symbol||"—"}</span> {data.token0_address&&<TokenBoosterBadge chain={chain} address={data.token0_address}/>}</h1><p>{data.dex_id||"Decentralized Exchange"} <NetworkBadge chain={chain}/></p></div>
         </div>
-        <div className="coin-hero-price"><strong>{fmt(data.price_usd)}</strong><span className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":(Number(data.price_change_24h)>=0?"+":"")+Number(data.price_change_24h).toFixed(2)+"%"} <small>24H</small></span><MarketFreshness pair={data}/></div>
+        <div className="coin-hero-price"><strong>{fmt(data.price_usd)}</strong><span className={movementClass(data.price_change_24h)}>{data.price_change_24h==null?"—":(Number(data.price_change_24h)>=0?"+":"")+Number(data.price_change_24h).toFixed(2)+"%"} <small>24H</small></span><MarketFreshness pair={data}/></div>
         <div className="coin-hero-actions"><a className="outline-btn" href={data.pair_url||"#"} target="_blank" rel="noreferrer">View market <ExternalLink size={13}/></a></div>
       </div>
       <div className="coin-detail-layout">
         <main className="coin-chart-column">
-          <section className="panel coin-chart-panel"><div className="coin-column-heading"><div><span className="eyebrow">MARKET</span><h2 className="coin-side-title">Price chart</h2></div><span className="live-data-chip">PAIR DATA</span></div><MarketChart apiBase={API} chain={chain} address={data.pair_address} pairSymbol={(data.token0_symbol||"TOKEN")+"/"+(data.token1_symbol||"—")}/></section>
-      <section className="panel transaction-panel coin-full-transactions coin-transactions-wide">
+          <TradingWorkspace chart={<section className="panel coin-chart-panel"><div className="coin-column-heading"><div><span className="eyebrow">MARKET</span><h2 className="coin-side-title">Price chart</h2></div><span className="live-data-chip">PAIR DATA</span></div><MarketChart apiBase={API} chain={chain} address={data.pair_address} pairSymbol={(data.token0_symbol||"TOKEN")+"/"+(data.token1_symbol||"—")}/></section>} transactions={<section className="panel transaction-panel coin-full-transactions coin-transactions-wide">
         <div className="coin-column-heading"><div><span className="eyebrow">ON-CHAIN ACTIVITY</span><h2 className="coin-side-title">Transactions</h2></div><span className="live-data-chip">SWAPS</span></div>
         <TransactionHistory apiBase={API} chain={chain} address={data.pair_address}/>
-      </section>
+      </section>}/>
 
         </main>
         <aside className="coin-info-column"><div className="coin-info-rail">
@@ -61,7 +63,7 @@ function CoinPage({chain,address}){
             <div className="market-stat"><span>PRICE USD</span><strong>{fmt(data.price_usd)}</strong></div>
             <div className="market-stat"><span>LIQUIDITY</span><strong>{fmt(data.liquidity_usd)}</strong></div>
             <div className="market-stat"><span>24H VOLUME</span><strong>{fmt(data.volume_24h_usd)}</strong></div>
-            <div className="market-stat"><span>24H CHANGE</span><strong className={Number(data.price_change_24h)>=0?"positive":"negative"}>{data.price_change_24h==null?"—":Number(data.price_change_24h).toFixed(2)+"%"}</strong></div>
+            <div className="market-stat"><span>24H CHANGE</span><strong className={movementClass(data.price_change_24h)}>{data.price_change_24h==null?"—":Number(data.price_change_24h).toFixed(2)+"%"}</strong></div>
             <div className="market-stat"><span>MARKET CAP</span><strong>{fmt(data.market_cap_usd)}</strong></div>
             <div className="market-stat"><span>FDV</span><strong>{fmt(data.fdv_usd)}</strong></div>
             <div className="market-stat"><span>24H BUYS / SELLS</span><strong>{data.buys_24h==null&&data.sells_24h==null?"—":Number(data.buys_24h||0).toLocaleString()+" / "+Number(data.sells_24h||0).toLocaleString()}</strong></div>
