@@ -1,17 +1,17 @@
 // Pure OHLCV helpers: no application startup, database access or synthetic history.
 export const GECKO_ONCHAIN_API = "https://api.coingecko.com/api/v3/onchain";
 export const CHART_TIMEFRAMES = Object.freeze({
-  "1m": { timeframe: "minute", aggregate: 1, limit: 300 },
-  "5m": { timeframe: "minute", aggregate: 5, limit: 300 },
-  "15m": { timeframe: "minute", aggregate: 15, limit: 300 },
-  "1h": { timeframe: "hour", aggregate: 1, limit: 300 },
-  "4h": { timeframe: "hour", aggregate: 4, limit: 300 },
-  "1d": { timeframe: "day", aggregate: 1, limit: 300 },
+  "1m": { timeframe: "minute", aggregate: 1, limit: 1000 },
+  "5m": { timeframe: "minute", aggregate: 5, limit: 1000 },
+  "15m": { timeframe: "minute", aggregate: 15, limit: 1000 },
+  "1h": { timeframe: "hour", aggregate: 1, limit: 1000 },
+  "4h": { timeframe: "hour", aggregate: 4, limit: 1000 },
+  "1d": { timeframe: "day", aggregate: 1, limit: 1000 },
   "1w": { timeframe: "day", aggregate: 1, limit: 1000, group: "week" },
   "1M": { timeframe: "day", aggregate: 1, limit: 1000, group: "month" }
 });
 
-export function buildOhlcvUrl(network, address, config, token = "base", includeEmptyIntervals = true) {
+export function buildOhlcvUrl(network, address, config, token = "base", includeEmptyIntervals = true, beforeTimestamp = null) {
   const query = new URLSearchParams({
     aggregate: String(config.aggregate),
     limit: String(config.limit),
@@ -19,6 +19,7 @@ export function buildOhlcvUrl(network, address, config, token = "base", includeE
     token,
     include_empty_intervals: String(includeEmptyIntervals)
   });
+  if (beforeTimestamp !== null) query.set("before_timestamp", String(beforeTimestamp));
   return `${GECKO_ONCHAIN_API}/networks/${encodeURIComponent(network)}/pools/${encodeURIComponent(address)}/ohlcv/${config.timeframe}?${query}`;
 }
 
