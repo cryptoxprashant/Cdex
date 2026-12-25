@@ -523,13 +523,15 @@ app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
     const raw = body?.data?.attributes?.ohlcv_list;
     if (!Array.isArray(raw)) return res.status(502).json({ error: "Market chart provider returned an invalid response." });
     const { candles, diagnostics } = processOhlcv(raw, config, { timeframe, tokenSide: "base" });
-    const oldestTimestamp = candles.length ? candles[0][0] : null;
+    const oldestProviderTimestamp = diagnostics.oldest_provider_timestamp;
     const value = {
       chain, address, timeframe, provider: "GeckoTerminal",
       history_limit: "Up to six months on CoinGecko Demo; older history is plan-restricted",
       requested_before_timestamp: beforeTimestamp,
-      next_before_timestamp: oldestTimestamp === null ? null : oldestTimestamp - 1,
-      has_more: candles.length === config.limit && oldestTimestamp !== null,
+      next_before_timestamp: oldestProviderTimestamp === null ? null : oldestProviderTimestamp - 1,
+      // Pagination is based on provider rows, not grouped chart candles. Weekly/monthly
+      // aggregation can reduce 1000 raw rows to far fewer display candles.
+      has_more: diagnostics.provider_rows_received === config.limit && oldestProviderTimestamp !== null,
       diagnostics, candles
     };
     console.info("[CDEX OHLCV]", { chain, timeframe, beforeTimestamp, ...diagnostics });
