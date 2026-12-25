@@ -17,6 +17,7 @@ for(const width of [1440,1280,768,390])test(`long exact statistics and token hea
  await expect(page.locator('.coin-market-stats')).toContainText('1,538,298,166.1385');
  await expect(page.locator('.coin-hero-price')).toContainText('Freshness unverified');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ if(width>1100){const hero=await page.locator('.concept-two-hero').boundingBox(),rail=await page.locator('.coin-info-column').boundingBox();expect(hero.x+hero.width).toBeLessThanOrEqual(rail.x-4);}
 });
 test('every drawing control has a native vector icon and retains its accessible action',async({page})=>{
  const tools=page.locator('.pc-tools button');expect(await tools.count()).toBeGreaterThan(15);

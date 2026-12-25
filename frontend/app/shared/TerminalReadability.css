@@ -12,3 +12,7 @@
 .coin-detail-page .coin-hero-actions{flex:0 0 auto!important;max-width:100%}
 .coin-detail-page .pc-tools button{display:grid;place-items:center}.coin-detail-page .pc-tools svg{display:block;flex:0 0 auto}
 @media(max-width:720px){.coin-detail-page .coin-hero-price{flex-basis:100%!important}}
+/* Older summary width subtracts 290px, but the recovered right rail is 340px. */
+@media(min-width:1101px){
+ .coin-detail-page .concept-two-hero{width:calc(100% - 352px)!important;max-width:calc(100% - 352px)!important;max-height:none!important;margin-left:0!important}
+}

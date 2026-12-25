@@ -60,3 +60,7 @@ Opened the existing exact-SHA current Preview (`dpl_EGUNychY1sGE5e6YHpFNb71D5A7z
 - Full optimized-build chart/history/workspace/readability suite83PASS/2explicit mobile physical-mouse-only skips,0fail. New readability/SVG scenarios15/15PASS separately and in full suite. All external APIs/images intercepted fixtures, not live providers or staging verification.
 - Existing indicators/calculations, drawings, price-axis wheel, history merge/race handling and transaction-scroll scenarios remain passing. No existing test or assertion weakened/removed.
 - Exact new PR/commit/READY Preview, CI and real public chart screenshot outcomes are recorded in the draft PR after publication. No false live acceptance from test counts.
+
+## Live follow-up caught during this patch
+
+The first new desktop preview rendered real Avalanche data and the SVG icons/metric wrapping correctly, but its token hero still extended over the adjacent project-profile heading. Source retained an old summary width subtracting a narrower rail than the recovered340px column. Added a desktop-only hero width matching the current340px rail+12px gap and removed its legacy max-height so wrapped contents cannot overflow. New regression explicitly checks hero-right<=rail-left-4 at1440/1280, in addition to text/card bounds. Final test/build/SHA outcomes are recorded in the PR after this repair. No value or business rule changed.
