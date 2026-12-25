@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CHART_TIMEFRAMES, buildOhlcvUrl, processOhlcv } from "../src/ohlcv.js";
+import { CHART_TIMEFRAMES, buildOhlcvUrl, processOhlcv, mergeOhlcvHistory } from "../src/ohlcv.js";
 import { normalizeChartCandles, chartSeriesCandles, candleHistoryNotice } from "../frontend/app/shared/chart-data.mjs";
 
 const stamp = date => Date.parse(date) / 1000;
@@ -219,7 +219,15 @@ test("weekly pagination uses raw provider history rather than grouped display-ca
   assert.equal(second.status, 200);
   assert.equal(requests.length, 2);
   assert.equal(Number(requests[1].searchParams.get("before_timestamp")), first.output.next_before_timestamp);
-  assert.ok(second.output.candles[0].time < first.output.candles[0].time);
+  // Wire-format candles are six-element arrays, not chart-normalized objects.
+  assert.ok(Array.isArray(first.output.candles[0]));
+  assert.ok(Array.isArray(second.output.candles[0]));
+  assert.ok(Number.isSafeInteger(first.output.candles[0][0]));
+  assert.ok(Number.isSafeInteger(second.output.candles[0][0]));
+  assert.ok(second.output.candles[0][0] < first.output.candles[0][0]);
+  assert.ok(normalizeChartCandles(second.output.candles)[0].time < normalizeChartCandles(first.output.candles)[0].time);
+  assert.equal(second.output.source_candles.length, 1000);
+  assert.ok(second.output.next_before_timestamp < first.output.next_before_timestamp);
 });
 
 test("zero-volume candle styling is distinct and never alters OHLC or invents bars", () => {
@@ -240,4 +248,106 @@ test('swap markers use interval membership, preserve gaps and use calendar-month
   const jan=Date.UTC(2026,0,1)/1000,feb=Date.UTC(2026,1,1)/1000;
   const monthly=buildTradeMarkers([{time:jan},{time:feb}],[{timestamp:Date.UTC(2026,0,31,23)/1000,kind:'buy'},{timestamp:feb,kind:'sell'}],'1M',2592000);
   assert.deepEqual(monthly.map(m=>m.time),[jan,feb]);
+});
+
+// No provider calls or application/database bootstrap. Exercise the real route.
+async function historyEndpoint(reply) {
+  const { readFile } = await import('node:fs/promises');
+  const { default: vm } = await import('node:vm');
+  const source = await readFile(new URL('../src/server.js', import.meta.url), 'utf8');
+  let handler; const requests=[];
+  vm.runInNewContext(source.slice(source.indexOf('const chartCache ='), source.indexOf('const tradeCache =')), {
+    CHART_TIMEFRAMES, buildOhlcvUrl, processOhlcv, Map, Date, AbortSignal,
+    NETWORKS:[{id:'solana',geckoId:'solana'}],rateLimit:()=>null,
+    process:{env:{COINGECKO_API_KEY:'test-placeholder'}},console:{info(){},error(){}},
+    app:{get:(_p,_l,fn)=>{handler=fn}},marketFetch:async input=>{
+      const url=new URL(input);requests.push(url);return reply(url);
+    }
+  });
+  return {requests,invoke:async(timeframe='1w',before)=>{
+    let status=200,output;const res={status(n){status=n;return this},json(value){output=value}};
+    await handler({params:{chain:'solana',address:'ExactCasePool'},query:{timeframe,...(before===undefined?{}:{before_timestamp:before})}},res);
+    return {status,output};
+  }};
+}
+const providerPage = raw => ({ok:true,status:200,json:async()=>({data:{attributes:{ohlcv_list:raw}}})});
+const displayPage=(raw,timeframe)=>{const r=run(raw,timeframe);return {candles:r.candles,source_candles:r.sourceCandles};};
+
+test('weekly pages split across Wednesday reconstruct one complete UTC week without duplicate volume',()=>{
+ const daily=Array.from({length:14},(_,i)=>candle(stamp('2026-12-07T00:00:00Z')+i*86400,10+i,12+i,9+i,11+i,i+1));
+ // The latest page begins Wednesday; the next page completes Monday/Tuesday.
+ const latest=displayPage(daily.slice(9).reverse(),'1w');
+ const older=displayPage([...daily.slice(0,9).reverse(),daily[9],daily[9]],'1w');
+ const merged=mergeOhlcvHistory(latest,older,'1w');
+ assert.deepEqual(merged.candles,run(daily,'1w').candles);
+ assert.equal(merged.source_candles.length,14);
+ assert.equal(merged.candles.length,2);
+ assert.deepEqual(merged.candles.map(r=>r[5]),[28,77]);
+ assert.deepEqual(mergeOhlcvHistory(merged,older,'1w').candles,merged.candles,'replayed page is idempotent');
+ assert.ok(merged.candles[0][0]<latest.candles[0][0]);
+ assert.equal(new Set(merged.candles.map(r=>r[0])).size,merged.candles.length);
+});
+
+test('monthly split and repeated raw boundary reconstruct first open/extrema/last close with genuine zero volume',()=>{
+ const daily=[candle('2026-11-30T00:00:00Z'),candle('2026-12-01T00:00:00Z',11,14,10,13,0),candle('2026-12-02T00:00:00Z',13,16,12,15,7),candle('2027-01-01T00:00:00Z',15,18,14,17,2)];
+ const merged=mergeOhlcvHistory(displayPage(daily.slice(2),'1M'),displayPage(daily.slice(0,3),'1M'),'1M');
+ assert.deepEqual(merged.candles,run(daily,'1M').candles);
+ assert.deepEqual(merged.candles[1],[stamp('2026-12-01T00:00:00Z'),11,16,10,15,7]);
+});
+
+test('all eight intervals keep wire arrays, ascending unique timestamps and raw-count pagination hints',async()=>{
+ for(const timeframe of Object.keys(CHART_TIMEFRAMES)){
+  const step=86400,top=stamp('2026-12-20T00:00:00Z');
+  const api=await historyEndpoint(url=>{
+    const before=url.searchParams.get('before_timestamp');
+    const end=before===null?top:Number(before)-step+1;
+    return providerPage(Array.from({length:1000},(_,i)=>candle(end-i*step)));
+  });
+  const first=await api.invoke(timeframe);assert.equal(first.status,200);
+  assert.equal(first.output.has_more,true);assert.equal(first.output.diagnostics.provider_rows_received,1000);
+  assert.equal(first.output.next_before_timestamp,top-999*step-1);
+  const second=await api.invoke(timeframe,String(first.output.next_before_timestamp));assert.equal(second.status,200);
+  assert.ok(second.output.candles[0][0]<first.output.candles[0][0],timeframe);
+  const merged=mergeOhlcvHistory(first.output,second.output,timeframe);
+  assert.equal(new Set(merged.candles.map(r=>r[0])).size,merged.candles.length);
+  assert.ok(merged.candles.every((r,i,a)=>Array.isArray(r)&&r.length===6&&(!i||r[0]>a[i-1][0])));
+  if(CHART_TIMEFRAMES[timeframe].group)assert.equal(merged.source_candles.length,2000);
+  assert.equal(api.requests[1].searchParams.get('token'),'base');
+  assert.equal(api.requests[1].searchParams.get('currency'),'usd');
+ }
+});
+
+test('cursor boundary filters repeated/newer provider rows and stops an ignored nonprogressing page',async()=>{
+ const boundary=stamp('2026-12-10T00:00:00Z'),older=boundary-86400;
+ let raw=[candle(boundary+86400),candle(older),candle(older),candle(boundary)];
+ const api=await historyEndpoint(()=>providerPage(raw));
+ const first=await api.invoke('1w',String(boundary-1));assert.equal(first.status,200);
+ assert.deepEqual(Array.from(first.output.source_candles,r=>Array.from(r)),[candle(older)]);
+ assert.equal(first.output.next_before_timestamp,older-1);
+ assert.equal(first.output.diagnostics.duplicate_rows_removed,1);
+ assert.equal(first.output.diagnostics.out_of_range_rows_removed,2);
+ raw=Array.from({length:1000},()=>candle(boundary));
+ const stuck=await api.invoke('1w',String(older-1));
+ assert.equal(stuck.output.has_more,false);assert.equal(stuck.output.next_before_timestamp,null);
+ assert.equal(stuck.output.candles.length,0);
+ assert.equal(stuck.output.diagnostics.out_of_range_rows_removed,1);
+});
+
+test('empty/invalid pages cannot invent cursors; malformed cursors never reach provider; page cache includes cursor',async()=>{
+ let raw=[];const api=await historyEndpoint(()=>providerPage(raw));
+ for(const value of ['0','-1','1.5','no',String(Number.MAX_SAFE_INTEGER+1)])assert.equal((await api.invoke('1w',value)).status,400);
+ assert.equal(api.requests.length,0);
+ const empty=await api.invoke('1w');assert.equal(empty.output.has_more,false);assert.equal(empty.output.next_before_timestamp,null);
+ assert.equal((await api.invoke('1w')).output,empty.output);assert.equal(api.requests.length,1);
+ raw=[[1,2],candle('2026-12-07T00:00:00Z',0)];
+ const invalid=await api.invoke('1w','1799999999');assert.equal(invalid.output.next_before_timestamp,null);
+ assert.equal(invalid.output.diagnostics.provider_rows_accepted,0);assert.equal(api.requests.length,2);
+ raw=[candle('2026-12-06T00:00:00Z')];
+ await api.invoke('1w','1799999998');assert.equal(api.requests.length,3);
+});
+
+test('grouped history without raw-source contract fails clearly rather than silently dropping a partial week',()=>{
+ assert.throws(()=>mergeOhlcvHistory({candles:[candle('2026-12-07')]},{candles:[candle('2026-11-30')]},'1w'),/source candles.*compatible backend/);
+ const a={candles:[candle('2026-12-07')]},b={candles:[candle('2026-12-06'),candle('2026-12-07')]};
+ assert.deepEqual(mergeOhlcvHistory(a,b,'1d').candles,[candle('2026-12-06'),candle('2026-12-07')]);
 });
