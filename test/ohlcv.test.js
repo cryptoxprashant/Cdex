@@ -178,6 +178,50 @@ test("wired endpoint requests padded base/USD only, preserves empty history, dia
 });
 
 
+test("weekly pagination uses raw provider history rather than grouped display-candle count", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { default: vm } = await import("node:vm");
+  const source = await readFile(new URL("../src/server.js", import.meta.url), "utf8");
+  const route = source.slice(source.indexOf("const chartCache ="), source.indexOf("const tradeCache ="));
+  let handler;
+  const requests = [];
+  const context = {
+    CHART_TIMEFRAMES, buildOhlcvUrl, processOhlcv, Map, Date, AbortSignal,
+    NETWORKS: [{ id: "solana", geckoId: "solana" }], rateLimit: () => null,
+    process: { env: { COINGECKO_API_KEY: "test-placeholder" } },
+    console: { info() {}, error() {} },
+    app: { get: (_path, _limiter, fn) => { handler = fn; } },
+    marketFetch: async url => {
+      requests.push(new URL(url));
+      const before = Number(requests.at(-1).searchParams.get("before_timestamp") || 0);
+      const rows = Array.from({ length: 1000 }, (_, i) => {
+        const timestamp = 1800000000 - i * 86400 - (before ? 1000 * 86400 : 0);
+        return [timestamp, 10, 12, 9, 11, 5];
+      });
+      return { ok: true, status: 200, json: async () => ({ data: { attributes: { ohlcv_list: rows } } }) };
+    }
+  };
+  vm.runInNewContext(route, context);
+  const invoke = async before_timestamp => {
+    let output, status = 200;
+    const res = { status(n) { status = n; return this; }, json(value) { output = value; } };
+    await handler({ params: { chain: "solana", address: "WeeklyPool" },
+      query: { timeframe: "1w", ...(before_timestamp ? { before_timestamp: String(before_timestamp) } : {}) } }, res);
+    return { status, output };
+  };
+  const first = await invoke();
+  assert.equal(first.status, 200);
+  assert.ok(first.output.candles.length < 1000, "weekly grouping should reduce displayed candles");
+  assert.equal(first.output.diagnostics.provider_rows_received, 1000);
+  assert.equal(first.output.has_more, true, "full provider page must expose another page even when grouped");
+  assert.equal(first.output.next_before_timestamp, first.output.diagnostics.oldest_provider_timestamp - 1);
+  const second = await invoke(first.output.next_before_timestamp);
+  assert.equal(second.status, 200);
+  assert.equal(requests.length, 2);
+  assert.equal(Number(requests[1].searchParams.get("before_timestamp")), first.output.next_before_timestamp);
+  assert.ok(second.output.candles[0].time < first.output.candles[0].time);
+});
+
 test("zero-volume candle styling is distinct and never alters OHLC or invents bars", () => {
   const rows = normalizeChartCandles([candle(1798089660), candle(1798089720, 11, 11, 11, 11, 0)]);
   const series = chartSeriesCandles(rows);
