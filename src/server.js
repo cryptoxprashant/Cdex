@@ -492,26 +492,27 @@ app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
   const timeframe = String(req.query.timeframe || "1h");
   const config = CHART_TIMEFRAMES[timeframe];
   const network = NETWORKS.find(item => item.id === chain);
+  const beforeRaw = req.query.before_timestamp;
+  const beforeTimestamp = beforeRaw === undefined ? null : Number(beforeRaw);
   if (!network) return res.status(400).json({ error: "Unsupported network" });
   if (!address || address.length > 128) return res.status(400).json({ error: "Invalid pool address" });
   if (!config) return res.status(400).json({ error: "Unsupported chart timeframe" });
+  if (beforeRaw !== undefined && (!Number.isSafeInteger(beforeTimestamp) || beforeTimestamp <= 0)) {
+    return res.status(400).json({ error: "before_timestamp must be a positive Unix timestamp in seconds" });
+  }
   if (!process.env.COINGECKO_API_KEY) return res.status(503).json({ error: "Market data provider is not configured" });
 
-  const cacheKey = chain + ":" + address + ":" + timeframe;
+  const cacheKey = [chain, address, timeframe, beforeTimestamp ?? "latest"].join(":");
   const cached = chartCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return res.json(cached.value);
 
   try {
-    const requestCandles = async token => {
-      const response = await marketFetch(buildOhlcvUrl(network.geckoId, address, config, token), {
-        headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
-        signal: AbortSignal.timeout(15000)
-      });
-      const body = await response.json().catch(() => ({}));
-      return { response, body, tokenSide: token };
-    };
-    let result = await requestCandles("base");
-    const { response, body } = result;
+    const url = buildOhlcvUrl(network.geckoId, address, config, "base", true, beforeTimestamp);
+    const response = await marketFetch(url, {
+      headers: { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY, accept: "application/json" },
+      signal: AbortSignal.timeout(15000)
+    });
+    const body = await response.json().catch(() => ({}));
     if (!response.ok) {
       const status = response.status === 404 ? 404 : response.status === 429 ? 429 : 502;
       return res.status(status).json({
@@ -521,25 +522,28 @@ app.get("/api/pairs/:chain/:address/ohlcv", chartLimiter, async (req, res) => {
     }
     const raw = body?.data?.attributes?.ohlcv_list;
     if (!Array.isArray(raw)) return res.status(502).json({ error: "Market chart provider returned an invalid response." });
-    const { candles, diagnostics } = processOhlcv(raw, config, { timeframe, tokenSide: result.tokenSide });
-    console.info("[CDEX OHLCV]", { chain, ...diagnostics });
+    const { candles, diagnostics } = processOhlcv(raw, config, { timeframe, tokenSide: "base" });
+    const oldestProviderTimestamp = diagnostics.oldest_provider_timestamp;
     const value = {
-      chain,
-      address,
-      timeframe,
-      provider: "GeckoTerminal",
-      history_limit: "Recent six months on CoinGecko Demo",
-      diagnostics,
-      candles
+      chain, address, timeframe, provider: "GeckoTerminal",
+      history_limit: "Up to six months on CoinGecko Demo; older history is plan-restricted",
+      requested_before_timestamp: beforeTimestamp,
+      next_before_timestamp: oldestProviderTimestamp === null ? null : oldestProviderTimestamp - 1,
+      // Pagination is based on provider rows, not grouped chart candles. Weekly/monthly
+      // aggregation can reduce 1000 raw rows to far fewer display candles.
+      has_more: diagnostics.provider_rows_received === config.limit && oldestProviderTimestamp !== null,
+      diagnostics, candles
     };
+    console.info("[CDEX OHLCV]", { chain, timeframe, beforeTimestamp, ...diagnostics });
     chartCache.set(cacheKey, { value, expiresAt: Date.now() + 60 * 1000 });
     if (chartCache.size > 500) {
       for (const [key, entry] of chartCache) if (entry.expiresAt <= Date.now()) chartCache.delete(key);
       if (chartCache.size > 500) chartCache.delete(chartCache.keys().next().value);
     }
-    res.json(value);
+    return res.json(value);
   } catch (error) {
-    res.status(502).json({ error: "Unable to load market chart data." });
+    console.error("[CDEX OHLCV] request failed", { chain, timeframe, message: error.message });
+    return res.status(502).json({ error: "Unable to load market chart data." });
   }
 });
 
