@@ -51,7 +51,7 @@ function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
  const root=useRef(null),host=useRef(null),chart=useRef(null),candle=useRef(null),marker=useRef(null),primitive=useRef(null),series=useRef(new Map()),fitKey=useRef(null),priceWheel=useRef(null);
  const [tf,setTf]=useState('5m'),[response,setResponse]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[trades,setTrades]=useState([]),[tradeStatus,setTradeStatus]=useState('Loading swaps');
  const [configs,setConfigs]=useState(workspaceIndicators),[manager,setManager]=useState(false),[search,setSearch]=useState(''),[settings,setSettings]=useState(null),[hover,setHover]=useState(null),[crosshair,setCrosshair]=useState(true);
- const [history,setHistory]=useState(historyEmpty),[loaded,setLoaded]=useState(false),[storageError,setStorageError]=useState(''),[tool,setTool]=useState('select'),[selected,setSelected]=useState(null),[draft,setDraft]=useState(null),[editor,setEditor]=useState(null),[clear,setClear]=useState(false),[resetIndicators,setResetIndicators]=useState(false),[full,setFull]=useState(false),[showMarkers,setShowMarkers]=useState(false);
+ const [history,setHistory]=useState(historyEmpty),[loaded,setLoaded]=useState(false),[storageError,setStorageError]=useState(''),[historyCursor,setHistoryCursor]=useState(null),[olderLoading,setOlderLoading]=useState(false),[olderError,setOlderError]=useState(''),[tool,setTool]=useState('select'),[selected,setSelected]=useState(null),[draft,setDraft]=useState(null),[editor,setEditor]=useState(null),[clear,setClear]=useState(false),[resetIndicators,setResetIndicators]=useState(false),[full,setFull]=useState(false),[showMarkers,setShowMarkers]=useState(false);
  const gesture=useRef(null),anchors=useRef([]),latest=useRef({}),key=`${chain}:${address}:${tf}`;
  const rows=useMemo(()=>response?.key===key?normalizeChartCandles(response.candles):[],[response,key]);
  const report=useMemo(()=>configs.filter(c=>c.enabled).map(c=>({config:c,outputs:study(rows,c.kind,c.settings,'usd')})),[configs,rows]);
@@ -72,7 +72,7 @@ function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
   if(!chain||!address)return;let live=true,controller;
   setError('');
   const load=async()=>{if(document.visibilityState==='hidden')return;controller?.abort();controller=new AbortController();const signal=controller.signal;setLoading(true);
-   try{const r=await fetch(`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/ohlcv?timeframe=${encodeURIComponent(tf)}`,{cache:'no-store',signal});const body=await r.json();if(!r.ok)throw Error(body.error||'Chart request failed');if(body.diagnostics?.token_side==='quote')throw Error('Base-token history unavailable; quote-token candles cannot price this token.');if(live&&!signal.aborted){setResponse({...body,key});setError('');}}
+   try{const r=await fetch(`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/ohlcv?timeframe=${encodeURIComponent(tf)}`,{cache:'no-store',signal});const body=await r.json();if(!r.ok)throw Error(body.error||'Chart request failed');if(body.diagnostics?.token_side==='quote')throw Error('Base-token history unavailable; quote-token candles cannot price this token.');if(live&&!signal.aborted){setResponse({...body,key});setHistoryCursor(body.has_more&&Number.isSafeInteger(body.next_before_timestamp)?body.next_before_timestamp:null);setOlderError('');setError('');}}
    catch(e){if(live&&!signal.aborted)setError(e.message||'Unable to load candles');}finally{if(live&&!signal.aborted)setLoading(false);}};
   load();const timer=setInterval(load,60000),visible=()=>{if(document.visibilityState==='visible')load();};document.addEventListener('visibilitychange',visible);
   return()=>{live=false;controller?.abort();clearInterval(timer);document.removeEventListener('visibilitychange',visible);};
@@ -132,6 +132,18 @@ function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
  useEffect(()=>{primitive.current?.redraw();},[history,draft,selected]);
  useEffect(()=>{const onChange=()=>setFull(document.fullscreenElement===root.current);document.addEventListener('fullscreenchange',onChange);return()=>document.removeEventListener('fullscreenchange',onChange);},[]);
  useEffect(()=>{cancel();setHover(null);},[tf]); // cancel only transient gestures; saved time-price drawings stay.
+ const loadOlder=async()=>{
+  if(!historyCursor||olderLoading||!response||response.key!==key)return;
+  setOlderLoading(true);setOlderError('');
+  try{
+   const url=`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/ohlcv?timeframe=${encodeURIComponent(tf)}&before_timestamp=${historyCursor}`;
+   const r=await fetch(url,{cache:'no-store'});const body=await r.json();
+   if(!r.ok)throw Error(body.error||'Older chart history request failed');
+   if(body.diagnostics?.token_side==='quote')throw Error('Base-token history unavailable; quote-token candles cannot price this token.');
+   setResponse(prev=>prev?.key===key?{...prev,...body,key,candles:[...(body.candles||[]),...(prev.candles||[])]}:prev);
+   setHistoryCursor(body.has_more&&Number.isSafeInteger(body.next_before_timestamp)?body.next_before_timestamp:null);
+  }catch(e){setOlderError(e.message||'Unable to load older candles');}finally{setOlderLoading(false);}
+ };
  const markers=useMemo(()=>buildTradeMarkers(rows,trades,tf,interval),[trades,rows,tf,interval]);
  useEffect(()=>{marker.current?.setMarkers(showMarkers?markers:[]);},[markers,showMarkers]);
  const location=e=>{
@@ -192,7 +204,7 @@ function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
   return <span key={c.id} title={explanation||label(c)}><button aria-label={`Disable ${label(c)}`} onClick={()=>setConfigs(a=>a.map(x=>x.id===c.id?{...x,enabled:false}:x))}>×</button><button onClick={()=>setSettings(c)}>{label(c)}</button><small>{explanation||outputs.map(o=>`${o.title}: ${Number.isFinite(o.values[i])?o.values[i].toPrecision(6):'—'}`).join(' · ')}</small></span>;
  })}</div>
  <div className="pc-tools" aria-label="Drawing tools"><button title="Select / pan" aria-label="Select / pan" aria-pressed={tool==='select'} onClick={()=>setToolSafe('select')}>↖</button>{Object.entries(DRAWING_TOOLS).map(([id,name])=><button title={name} aria-label={name} key={id} aria-pressed={tool===id} onClick={()=>setToolSafe(id)}>{TOOL_SYMBOLS[id]}</button>)}<button title="Undo" aria-label="Undo" disabled={!history.past.length} onClick={undo}>↶</button><button title="Redo" aria-label="Redo" disabled={!history.future.length} onClick={redo}>↷</button><button title="Edit drawing" aria-label="Edit drawing" disabled={!selectedDrawing} onClick={()=>setEditor({drawing:selectedDrawing,isNew:false})}>✎</button><button title="Delete drawing" aria-label="Delete drawing" disabled={!selectedDrawing} onClick={remove}>⌫</button><button title="Clear drawings" aria-label="Clear drawings" disabled={!history.present.length} onClick={()=>setClear(true)}>×</button></div>
- <div className="pc-status" role="status">{loading?'Refreshing candles… ':''}{error?`Unable to refresh: ${error}. `:''}{rows.length} candles · {tf} · {tool==='select'?'Drag empty plot to pan; select a drawing or its handles to move it.':`${DRAWING_TOOLS[tool]||'Crosshair'}: ${anchorCount(tool)} anchor(s); drag or tap; Escape cancels.`} {notice}</div>
+ <div className="pc-status" role="status">{loading?'Refreshing candles… ':''}{error?`Unable to refresh: ${error}. `:''}{rows.length} candles · {tf} · {tool==='select'?'Drag empty plot to pan; select a drawing or its handles to move it.':`${DRAWING_TOOLS[tool]||'Crosshair'}: ${anchorCount(tool)} anchor(s); drag or tap; Escape cancels.`} {notice}{historyCursor&&<button type="button" disabled={olderLoading||loading} onClick={loadOlder}>{olderLoading?'Loading older candles…':'Load older candles'}</button>}{olderError&&<span role="alert"> {olderError}</span>}</div>
  {storageError&&<p role="alert">{storageError}</p>}
  <div className="pc-host" ref={host} style={{touchAction:'none','--pane-count':enabledPanes}} onPointerDownCapture={pointerDown} onPointerMoveCapture={pointerMove} onPointerUpCapture={pointerUp} onPointerCancelCapture={()=>{gesture.current=null;anchors.current=[];setDraft(null);}} onDoubleClickCapture={e=>{if(selectedDrawing){stop(e);setEditor({drawing:selectedDrawing,isNew:false});}}}/>
  <footer className="pc-footer"><span>{history.present.length} drawings · local storage per network/pool{loaded?'':' (loading)'}</span><span>{tradeStatus} · {markers.length} candle groups marked</span><span>UTC · indicators use returned observations; gaps are not filled · USD price / USD turnover · wheel plot: time zoom; wheel/drag right axis: price scale; Fit data: auto-scale</span></footer>
