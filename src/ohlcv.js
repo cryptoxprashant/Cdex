@@ -67,16 +67,21 @@ export function aggregateChartCandles(rows, grouping) {
 }
 
 
-export function processOhlcv(raw, config, { timeframe, tokenSide = "base", includeEmptyIntervals = true } = {}) {
-  const { acceptedRows, candles: normalized } = normalizeProviderCandles(raw);
+export function processOhlcv(raw, config, { timeframe, tokenSide = "base", includeEmptyIntervals = true, beforeTimestamp = null } = {}) {
+  const { acceptedRows, candles: valid } = normalizeProviderCandles(raw);
+  // Providers may repeat a boundary row or ignore a cursor. Do not advertise
+  // progress or display rows newer than the requested raw-history boundary.
+  const normalized = beforeTimestamp === null ? valid : valid.filter(row => row[0] <= beforeTimestamp);
   const candles = config.group ? aggregateChartCandles(normalized, config.group) : normalized;
   return {
     candles,
+    sourceCandles: normalized,
     diagnostics: {
       provider_rows_received: raw.length,
       oldest_provider_timestamp: normalized.length ? normalized[0][0] : null,
       provider_rows_accepted: acceptedRows,
-      duplicate_rows_removed: acceptedRows - normalized.length,
+      duplicate_rows_removed: acceptedRows - valid.length,
+      out_of_range_rows_removed: valid.length - normalized.length,
       candles_returned: candles.length,
       zero_volume_provider_rows: normalized.filter(row => row[5] === 0).length,
       zero_volume_candles_returned: candles.filter(row => row[5] === 0).length,
@@ -86,4 +91,21 @@ export function processOhlcv(raw, config, { timeframe, tokenSide = "base", inclu
       include_empty_intervals_requested: includeEmptyIntervals
     }
   };
+}
+
+// Reaggregate from unique provider observations, never from partial display
+// buckets. Adjacent daily pages can split the same UTC week or month.
+export function mergeOhlcvHistory(previous, page, timeframe) {
+  const config = CHART_TIMEFRAMES[timeframe];
+  if (!config) throw new Error("Unsupported chart timeframe");
+  if (config.group && (!Array.isArray(previous.source_candles) || !Array.isArray(page.source_candles))) {
+    throw new Error("Grouped history requires source candles from a compatible backend; existing chart kept unchanged.");
+  }
+  const existing = config.group ? previous.source_candles : previous.candles;
+  const older = config.group ? page.source_candles : page.candles;
+  if (!Array.isArray(existing) || !Array.isArray(older)) throw new Error("Invalid candle history response");
+  const { candles: unique } = normalizeProviderCandles([...existing, ...older]);
+  return { ...previous, ...page,
+    ...(config.group ? { source_candles: unique } : {}),
+    candles: config.group ? aggregateChartCandles(unique, config.group) : unique };
 }

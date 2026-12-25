@@ -2,6 +2,7 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {createChart,createSeriesMarkers,CandlestickSeries,LineSeries,HistogramSeries} from 'lightweight-charts';
+import {mergeOhlcvHistory} from '../../../src/ohlcv.js';
 import {normalizeChartCandles,chartSeriesCandles,candleHistoryNotice,buildTradeMarkers} from './chart-data.mjs';
 import {DEFINITIONS,PANE_KINDS,study,indicatorPoints,validateSettings,studyAvailability} from './chart-indicators.mjs';
 import {DRAWING_TOOLS,anchorCount,storageKey,encodeDrawings,decodeDrawings,historyStep,DrawingPrimitive,BandPrimitive,logicalToTime,hitTest,moveDrawing} from './chart-drawings.mjs';
@@ -48,7 +49,7 @@ function DrawingSettings({drawing,onApply,onClose}){
  <footer><button type="button" onClick={onClose}>Cancel</button><button type="submit">Save drawing</button></footer></form></Dialog>;
 }
 function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
- const root=useRef(null),host=useRef(null),chart=useRef(null),candle=useRef(null),marker=useRef(null),primitive=useRef(null),series=useRef(new Map()),fitKey=useRef(null),priceWheel=useRef(null);
+ const root=useRef(null),host=useRef(null),chart=useRef(null),candle=useRef(null),marker=useRef(null),primitive=useRef(null),series=useRef(new Map()),fitKey=useRef(null),priceWheel=useRef(null),olderRequest=useRef(null),loadedOlder=useRef(false);
  const [tf,setTf]=useState('5m'),[response,setResponse]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[trades,setTrades]=useState([]),[tradeStatus,setTradeStatus]=useState('Loading swaps');
  const [configs,setConfigs]=useState(workspaceIndicators),[manager,setManager]=useState(false),[search,setSearch]=useState(''),[settings,setSettings]=useState(null),[hover,setHover]=useState(null),[crosshair,setCrosshair]=useState(true);
  const [history,setHistory]=useState(historyEmpty),[loaded,setLoaded]=useState(false),[storageError,setStorageError]=useState(''),[historyCursor,setHistoryCursor]=useState(null),[olderLoading,setOlderLoading]=useState(false),[olderError,setOlderError]=useState(''),[tool,setTool]=useState('select'),[selected,setSelected]=useState(null),[draft,setDraft]=useState(null),[editor,setEditor]=useState(null),[clear,setClear]=useState(false),[resetIndicators,setResetIndicators]=useState(false),[full,setFull]=useState(false),[showMarkers,setShowMarkers]=useState(false);
@@ -60,7 +61,7 @@ function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
  const interval=INTERVALS[tf];
  const current=hover===null?rows.at(-1):rows.find(r=>r.time===hover);
  const rangeChange=rows.length?(rows.at(-1).close/rows[0].open-1)*100:null;
- latest.current={rows,interval,timeframe:tf,drawings:draft?[...history.present.filter(d=>d.id!==draft.id),draft]:history.present,selected,tool,configs,report};
+ latest.current={key,response,rows,interval,timeframe:tf,drawings:draft?[...history.present.filter(d=>d.id!==draft.id),draft]:history.present,selected,tool,configs,report};
  const commit=drawings=>{setHistory(h=>historyStep(h,{type:'commit',drawings}));setDraft(null);};
  const cancel=()=>{gesture.current=null;anchors.current=[];setDraft(null);setTool('select');};
  const remove=()=>{if(selected){commit(history.present.filter(d=>d.id!==selected));setSelected(null);}};
@@ -72,7 +73,11 @@ function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
   if(!chain||!address)return;let live=true,controller;
   setError('');
   const load=async()=>{if(document.visibilityState==='hidden')return;controller?.abort();controller=new AbortController();const signal=controller.signal;setLoading(true);
-   try{const r=await fetch(`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/ohlcv?timeframe=${encodeURIComponent(tf)}`,{cache:'no-store',signal});const body=await r.json();if(!r.ok)throw Error(body.error||'Chart request failed');if(body.diagnostics?.token_side==='quote')throw Error('Base-token history unavailable; quote-token candles cannot price this token.');if(live&&!signal.aborted){setResponse({...body,key});setHistoryCursor(body.has_more&&Number.isSafeInteger(body.next_before_timestamp)?body.next_before_timestamp:null);setOlderError('');setError('');}}
+   try{const r=await fetch(`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/ohlcv?timeframe=${encodeURIComponent(tf)}`,{cache:'no-store',signal});const body=await r.json();if(!r.ok)throw Error(body.error||'Chart request failed');if(body.diagnostics?.token_side==='quote')throw Error('Base-token history unavailable; quote-token candles cannot price this token.');if(live&&!signal.aborted){const previous=latest.current.response;
+     if(loadedOlder.current&&previous?.key===key){
+      const merged=mergeOhlcvHistory(body,previous,tf);
+      setResponse({...body,key,candles:merged.candles,...(merged.source_candles?{source_candles:merged.source_candles}:{})});
+     }else{setResponse({...body,key});setHistoryCursor(body.has_more&&Number.isSafeInteger(body.next_before_timestamp)?body.next_before_timestamp:null);} setOlderError('');setError('');}}
    catch(e){if(live&&!signal.aborted)setError(e.message||'Unable to load candles');}finally{if(live&&!signal.aborted)setLoading(false);}};
   load();const timer=setInterval(load,60000),visible=()=>{if(document.visibilityState==='visible')load();};document.addEventListener('visibilitychange',visible);
   return()=>{live=false;controller?.abort();clearInterval(timer);document.removeEventListener('visibilitychange',visible);};
@@ -131,18 +136,22 @@ function ChartWorkspace({chain,address,pairSymbol,apiBase=API}){
  useEffect(()=>{const c=chart.current;if(!c)return;c.applyOptions({crosshair:{mode:crosshair?0:2},handleScroll:{mouseWheel:tool==='select'||tool==='crosshair',pressedMouseMove:tool==='select'||tool==='crosshair',horzTouchDrag:tool==='select'||tool==='crosshair',vertTouchDrag:false},handleScale:{mouseWheel:tool==='select'||tool==='crosshair',pinch:tool==='select'||tool==='crosshair',axisPressedMouseMove:true}});},[tool,crosshair]);
  useEffect(()=>{primitive.current?.redraw();},[history,draft,selected]);
  useEffect(()=>{const onChange=()=>setFull(document.fullscreenElement===root.current);document.addEventListener('fullscreenchange',onChange);return()=>document.removeEventListener('fullscreenchange',onChange);},[]);
- useEffect(()=>{cancel();setHover(null);},[tf]); // cancel only transient gestures; saved time-price drawings stay.
+ useEffect(()=>{loadedOlder.current=false;cancel();setHover(null);olderRequest.current?.abort();setOlderLoading(false);setOlderError('');return()=>olderRequest.current?.abort();},[key]); // cancel only transient gestures; saved time-price drawings stay.
  const loadOlder=async()=>{
   if(!historyCursor||olderLoading||!response||response.key!==key)return;
+  const controller=new AbortController();olderRequest.current=controller;
   setOlderLoading(true);setOlderError('');
   try{
    const url=`${apiBase}/api/pairs/${encodeURIComponent(chain)}/${encodeURIComponent(address)}/ohlcv?timeframe=${encodeURIComponent(tf)}&before_timestamp=${historyCursor}`;
-   const r=await fetch(url,{cache:'no-store'});const body=await r.json();
+   const r=await fetch(url,{cache:'no-store',signal:controller.signal});const body=await r.json();
    if(!r.ok)throw Error(body.error||'Older chart history request failed');
    if(body.diagnostics?.token_side==='quote')throw Error('Base-token history unavailable; quote-token candles cannot price this token.');
-   setResponse(prev=>prev?.key===key?{...prev,...body,key,candles:[...(body.candles||[]),...(prev.candles||[])]}:prev);
-   setHistoryCursor(body.has_more&&Number.isSafeInteger(body.next_before_timestamp)?body.next_before_timestamp:null);
-  }catch(e){setOlderError(e.message||'Unable to load older candles');}finally{setOlderLoading(false);}
+   if(controller.signal.aborted||latest.current.key!==key)return;
+   const combined=mergeOhlcvHistory(latest.current.response,body,tf);
+   loadedOlder.current=true;
+   setResponse(prev=>prev?.key===key?{...combined,key}:prev);
+   setHistoryCursor(body.has_more&&Number.isSafeInteger(body.next_before_timestamp)&&body.next_before_timestamp<historyCursor?body.next_before_timestamp:null);
+  }catch(e){if(!controller.signal.aborted&&latest.current.key===key)setOlderError(e.message||'Unable to load older candles');}finally{if(olderRequest.current===controller){olderRequest.current=null;setOlderLoading(false);}}
  };
  const markers=useMemo(()=>buildTradeMarkers(rows,trades,tf,interval),[trades,rows,tf,interval]);
  useEffect(()=>{marker.current?.setMarkers(showMarkers?markers:[]);},[markers,showMarkers]);
