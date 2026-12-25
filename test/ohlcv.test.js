@@ -14,7 +14,7 @@ test("all supported intervals request provider padding and keep base/USD semanti
     assert.equal(url.hostname, "api.coingecko.com");
     assert.equal(url.searchParams.get("include_empty_intervals"), "true");
     assert.equal(url.searchParams.get("aggregate"), String(config.aggregate));
-    assert.equal(url.searchParams.get("limit"), String(config.limit));
+    assert.equal(url.searchParams.get("limit"), "1000");
     assert.equal(url.searchParams.get("currency"), "usd");
     assert.equal(url.searchParams.get("token"), "base");
     assert.ok(url.pathname.includes("CaseSensitivePool"));
@@ -23,6 +23,9 @@ test("all supported intervals request provider padding and keep base/USD semanti
   const url = new URL(buildOhlcvUrl("solana", "Pool", CHART_TIMEFRAMES["1m"], "quote", false));
   assert.equal(url.searchParams.get("token"), "quote");
   assert.equal(url.searchParams.get("include_empty_intervals"), "false");
+  const older = new URL(buildOhlcvUrl("solana", "Pool", CHART_TIMEFRAMES["1m"], "base", true, 1794290399));
+  assert.equal(older.searchParams.get("before_timestamp"), "1794290399");
+  assert.equal(older.searchParams.get("limit"), "1000");
 });
 
 test("sparse/empty history stays sparse; neither layer invents missing candles", () => {
