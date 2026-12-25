@@ -8,6 +8,7 @@ import PremiumTokenProfile from "../../../shared/PremiumTokenProfile";
 import TokenBoosterBadge from "../../../shared/TokenBoosterBadge";
 import MarketChart from "../../../shared/MarketChart";
 import MarketFreshness from "../../../shared/MarketFreshness";
+import "../../../shared/TerminalReadability.css";
 import TradingWorkspace from "../../../shared/TradingWorkspace";
 import TransactionHistory from "../../../shared/TransactionHistory";
 import CdexShield from "../../../shared/CdexShield";
