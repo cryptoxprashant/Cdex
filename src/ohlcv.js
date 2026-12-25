@@ -74,6 +74,7 @@ export function processOhlcv(raw, config, { timeframe, tokenSide = "base", inclu
     candles,
     diagnostics: {
       provider_rows_received: raw.length,
+      oldest_provider_timestamp: normalized.length ? normalized[0][0] : null,
       provider_rows_accepted: acceptedRows,
       duplicate_rows_removed: acceptedRows - normalized.length,
       candles_returned: candles.length,
